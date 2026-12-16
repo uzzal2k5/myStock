@@ -18,4 +18,21 @@
   </form>
 </section>
 <% } %>
+<% if (canVmOs) { %>
+<section class="card" id="vm-os-settings" data-endpoint="<%= osApi %>">
+  <h2>VM operating systems</h2>
+  <p class="muted">These appear in the OS name dropdown for virtual machines, in this order. People can still pick “Other” and type a name.
+    <span id="vm-os-source"></span></p>
+  <form id="vm-os-form">
+    <label>One operating system per line
+      <textarea name="items" rows="12" <%= canWrite ? '' : 'readonly' %>></textarea></label>
+    <% if (canWrite) { %>
+    <button type="submit" class="primary">Save list</button>
+    <button type="button" id="vm-os-reset">Restore defaults</button>
+    <span id="vm-os-status" class="muted" role="status"></span>
+    <% } %>
+    <p class="error" id="vm-os-error" role="alert" hidden></p>
+  </form>
+</section>
+<% } %>
 <%- include('partials/footer') %>

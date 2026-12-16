@@ -15,6 +15,7 @@ from app.models.asset_enums import (
     HardwareStatus,
     LicenseItemType,
     RecordType,
+    SecurityAgentStatus,
     VmStatus,
 )
 
@@ -71,12 +72,32 @@ class VirtualMachine(Asset):
     host_node: str | None = None
     status: str = VmStatus.RUNNING.value
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Security posture
+    edr_product: str | None = None
+    edr_status: str | None = None
+    av_product: str | None = None
+    av_status: str | None = None
+    siem_integrated: bool = False
+    siem_platform: str | None = None
+    # [{"path": "/data", "size_gb": 500, "filesystem": "xfs"}, ...]
+    mount_points: list[dict[str, Any]] = field(default_factory=list)
     vm_id: uuid.UUID = field(default_factory=uuid.uuid4)
     created_at: datetime = field(default_factory=_now)
     updated_at: datetime = field(default_factory=_now)
 
     def validate(self) -> None:
         VmStatus(self.status)
+        for agent in (self.edr_status, self.av_status):
+            if agent is not None:
+                SecurityAgentStatus(agent)
+        self.siem_integrated = bool(self.siem_integrated)
+        self.mount_points = list(self.mount_points or [])
+        paths = [str(m.get("path", "")) for m in self.mount_points]
+        if any(not p for p in paths):
+            raise DomainRuleViolation("every mount point needs a path")
+        duplicates = sorted({p for p in paths if paths.count(p) > 1})
+        if duplicates:
+            raise DomainRuleViolation(f"duplicate mount point path(s): {', '.join(duplicates)}")
 
     def counter_metric(self) -> str:
         return cm.VMS
@@ -85,7 +106,8 @@ class VirtualMachine(Asset):
         return {
             "title": self.hostname,
             "highlight": " • ".join(x for x in (self.ip_address, self.os_name) if x),
-            "text": " ".join(str(x) for x in (self.hostname, self.ip_address, self.os_name, self.host_node) if x),
+            "text": " ".join(str(x) for x in (self.hostname, self.ip_address, self.os_name, self.host_node,
+                                               self.edr_product, self.av_product, self.siem_platform) if x),
         }
 
 

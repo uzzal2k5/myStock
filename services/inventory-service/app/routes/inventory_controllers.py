@@ -43,8 +43,11 @@ from app.schemas.inventory_dtos import (
     LicenseUpdate,
     VmCreate,
     VmResponse,
+    VmOsOptionsResponse,
+    VmOsOptionsUpdate,
     VmUpdate,
 )
+from app.services.vm_os_catalog import VmOsCatalog
 from app.core.dependencies import (
     analytics,
     cipher,
@@ -55,6 +58,7 @@ from app.core.dependencies import (
     license_crud,
     reconcile,
     vm_crud,
+    vm_os_catalog,
 )
 
 Q = Query(None, max_length=100, description="Case-insensitive substring search")
@@ -69,7 +73,7 @@ def _dump(body, *, partial: bool) -> dict:
     data = body.model_dump(exclude_unset=partial, mode="python")
     if data.get("ip_address") is not None:
         data["ip_address"] = str(data["ip_address"])
-    for key in ("status", "category", "item_type", "billing_cycle", "record_type"):
+    for key in ("status", "category", "item_type", "billing_cycle", "record_type", "edr_status", "av_status"):
         if data.get(key) is not None:
             data[key] = str(getattr(data[key], "value", data[key]))
     return data
@@ -103,6 +107,18 @@ async def delete_vm(vm_id: uuid.UUID, ctx: AuthContext = Depends(get_auth_contex
                     uc: AssetCrud = Depends(vm_crud)) -> Response:
     await uc.delete(ctx.tenant_id, vm_id)
     return Response(status_code=204)
+
+
+async def get_vm_os_options(ctx: AuthContext = Depends(get_auth_context),
+                            uc: VmOsCatalog = Depends(vm_os_catalog)) -> VmOsOptionsResponse:
+    opts = await uc.get(ctx.tenant_id)
+    return VmOsOptionsResponse(items=opts.items, is_default=opts.is_default)
+
+
+async def put_vm_os_options(body: VmOsOptionsUpdate, ctx: AuthContext = Depends(get_auth_context),
+                            uc: VmOsCatalog = Depends(vm_os_catalog)) -> VmOsOptionsResponse:
+    opts = await uc.replace(ctx.tenant_id, body.items)
+    return VmOsOptionsResponse(items=opts.items, is_default=opts.is_default)
 
 
 # ---------------- Hardware & laptops ----------------
