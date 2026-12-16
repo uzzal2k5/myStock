@@ -1,0 +1,21 @@
+<%- include('partials/header', { title: 'Settings' }) %>
+<h1>Tenant settings</h1>
+<p class="muted">SMTP/IMAP, directory, SSO and storage paths are configured here per tenant. Secret values are encrypted and never shown again.</p>
+<table class="grid" id="settings" data-endpoint="/api/v1/system/settings">
+  <thead><tr><th>Category</th><th>Key</th><th>Value</th><th>Secret</th></tr></thead>
+  <tbody></tbody>
+</table>
+<% if (canWrite) { %>
+<section class="card">
+  <h2>Set a value</h2>
+  <form id="settings-form">
+    <label>Category <input name="category" required pattern="[a-z0-9_]+" placeholder="smtp"></label>
+    <label>Key <input name="key" required pattern="[a-z0-9_.]+" placeholder="host"></label>
+    <label>Value <input name="value" required autocomplete="off"></label>
+    <label class="inline"><input name="is_secret" type="checkbox"> Secret</label>
+    <button type="submit">Save</button>
+    <p class="error" id="settings-error" role="alert" hidden></p>
+  </form>
+</section>
+<% } %>
+<%- include('partials/footer') %>

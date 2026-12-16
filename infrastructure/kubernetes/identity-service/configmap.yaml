@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: identity-service-config
+  labels: {app.kubernetes.io/name: identity-service, app.kubernetes.io/part-of: it-inventory}
+data:
+  SERVICE_NAME: "identity-service"
+  LOG_LEVEL: "INFO"
+  JWT_ALGORITHM: "HS256"
+  ACCESS_TOKEN_TTL_SECONDS: "3600"
+  REFRESH_TOKEN_TTL_SECONDS: "604800"
+  SYSTEM_SERVICE_URL: "http://system-search-gateway:8007"

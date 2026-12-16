@@ -1,0 +1,191 @@
+# Local orchestration: all services, isolated databases on one Citus coordinator, Redis,
+# Elasticsearch, Mailpit (dev SMTP/IMAP sink) and the Node.js BFF.
+#   cp .env.example .env && ./scripts/setup-local.sh && make up
+
+x-python-service: &python-service
+  restart: unless-stopped
+  depends_on:
+    citus: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  environment: &common-env
+    REDIS_URL: redis://redis:6379/0
+    JWT_SECRET: ${JWT_SECRET}
+    INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
+    SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY}
+    SYSTEM_SERVICE_URL: http://system-search-gateway:8007
+    LOG_LEVEL: INFO
+
+services:
+  citus:
+    image: citusdata/citus:12.1
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD}
+      VAULT_DB_PASSWORD: ${VAULT_DB_PASSWORD}
+      PROCUREMENT_DB_PASSWORD: ${PROCUREMENT_DB_PASSWORD}
+      OPERATIONS_DB_PASSWORD: ${OPERATIONS_DB_PASSWORD}
+      COMMUNICATION_DB_PASSWORD: ${COMMUNICATION_DB_PASSWORD}
+      SYSTEM_DB_PASSWORD: ${SYSTEM_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/docker/init-databases.sql:/docker-entrypoint-initdb.d/10-init-databases.sql:ro
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes: [esdata:/usr/share/elasticsearch/data]
+    ports: ["9200:9200"]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025", "1025:1025"]
+
+  # One-shot migrations (runs as each service's own non-superuser role).
+  migrate:
+    image: identity-service
+    profiles: ["migrate"]
+    depends_on:
+      citus: { condition: service_healthy }
+    volumes: [./services:/services:ro]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        for pair in identity-service:identity_svc:identity_db:${IDENTITY_DB_PASSWORD} \
+                    inventory-service:inventory_svc:inventory_db:${INVENTORY_DB_PASSWORD} \
+                    vault-service:vault_svc:vault_db:${VAULT_DB_PASSWORD} \
+                    procurement-service:procurement_svc:procurement_db:${PROCUREMENT_DB_PASSWORD} \
+                    operations-service:operations_svc:operations_db:${OPERATIONS_DB_PASSWORD} \
+                    communication-service:communication_svc:communication_db:${COMMUNICATION_DB_PASSWORD} \
+                    system-search-gateway:system_svc:system_db:${SYSTEM_DB_PASSWORD}; do
+          svc=$${pair%%:*}; rest=$${pair#*:}; user=$${rest%%:*}; rest=$${rest#*:}; db=$${rest%%:*}; pw=$${rest#*:}
+          python -m tenant_db.migrate --dir /services/$$svc/migrations --dsn postgresql://$$user:$$pw@citus:5432/$$db
+        done
+
+  identity-service:
+    <<: *python-service
+    image: identity-service
+    build: { context: ., dockerfile: services/identity-service/Dockerfile }
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgresql+asyncpg://identity_svc:${IDENTITY_DB_PASSWORD}@citus:5432/identity_db
+      PLATFORM_ADMIN_KEY: ${PLATFORM_ADMIN_KEY}
+    ports: ["8001:8001"]
+
+  inventory-service:
+    <<: *python-service
+    image: inventory-service
+    build: { context: ., dockerfile: services/inventory-service/Dockerfile }
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgresql+asyncpg://inventory_svc:${INVENTORY_DB_PASSWORD}@citus:5432/inventory_db
+      INVENTORY_ENCRYPTION_KEY: ${INVENTORY_ENCRYPTION_KEY}
+    ports: ["8002:8002"]
+
+  vault-service:
+    <<: *python-service
+    image: vault-service
+    build: { context: ., dockerfile: services/vault-service/Dockerfile }
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgresql+asyncpg://vault_svc:${VAULT_DB_PASSWORD}@citus:5432/vault_db
+      VAULT_MASTER_KEYS: ${VAULT_MASTER_KEYS}
+    ports: ["8003:8003"]
+
+  procurement-service:
+    <<: *python-service
+    image: procurement-service
+    build: { context: ., dockerfile: services/procurement-service/Dockerfile }
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgresql+asyncpg://procurement_svc:${PROCUREMENT_DB_PASSWORD}@citus:5432/procurement_db
+      INVENTORY_SERVICE_URL: http://inventory-service:8002
+    volumes: [saas_storage:/var/lib/saas_storage]
+    ports: ["8004:8004"]
+
+  operations-service:
+    <<: *python-service
+    image: operations-service
+    build: { context: ., dockerfile: services/operations-service/Dockerfile }
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgresql+asyncpg://operations_svc:${OPERATIONS_DB_PASSWORD}@citus:5432/operations_db
+    ports: ["8005:8005"]
+
+  communication-service:
+    <<: *python-service
+    image: communication-service
+    build: { context: ., dockerfile: services/communication-service/Dockerfile }
+    environment: &comms-env
+      <<: *common-env
+      DATABASE_URL: postgresql+asyncpg://communication_svc:${COMMUNICATION_DB_PASSWORD}@citus:5432/communication_db
+      IDENTITY_SERVICE_URL: http://identity-service:8001
+      INVENTORY_SERVICE_URL: http://inventory-service:8002
+    volumes: [saas_storage:/var/lib/saas_storage]
+    ports: ["8006:8006"]
+
+  communication-worker:
+    <<: *python-service
+    image: communication-service
+    environment: *comms-env
+    volumes: [saas_storage:/var/lib/saas_storage]
+    command: ["python", "-m", "src.worker"]
+
+  system-search-gateway:
+    <<: *python-service
+    image: system-search-gateway
+    build: { context: ., dockerfile: services/system-search-gateway/Dockerfile }
+    environment: &system-env
+      <<: *common-env
+      DATABASE_URL: postgresql+asyncpg://system_svc:${SYSTEM_DB_PASSWORD}@citus:5432/system_db
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+    ports: ["8007:8007"]
+
+  search-indexer:
+    <<: *python-service
+    image: system-search-gateway
+    environment: *system-env
+    command: ["python", "-m", "src.worker"]
+
+  web-frontend:
+    image: web-frontend
+    build: { context: services/web-frontend }
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      SESSION_SECRET: ${SESSION_SECRET}
+      COOKIE_SECURE: "false"   # local http only; keep "true" behind TLS
+      IDENTITY_SERVICE_URL: http://identity-service:8001
+      INVENTORY_SERVICE_URL: http://inventory-service:8002
+      VAULT_SERVICE_URL: http://vault-service:8003
+      PROCUREMENT_SERVICE_URL: http://procurement-service:8004
+      OPERATIONS_SERVICE_URL: http://operations-service:8005
+      COMMUNICATION_SERVICE_URL: http://communication-service:8006
+      SYSTEM_SERVICE_URL: http://system-search-gateway:8007
+    ports: ["3000:3000"]
+    depends_on: [identity-service]
+
+volumes:
+  pgdata:
+  redisdata:
+  esdata:
+  saas_storage:

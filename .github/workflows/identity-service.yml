@@ -1,0 +1,17 @@
+name: identity-service
+
+on:
+  push:
+    branches: [main]
+    paths: ["services/identity-service/**", "packages/**", ".github/workflows/_python-service.yml", ".github/workflows/identity-service.yml"]
+  pull_request:
+    paths: ["services/identity-service/**", "packages/**", ".github/workflows/_python-service.yml", ".github/workflows/identity-service.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_python-service.yml
+    with:
+      service: identity-service

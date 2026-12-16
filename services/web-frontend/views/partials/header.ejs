@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="<%= csrfToken %>">
+  <title><%= typeof title !== 'undefined' ? title + ' · ' : '' %>IT Inventory</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+<% if (auth) { %>
+<header class="topbar">
+  <a class="brand" href="/">IT Inventory</a>
+  <form class="search" action="/search" method="get" role="search">
+    <input type="search" name="q" placeholder="Search assets, emails, tasks…" aria-label="Search">
+  </form>
+  <span class="who"><%= auth.email %> · <%= auth.role || 'user' %></span>
+  <form action="/logout" method="post">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <button type="submit" class="link">Sign out</button>
+  </form>
+</header>
+<nav class="sidebar">
+  <a href="/">Dashboard</a>
+  <% for (const [key, mod] of Object.entries(modules)) { if (can(mod.permission)) { %>
+    <a href="/modules/<%= key %>"><%= mod.title %></a>
+  <% } } %>
+  <% if (can('email:read')) { %><a href="/mailbox">Mailbox</a><% } %>
+  <% if (can('settings:read')) { %><a href="/settings">Settings</a><% } %>
+</nav>
+<% } %>
+<main class="<%= auth ? 'content' : 'content bare' %>">

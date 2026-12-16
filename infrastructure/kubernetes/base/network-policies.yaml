@@ -1,0 +1,62 @@
+# Default deny, then allow: ingress controller -> web-frontend; backend pods <- web-frontend
+# and each other (internal APIs); egress to DNS, data stores and SMTP/IMAP/LDAP.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-frontend-ingress
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: web-frontend}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: ingress-nginx}
+      ports: [{port: 3000}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-ingress
+spec:
+  podSelector:
+    matchLabels: {tier: backend}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/part-of: it-inventory}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/part-of: it-inventory}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/part-of: it-inventory}
+    - ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    - ports:
+        - {port: 5432}   # PostgreSQL / Citus
+        - {port: 6379}   # Redis
+        - {port: 9200}   # Elasticsearch
+        - {port: 443}    # Elasticsearch / KMS / OIDC over HTTPS
+        - {port: 465}
+        - {port: 587}    # SMTP
+        - {port: 993}    # IMAPS
+        - {port: 389}
+        - {port: 636}    # LDAP / LDAPS

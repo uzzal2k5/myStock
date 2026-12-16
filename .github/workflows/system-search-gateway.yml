@@ -1,0 +1,17 @@
+name: system-search-gateway
+
+on:
+  push:
+    branches: [main]
+    paths: ["services/system-search-gateway/**", "packages/**", ".github/workflows/_python-service.yml", ".github/workflows/system-search-gateway.yml"]
+  pull_request:
+    paths: ["services/system-search-gateway/**", "packages/**", ".github/workflows/_python-service.yml", ".github/workflows/system-search-gateway.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_python-service.yml
+    with:
+      service: system-search-gateway

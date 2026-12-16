@@ -1,0 +1,22 @@
+<%- include('partials/header', { title: 'Mailbox' }) %>
+<h1>Mailbox</h1>
+<div class="toolbar">
+  <button type="button" id="sync-inbox">Sync inbox</button>
+  <span id="mail-status" class="muted"></span>
+</div>
+<table class="grid" id="mail-list" data-endpoint="/api/v1/communications/emails">
+  <thead><tr><th>Direction</th><th>From</th><th>Subject</th><th>Date</th></tr></thead>
+  <tbody></tbody>
+</table>
+<section class="card">
+  <h2>Compose</h2>
+  <form id="compose-form" enctype="multipart/form-data">
+    <label>To <input name="to" type="email" required></label>
+    <label>Subject <input name="subject" required maxlength="998"></label>
+    <label>Body <textarea name="body_text" required></textarea></label>
+    <label>Attachments <input name="attachments" type="file" multiple></label>
+    <button type="submit">Send</button>
+    <p class="error" id="compose-error" role="alert" hidden></p>
+  </form>
+</section>
+<%- include('partials/footer') %>

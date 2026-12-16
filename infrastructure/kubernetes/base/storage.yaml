@@ -1,0 +1,11 @@
+# Shared tenant file storage (procurement quotes, email attachments). Tenants set
+# storage_paths.* in their settings to folders under /var/lib/saas_storage.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tenant-storage
+spec:
+  accessModes: [ReadWriteMany]
+  resources:
+    requests:
+      storage: 50Gi

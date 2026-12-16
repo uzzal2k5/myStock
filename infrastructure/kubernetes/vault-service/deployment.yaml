@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vault-service
+  labels: {app.kubernetes.io/name: vault-service, app.kubernetes.io/part-of: it-inventory}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app.kubernetes.io/name: vault-service}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: vault-service, app.kubernetes.io/part-of: it-inventory, tier: backend}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+        - name: migrate
+          image: vault-service:latest
+          command: ["python", "-m", "tenant_db.migrate", "--dir", "/app/migrations"]
+          env:
+            - name: MIGRATIONS_DATABASE_URL
+              valueFrom: {secretKeyRef: {name: vault-service-secrets, key: MIGRATIONS_DATABASE_URL}}
+          securityContext: {runAsNonRoot: true, runAsUser: 10001, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true}
+      containers:
+        - name: app
+          image: vault-service:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: {name: vault-service-config}
+            - secretRef: {name: vault-service-secrets}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+          ports:
+            - {name: http, containerPort: 8003}
+          readinessProbe:
+            httpGet: {path: /health/ready, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health/live, port: http}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 100m, memory: 192Mi}
+            limits: {cpu: "1", memory: 512Mi}
+      volumes:
+        - {name: tmp, emptyDir: {}}

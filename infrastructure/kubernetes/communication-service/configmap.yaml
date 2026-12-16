@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: communication-service-config
+  labels: {app.kubernetes.io/name: communication-service, app.kubernetes.io/part-of: it-inventory}
+data:
+  SERVICE_NAME: "communication-service"
+  LOG_LEVEL: "INFO"
+  JWT_ALGORITHM: "HS256"
+  SYSTEM_SERVICE_URL: "http://system-search-gateway:8007"
+  IDENTITY_SERVICE_URL: "http://identity-service:8001"
+  INVENTORY_SERVICE_URL: "http://inventory-service:8002"
+  ALERT_INTERVAL_SECONDS: "3600"
+  ALERT_DEDUP_SECONDS: "86400"

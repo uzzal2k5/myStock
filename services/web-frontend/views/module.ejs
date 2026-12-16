@@ -1,0 +1,38 @@
+<%- include('partials/header', { title: mod.title }) %>
+<h1><%= mod.title %></h1>
+<div id="module" data-api="<%= api %>" data-id-field="<%= mod.idField %>"
+     data-columns="<%= JSON.stringify(mod.columns) %>" data-can-reveal="<%= canReveal %>">
+  <div class="toolbar">
+    <button type="button" data-action="prev">‹ Prev</button>
+    <span id="page-info"></span>
+    <button type="button" data-action="next">Next ›</button>
+  </div>
+  <table class="grid">
+    <thead><tr><% for (const c of mod.columns) { %><th><%= c.replace(/_/g, ' ') %></th><% } %><th></th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="error" id="module-error" role="alert" hidden></p>
+</div>
+<% if (canWrite) { %>
+<section class="card">
+  <h2>Add</h2>
+  <form id="create-form" data-api="<%= api %>">
+    <% for (const f of mod.fields) { %>
+      <label><%= f.name.replace(/_/g, ' ') %><%= f.required ? ' *' : '' %>
+        <% if (f.type === 'select') { %>
+          <select name="<%= f.name %>" data-type="select" <%= f.required ? 'required' : '' %>>
+            <% for (const o of f.options) { %><option value="<%= o %>"><%= o || '—' %></option><% } %>
+          </select>
+        <% } else if (f.type === 'textarea' || f.type === 'json') { %>
+          <textarea name="<%= f.name %>" data-type="<%= f.type %>" placeholder="<%= f.placeholder || '' %>" <%= f.required ? 'required' : '' %>></textarea>
+        <% } else { %>
+          <input name="<%= f.name %>" type="<%= f.type %>" data-type="<%= f.type %>" <%= f.required ? 'required' : '' %> autocomplete="off">
+        <% } %>
+      </label>
+    <% } %>
+    <button type="submit">Save</button>
+    <p class="error" id="create-error" role="alert" hidden></p>
+  </form>
+</section>
+<% } %>
+<%- include('partials/footer') %>

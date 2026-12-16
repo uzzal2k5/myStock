@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.itinventory.local/events/settings-changed.schema.json",
+  "title": "settings.changed",
+  "description": "Published by the system gateway when a tenant setting changes so consumers drop cached settings.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "tenant_id",
+    "source",
+    "occurred_at",
+    "payload"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "const": "settings.changed"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "source": {
+      "type": "string"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "category",
+        "config_key"
+      ],
+      "properties": {
+        "category": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "config_key": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

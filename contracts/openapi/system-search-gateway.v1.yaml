@@ -1,0 +1,308 @@
+openapi: 3.1.0
+info:
+  title: system-search-gateway
+  version: 1.0.0
+paths:
+  /api/v1/system/settings:
+    get:
+      tags:
+      - system
+      summary: List Settings
+      operationId: list_settings_api_v1_system_settings_get
+      parameters:
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^[a-z0-9][a-z0-9_.\-]{0,99}$
+          - type: 'null'
+          title: Category
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/system/settings/{category}/{key}:
+    put:
+      tags:
+      - system
+      summary: Upsert Setting
+      operationId: upsert_setting_api_v1_system_settings__category___key__put
+      parameters:
+      - name: category
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9_.\-]{0,99}$
+          title: Category
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9_.\-]{0,99}$
+          title: Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingUpsert'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - system
+      summary: Delete Setting
+      operationId: delete_setting_api_v1_system_settings__category___key__delete
+      parameters:
+      - name: category
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9_.\-]{0,99}$
+          title: Category
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9_.\-]{0,99}$
+          title: Key
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/system/search:
+    get:
+      tags:
+      - system
+      summary: Search
+      operationId: search_api_v1_system_search_get
+      parameters:
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          title: Q
+      - name: modules
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: array
+            items:
+              type: string
+          - type: 'null'
+          title: Modules
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    SearchResponse:
+      properties:
+        query:
+          type: string
+          title: Query
+        took_ms:
+          type: integer
+          title: Took Ms
+        total_hits:
+          type: integer
+          title: Total Hits
+        results:
+          items:
+            $ref: '#/components/schemas/SearchResult'
+          type: array
+          title: Results
+      type: object
+      required:
+      - query
+      - took_ms
+      - total_hits
+      - results
+      title: SearchResponse
+    SearchResult:
+      properties:
+        module:
+          type: string
+          title: Module
+        record_id:
+          type: string
+          title: Record Id
+        title:
+          type: string
+          title: Title
+        highlight:
+          type: string
+          title: Highlight
+      type: object
+      required:
+      - module
+      - record_id
+      - title
+      - highlight
+      title: SearchResult
+    SettingResponse:
+      properties:
+        setting_id:
+          type: string
+          format: uuid
+          title: Setting Id
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        category:
+          type: string
+          title: Category
+        config_key:
+          type: string
+          title: Config Key
+        config_value:
+          type: string
+          title: Config Value
+        is_secret:
+          type: boolean
+          title: Is Secret
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        cache_invalidated:
+          type: boolean
+          title: Cache Invalidated
+          default: false
+      type: object
+      required:
+      - setting_id
+      - tenant_id
+      - category
+      - config_key
+      - config_value
+      - is_secret
+      - updated_at
+      title: SettingResponse
+    SettingUpsert:
+      properties:
+        config_value:
+          type: string
+          maxLength: 10000
+          minLength: 1
+          title: Config Value
+        is_secret:
+          type: boolean
+          title: Is Secret
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - config_value
+      title: SettingUpsert
+    SettingsList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SettingResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        known_categories:
+          additionalProperties:
+            type: string
+          type: object
+          title: Known Categories
+      type: object
+      required:
+      - items
+      - total
+      - known_categories
+      title: SettingsList
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

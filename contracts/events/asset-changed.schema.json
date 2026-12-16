@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.itinventory.local/events/asset-changed.schema.json",
+  "title": "asset.changed",
+  "description": "Published by inventory, procurement and communication services; consumed by the search indexer (Redis Stream events:asset.changed).",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "tenant_id",
+    "source",
+    "occurred_at",
+    "payload"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "const": "asset.changed"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "source": {
+      "type": "string"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "module",
+        "record_id",
+        "action"
+      ],
+      "properties": {
+        "module": {
+          "type": "string",
+          "enum": [
+            "vms",
+            "hardware",
+            "licenses",
+            "domains_certs",
+            "procurement",
+            "emails",
+            "tasks",
+            "meetings",
+            "credentials"
+          ]
+        },
+        "record_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "action": {
+          "enum": [
+            "upsert",
+            "delete"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "highlight": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

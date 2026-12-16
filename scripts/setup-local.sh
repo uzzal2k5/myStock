@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Generates random local secrets into .env (only for keys that are empty) and builds images.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ -f .env ] || cp .env.example .env
+
+rand() { python3 -c "import secrets; print(secrets.token_urlsafe(32))"; }
+fernet() { python3 -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"; }
+
+set_if_empty() {
+  local key="$1" value="$2"
+  if grep -qE "^${key}=$" .env; then
+    sed -i.bak "s|^${key}=$|${key}=${value}|" .env && rm -f .env.bak
+  fi
+}
+
+for k in POSTGRES_PASSWORD IDENTITY_DB_PASSWORD INVENTORY_DB_PASSWORD VAULT_DB_PASSWORD PROCUREMENT_DB_PASSWORD \
+         OPERATIONS_DB_PASSWORD COMMUNICATION_DB_PASSWORD SYSTEM_DB_PASSWORD JWT_SECRET INTERNAL_SERVICE_TOKEN \
+         PLATFORM_ADMIN_KEY SESSION_SECRET; do
+  set_if_empty "$k" "$(rand)"
+done
+set_if_empty SETTINGS_ENCRYPTION_KEY "$(fernet)"
+set_if_empty INVENTORY_ENCRYPTION_KEY "$(fernet)"
+set_if_empty VAULT_MASTER_KEYS "k1:$(fernet)"
+
+echo "Secrets written to .env"
+docker compose build
+docker compose up -d citus redis elasticsearch mailpit
+docker compose --profile migrate run --rm migrate
+echo "Run 'make up' to start every service. Web UI: http://localhost:3000"

@@ -1,0 +1,11 @@
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.coverage
+**/node_modules
+**/tests
+.git
+.github
+.env
+infrastructure/terraform

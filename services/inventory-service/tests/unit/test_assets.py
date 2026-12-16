@@ -1,0 +1,58 @@
+import uuid
+from datetime import date
+
+import pytest
+
+from src.domain.entities.assets import (
+    DomainCertificate,
+    DomainRuleViolation,
+    HardwareAsset,
+    LicenseSubscription,
+    VirtualMachine,
+)
+
+
+def test_counter_metrics():
+    t = uuid.uuid4()
+    assert VirtualMachine(tenant_id=t, hostname="a").counter_metric() == "vms"
+    assert HardwareAsset(tenant_id=t, asset_tag="x", category="laptop").counter_metric() == "laptops"
+    assert HardwareAsset(tenant_id=t, asset_tag="x", category="router").counter_metric() == "hardware"
+    assert LicenseSubscription(tenant_id=t, item_type="license", product_name="x").counter_metric() == "licenses"
+    assert DomainCertificate(tenant_id=t, record_type="ssl_tls", domain_name="a").counter_metric() == "ssl_certificates"
+
+
+def test_assignment_rules():
+    hw = HardwareAsset(tenant_id=uuid.uuid4(), asset_tag="x", category="laptop")
+    assert hw.assign_to(uuid.uuid4()) == "assign" and hw.status == "assigned"
+    assert hw.assign_to(None) == "unassign" and hw.status == "in_stock"
+    hw.status = "disposed"
+    with pytest.raises(DomainRuleViolation):
+        hw.assign_to(uuid.uuid4())
+
+
+def test_invariants():
+    with pytest.raises(DomainRuleViolation):
+        LicenseSubscription(tenant_id=uuid.uuid4(), item_type="license", product_name="x",
+                            total_seats=1, used_seats=2).validate()
+    with pytest.raises(DomainRuleViolation):
+        DomainCertificate(tenant_id=uuid.uuid4(), record_type="domain", domain_name="a",
+                          issued_date=date(2026, 1, 2), expiry_date=date(2026, 1, 1)).validate()
+    with pytest.raises(ValueError):
+        VirtualMachine(tenant_id=uuid.uuid4(), hostname="a", status="exploded").validate()
+
+
+def test_apply_protects_identity_fields():
+    t = uuid.uuid4()
+    vm = VirtualMachine(tenant_id=t, hostname="a")
+    vm_id = vm.vm_id
+    vm.apply({"tenant_id": uuid.uuid4(), "vm_id": uuid.uuid4(), "hostname": "b"})
+    assert vm.tenant_id == t and vm.vm_id == vm_id and vm.hostname == "b"
+
+
+def test_search_documents():
+    cert = DomainCertificate(tenant_id=uuid.uuid4(), record_type="ssl_tls", domain_name="*.acme.com",
+                             registrar_or_ca="DigiCert Inc.", expiry_date=date(2027, 1, 5))
+    doc = cert.search_document()
+    assert doc["title"] == "*.acme.com (SSL/TLS)" and doc["highlight"] == "Expires 2027-01-05 • DigiCert Inc."
+    vm = VirtualMachine(tenant_id=uuid.uuid4(), hostname="prod-db", ip_address="10.0.0.1", os_name="Ubuntu")
+    assert vm.search_document()["highlight"] == "10.0.0.1 • Ubuntu"

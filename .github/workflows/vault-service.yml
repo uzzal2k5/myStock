@@ -1,0 +1,17 @@
+name: vault-service
+
+on:
+  push:
+    branches: [main]
+    paths: ["services/vault-service/**", "packages/**", ".github/workflows/_python-service.yml", ".github/workflows/vault-service.yml"]
+  pull_request:
+    paths: ["services/vault-service/**", "packages/**", ".github/workflows/_python-service.yml", ".github/workflows/vault-service.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_python-service.yml
+    with:
+      service: vault-service
