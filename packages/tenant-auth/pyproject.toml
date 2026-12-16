@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "platform-tenant-auth"
+version = "1.0.0"
+description = "JWT verification, tenant isolation guard and RBAC dependencies"
+requires-python = ">=3.12"
+dependencies = ["fastapi>=0.115", "pyjwt>=2.8", "redis>=5.0", "platform-common-errors"]
+
+[tool.setuptools]
+packages = ["tenant_auth"]

@@ -1,0 +1,26 @@
+"""Outbound ports used by identity use cases."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Protocol
+
+
+class DirectoryAuthenticator(Protocol):
+    async def authenticate(self, tenant_id: uuid.UUID, provider: str, email: str, password: str) -> bool: ...
+
+
+class DirectorySettingsReader(Protocol):
+    async def jit_settings(self, tenant_id: uuid.UUID, provider: str) -> tuple[bool, uuid.UUID | None]: ...
+
+
+class OidcClient(Protocol):
+    async def authorization_url(self, tenant_id: uuid.UUID, provider: str, state: str, code_challenge: str) -> str: ...
+
+    async def fetch_user_email(self, tenant_id: uuid.UUID, provider: str, code: str, code_verifier: str) -> str: ...
+
+
+class IdentityEventPublisher(Protocol):
+    async def tenant_onboarded(self, tenant_id: uuid.UUID, admin_user_id: uuid.UUID) -> None: ...
+
+    async def user_access_changed(self, tenant_id: uuid.UUID, user_id: uuid.UUID) -> None: ...
