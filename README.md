@@ -74,14 +74,44 @@ With Podman you need `podman-compose` (`pip install podman-compose`) or Podman 4
 its built-in `podman compose`.
 
 ```bash
-./scripts/setup-local.sh          # writes .env with random secrets, builds images, runs migrations
-make up                           # same as ./scripts/compose.sh up -d --build
-# Create the first tenant (prints the tenant_id you sign in with):
+./scripts/setup-local.sh   # .env secrets, build, migrate, start the stack, create the default login
+open http://localhost:3000 # sign in with the Tenant ID, Email and Password it prints
+```
+
+The last step of `setup-local.sh` (also `make local-account`) creates a default **local
+development** tenant with a Tenant Admin, and prints its sign-in:
+
+```
+================ Local sign-in (development only) ================
+  URL        http://localhost:3000
+  Tenant ID  1b4e...-...
+  Email      admin@example.com
+  Password   Local-3f9a1c2b7d4e-Aa1!
+==================================================================
+```
+
+It is idempotent: running it again finds the existing tenant and prints the same credentials,
+which are kept in `.env` as `LOCAL_TENANT_ID`, `LOCAL_ADMIN_EMAIL` and `LOCAL_ADMIN_PASSWORD`.
+The password is random per checkout. Override any default with an environment variable or a
+line in `.env` before the first run:
+
+| Variable | Default |
+| --- | --- |
+| `LOCAL_TENANT_NAME` | `Local Dev` |
+| `LOCAL_TENANT_SUBDOMAIN` | `local` |
+| `LOCAL_ADMIN_NAME` | `Local Admin` |
+| `LOCAL_ADMIN_EMAIL` | `admin@example.com` |
+| `LOCAL_ADMIN_PASSWORD` | random (12+ chars, upper, lower, digit, symbol) |
+| `IDENTITY_URL` / `WEB_URL` | `http://localhost:8001` / `http://localhost:3000` |
+
+`SKIP_LOCAL_ACCOUNT=1 ./scripts/setup-local.sh` only builds and migrates. To add more tenants,
+call the onboarding API with the platform key:
+
+```bash
 curl -X POST localhost:8001/api/v1/identity/tenants \
   -H "X-Platform-Admin-Key: $(grep ^PLATFORM_ADMIN_KEY .env | cut -d= -f2)" \
   -H 'content-type: application/json' \
   -d '{"name":"Acme","subdomain":"acme","admin_full_name":"Acme Admin","admin_email":"admin@acme-corp.com","admin_password":"Change-me-123!"}'
-open http://localhost:3000        # sign in with the tenant_id from the response
 ```
 
 `scripts/compose.sh` passes any arguments through, e.g. `./scripts/compose.sh ps` or
