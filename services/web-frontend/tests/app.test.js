@@ -168,7 +168,7 @@ test('dashboard is branded myStock and only wires endpoints the user may read', 
   const html = await res.text();
   assert.match(html, /<title>Dashboard · myStock<\/title>/);
   assert.doesNotMatch(html, /IT Inventory/);
-  assert.match(html, /src="\/static\/js\/dashboard\.js"/);
+  assert.match(html, /src="\/static\/js\/dashboard\.js\?v=[0-9a-f]{12}"/);
   // The fake token grants vm/settings only: no inventory or dashboard permission.
   assert.match(html, /data-analytics=""/);
   assert.match(html, /data-summary=""/);
@@ -192,4 +192,17 @@ test('theme follows the saved cookie and assets are compressed', async () => {
   assert.match(odd, /data-theme="dark"/);
   const css = await fetch(`${base}/static/css/app.css`, { headers: { 'accept-encoding': 'gzip' } });
   assert.equal(css.headers.get('content-encoding'), 'gzip');
+});
+
+test('static assets use content-hashed URLs so deploys never mix old JS with new pages', async () => {
+  const html = await (await new Agent().req('/login')).text();
+  const m = /<script src="(\/static\/js\/app\.js\?v=([0-9a-f]{12}))" defer>/.exec(html);
+  assert.ok(m, 'app.js is versioned');
+  assert.match(html, new RegExp(`/static/css/app\\.css\\?v=${m[2]}`));
+  const versioned = await fetch(base + m[1]);
+  assert.equal(versioned.status, 200);
+  assert.match(versioned.headers.get('cache-control'), /immutable/);
+  assert.match(await versioned.text(), /initThemeToggle/);
+  const bare = await fetch(`${base}/static/js/app.js`);
+  assert.equal(bare.headers.get('cache-control'), 'no-cache');
 });

@@ -6,9 +6,9 @@
   <meta name="csrf-token" content="<%= csrfToken %>">
   <meta name="theme-color" content="<%= theme === 'light' ? '#f4f6fb' : '#070b16' %>">
   <title><%= typeof title !== 'undefined' ? title + ' · ' : '' %>myStock</title>
-  <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg">
-  <link rel="stylesheet" href="/static/css/app.css">
-  <script src="/static/js/app.js" defer></script>
+  <link rel="icon" type="image/svg+xml" href="<%= asset('img/logo.svg') %>">
+  <link rel="stylesheet" href="<%= asset('css/app.css') %>">
+  <script src="<%= asset('js/app.js') %>" defer></script>
   <% if (typeof scripts !== 'undefined') { for (const s of scripts) { %><script src="<%= s %>" defer></script>
   <% } } %>
 </head>
@@ -17,7 +17,7 @@
 <% if (auth) { %>
 <header class="topbar">
   <a class="brand" href="/" aria-label="myStock home">
-    <img src="/static/img/logo.svg" alt="" width="28" height="28"><span>my<b>Stock</b></span>
+    <img src="<%= asset('img/logo.svg') %>" alt="" width="28" height="28"><span>my<b>Stock</b></span>
   </a>
   <form class="search" action="/search" method="get" role="search">
     <input type="search" name="q" placeholder="Search assets, emails, tasks…" aria-label="Search">
