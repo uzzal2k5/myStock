@@ -181,3 +181,15 @@ test('login page shows the myStock brand', async () => {
   assert.match(html, /<title>Sign in · myStock<\/title>/);
   assert.match(html, /class="wordmark">my<b>Stock<\/b>/);
 });
+
+test('theme follows the saved cookie and assets are compressed', async () => {
+  const dark = await (await new Agent().req('/login')).text();
+  assert.match(dark, /<html lang="en" data-theme="dark">/);
+  assert.match(dark, /data-theme-toggle/);
+  const light = await (await new Agent().req('/login', { headers: { cookie: 'mystock_theme=light' } })).text();
+  assert.match(light, /<html lang="en" data-theme="light">/);
+  const odd = await (await new Agent().req('/login', { headers: { cookie: 'mystock_theme=<script>' } })).text();
+  assert.match(odd, /data-theme="dark"/);
+  const css = await fetch(`${base}/static/css/app.css`, { headers: { 'accept-encoding': 'gzip' } });
+  assert.equal(css.headers.get('content-encoding'), 'gzip');
+});

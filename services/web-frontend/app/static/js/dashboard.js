@@ -60,7 +60,7 @@
     node.dataset.value = String(target);
     if (reduceMotion || from === target) { node.textContent = fmt(target) + suffix; return; }
     const start = performance.now();
-    const dur = 900;
+    const dur = 450;
     const step = (now) => {
       const t = Math.min(1, (now - start) / dur);
       const eased = 1 - Math.pow(1 - t, 3);
@@ -339,7 +339,7 @@
         const cell = h('div', 'orbit');
         cell.style.setProperty('--c', it.color);
         cell.style.setProperty('--spin', `${14 + i * 5}s`);
-        const ring = svg('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' });
+        const ring = svg('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true', class: 'spin' });
         svg('circle', { cx: 50, cy: 50, r: 44, class: 'orbit-a' }, ring);
         svg('circle', { cx: 50, cy: 50, r: 36, class: 'orbit-b' }, ring);
         const val = h('strong', null, '0');
