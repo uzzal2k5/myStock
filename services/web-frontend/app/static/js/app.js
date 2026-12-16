@@ -210,7 +210,23 @@
     load().catch((err) => showError('settings-error', err.message));
   }
 
+  // ---- Dark / light mode (remembered for a year in a cookie the server reads) ----
+  function initThemeToggle() {
+    for (const btn of document.querySelectorAll('[data-theme-toggle]')) {
+      btn.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = next;
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.content = next === 'light' ? '#f4f6fb' : '#070b16';
+        const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+        document.cookie = `mystock_theme=${next}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+        document.dispatchEvent(new CustomEvent('mystock:theme', { detail: next }));
+      });
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
+    initThemeToggle();
     initModule();
     initMailbox();
     initSearch();
