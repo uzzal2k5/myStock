@@ -264,6 +264,7 @@ button.link { background: none; border: 0; color: var(--cyan); padding: 0; box-s
 .sec-block { padding: 14px 16px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--faint); }
 .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; } .card-head h2 { margin: 0; }
 .grid.mounts input { margin-top: 0; } .grid.mounts td { vertical-align: middle; }
+[hidden] { display: none !important; }
 .os-picker { display: block; } .os-picker input[data-os-other] { margin-top: 6px; }
 .save-bar { position: sticky; bottom: 0; display: flex; gap: 14px; align-items: center; margin-top: 16px; padding: 14px 0; background: linear-gradient(transparent, var(--bg) 40%); }
 button.link.danger { color: var(--err); }

@@ -1,14 +1,19 @@
 -- VM security posture (EDR, antivirus, SIEM), mount points, and the per-tenant OS picker list.
 
+-- Citus needs every constraint named, so columns and CHECKs are added separately.
 ALTER TABLE virtual_machines ADD COLUMN IF NOT EXISTS edr_product VARCHAR(255);
-ALTER TABLE virtual_machines ADD COLUMN IF NOT EXISTS edr_status VARCHAR(20)
-    CHECK (edr_status IS NULL OR edr_status IN ('active', 'inactive', 'not_installed'));
+ALTER TABLE virtual_machines ADD COLUMN IF NOT EXISTS edr_status VARCHAR(20);
 ALTER TABLE virtual_machines ADD COLUMN IF NOT EXISTS av_product VARCHAR(255);
-ALTER TABLE virtual_machines ADD COLUMN IF NOT EXISTS av_status VARCHAR(20)
-    CHECK (av_status IS NULL OR av_status IN ('active', 'inactive', 'not_installed'));
+ALTER TABLE virtual_machines ADD COLUMN IF NOT EXISTS av_status VARCHAR(20);
 ALTER TABLE virtual_machines ADD COLUMN IF NOT EXISTS siem_integrated BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE virtual_machines ADD COLUMN IF NOT EXISTS siem_platform VARCHAR(255);
-ALTER TABLE virtual_machines ADD COLUMN IF NOT EXISTS mount_points JSONB NOT NULL DEFAULT '[]'::jsonb
+ALTER TABLE virtual_machines ADD COLUMN IF NOT EXISTS mount_points JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+ALTER TABLE virtual_machines ADD CONSTRAINT ck_vm_edr_status
+    CHECK (edr_status IS NULL OR edr_status IN ('active', 'inactive', 'not_installed'));
+ALTER TABLE virtual_machines ADD CONSTRAINT ck_vm_av_status
+    CHECK (av_status IS NULL OR av_status IN ('active', 'inactive', 'not_installed'));
+ALTER TABLE virtual_machines ADD CONSTRAINT ck_vm_mount_points_array
     CHECK (jsonb_typeof(mount_points) = 'array');
 
 CREATE TABLE IF NOT EXISTS vm_os_options (
