@@ -33,7 +33,7 @@ spec:
   ingress:
     - from:
         - podSelector:
-            matchLabels: {app.kubernetes.io/part-of: it-inventory}
+            matchLabels: {app.kubernetes.io/part-of: mystock}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -41,12 +41,12 @@ metadata:
   name: allow-egress
 spec:
   podSelector:
-    matchLabels: {app.kubernetes.io/part-of: it-inventory}
+    matchLabels: {app.kubernetes.io/part-of: mystock}
   policyTypes: [Egress]
   egress:
     - to:
         - podSelector:
-            matchLabels: {app.kubernetes.io/part-of: it-inventory}
+            matchLabels: {app.kubernetes.io/part-of: mystock}
     - ports:
         - {port: 53, protocol: UDP}
         - {port: 53, protocol: TCP}

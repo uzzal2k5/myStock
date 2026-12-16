@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: identity-service-config
-  labels: {app.kubernetes.io/name: identity-service, app.kubernetes.io/part-of: it-inventory}
+  labels: {app.kubernetes.io/name: identity-service, app.kubernetes.io/part-of: mystock}
 data:
   SERVICE_NAME: "identity-service"
   LOG_LEVEL: "INFO"

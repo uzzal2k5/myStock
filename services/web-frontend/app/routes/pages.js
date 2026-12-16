@@ -8,7 +8,11 @@ function createPagesRouter(config) {
   const router = express.Router();
 
   router.get('/', (req, res) => {
-    res.render('dashboard', { pollSeconds: config.dashboardPollSeconds });
+    res.render('dashboard', {
+      pollSeconds: config.dashboardPollSeconds,
+      canInventory: hasPermission(req.session, 'inventory:read'),
+      canSummary: hasPermission(req.session, 'dashboard:read'),
+    });
   });
 
   router.get('/modules/:module', (req, res) => {

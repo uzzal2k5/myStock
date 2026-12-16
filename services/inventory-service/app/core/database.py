@@ -14,6 +14,7 @@ from app.models.db.inventory_models import (
     VirtualMachineModel,
 )
 from app.services.repositories.postgres_asset_repository import (
+    PostgresAnalyticsQuery,
     PostgresAssetRepository,
     PostgresAssignmentRepository,
     PostgresExpiryQuery,
@@ -39,6 +40,7 @@ class SqlInventoryUnitOfWork(InventoryUnitOfWork):
                                                ("domain_name", "registrar_or_ca"))
         self.assignments = PostgresAssignmentRepository(s, t)
         self.expiry = PostgresExpiryQuery(s, t)
+        self.analytics = PostgresAnalyticsQuery(s, t)
         return self
 
     async def __aexit__(self, *exc: object) -> None:

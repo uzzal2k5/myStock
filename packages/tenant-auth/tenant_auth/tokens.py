@@ -32,7 +32,7 @@ def perm_version_key(tenant_id: Any, user_id: Any) -> str:
 
 class TokenService:
     def __init__(self, secret: str, algorithm: str = "HS256", issuer: str = "identity-service",
-                 audience: str = "it-inventory-platform", access_ttl_seconds: int = 3600):
+                 audience: str = "mystock-platform", access_ttl_seconds: int = 3600):
         if not secret or len(secret) < 32:
             raise ValueError("JWT secret must be at least 32 characters")
         self.secret = secret

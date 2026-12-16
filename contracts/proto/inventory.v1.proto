@@ -4,7 +4,7 @@
 // gRPC transport can be added without changing callers.
 syntax = "proto3";
 
-package itinventory.inventory.v1;
+package mystock.inventory.v1;
 
 service InventoryInternal {
   // Used by procurement when a received PO is converted into hardware assets.

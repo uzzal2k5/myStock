@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import dataclasses
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Generic, TypeVar
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import Date, cast, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.assets import (
@@ -16,12 +16,18 @@ from app.models.assets import (
     ExpiringItem,
     HardwareAssignment,
 )
-from app.services.repositories.interfaces import AssetRepository, AssignmentRepository, ExpiryQuery
+from app.services.repositories.interfaces import (
+    AnalyticsQuery,
+    AssetRepository,
+    AssignmentRepository,
+    ExpiryQuery,
+)
 from app.models.db.inventory_models import (
     DomainCertificateModel,
     HardwareAssetModel,
     HardwareAssignmentModel,
     LicenseSubscriptionModel,
+    VirtualMachineModel,
 )
 
 A = TypeVar("A", bound=Asset)
@@ -136,3 +142,41 @@ class PostgresExpiryQuery(ExpiryQuery):
             out.append(ExpiringItem("hardware_assets", row.hardware_id, f"{row.asset_tag} warranty",
                                     row.warranty_expiry, (row.warranty_expiry - start).days, "warranty"))
         return out
+
+
+class PostgresAnalyticsQuery(AnalyticsQuery):
+    def __init__(self, session: AsyncSession, tenant_id: uuid.UUID):
+        self.s = session
+        self.tenant_id = tenant_id
+
+    async def vm_capacity(self) -> dict[str, int]:
+        V = VirtualMachineModel
+        row = (await self.s.execute(
+            select(func.coalesce(func.sum(V.vcpu), 0), func.coalesce(func.sum(V.ram_gb), 0),
+                   func.coalesce(func.sum(V.storage_gb), 0))
+            .where(V.tenant_id == self.tenant_id, V.status != "decommissioned"))).one()
+        return {"vcpu": int(row[0]), "ram_gb": int(row[1]), "storage_gb": int(row[2])}
+
+    async def license_seats(self, limit: int) -> list[dict[str, Any]]:
+        L = LicenseSubscriptionModel
+        rows = await self.s.execute(
+            select(L.item_id, L.product_name, L.vendor, L.item_type, L.total_seats, L.used_seats, L.expiry_date)
+            .where(L.tenant_id == self.tenant_id, L.total_seats > 0)
+            .order_by(L.total_seats.desc(), L.product_name).limit(limit))
+        return [dict(r._mapping) for r in rows]
+
+    async def seat_totals(self) -> dict[str, int]:
+        L = LicenseSubscriptionModel
+        row = (await self.s.execute(
+            select(func.coalesce(func.sum(L.total_seats), 0), func.coalesce(func.sum(L.used_seats), 0))
+            .where(L.tenant_id == self.tenant_id))).one()
+        return {"total": int(row[0]), "used": int(row[1])}
+
+    async def assignment_activity(self, since: datetime) -> list[tuple[date, str, int]]:
+        A = HardwareAssignmentModel
+        day = cast(A.created_at, Date)
+        rows = await self.s.execute(
+            select(day, A.action, func.count())
+            .where(A.tenant_id == self.tenant_id, A.created_at >= since)
+            .group_by(day, A.action).order_by(day))
+        return [(d, action, int(n)) for d, action, n in rows.all()]

@@ -36,7 +36,7 @@ function createAuthRouter(identityClient) {
 
   router.post('/logout', (req, res) => {
     req.session.destroy(() => {
-      res.clearCookie('itinv.sid');
+      res.clearCookie('mystock.sid');
       res.redirect('/login');
     });
   });

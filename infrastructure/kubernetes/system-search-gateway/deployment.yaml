@@ -2,14 +2,14 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: system-search-gateway
-  labels: {app.kubernetes.io/name: system-search-gateway, app.kubernetes.io/part-of: it-inventory}
+  labels: {app.kubernetes.io/name: system-search-gateway, app.kubernetes.io/part-of: mystock}
 spec:
   replicas: 2
   selector:
     matchLabels: {app.kubernetes.io/name: system-search-gateway}
   template:
     metadata:
-      labels: {app.kubernetes.io/name: system-search-gateway, app.kubernetes.io/part-of: it-inventory, tier: backend}
+      labels: {app.kubernetes.io/name: system-search-gateway, app.kubernetes.io/part-of: mystock, tier: backend}
     spec:
       automountServiceAccountToken: false
       securityContext: {seccompProfile: {type: RuntimeDefault}}
@@ -54,14 +54,14 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: search-indexer
-  labels: {app.kubernetes.io/name: search-indexer, app.kubernetes.io/part-of: it-inventory}
+  labels: {app.kubernetes.io/name: search-indexer, app.kubernetes.io/part-of: mystock}
 spec:
   replicas: 1
   selector:
     matchLabels: {app.kubernetes.io/name: search-indexer}
   template:
     metadata:
-      labels: {app.kubernetes.io/name: search-indexer, app.kubernetes.io/part-of: it-inventory, tier: backend}
+      labels: {app.kubernetes.io/name: search-indexer, app.kubernetes.io/part-of: mystock, tier: backend}
     spec:
       automountServiceAccountToken: false
       securityContext: {seccompProfile: {type: RuntimeDefault}}
