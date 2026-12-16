@@ -66,7 +66,7 @@ def create_app(settings: Settings | None = None, *, redis: Redis | None = None, 
         if redis is None:
             await r.aclose()
 
-    app = FastAPI(title="System & Search Gateway", version="1.0.0", lifespan=lifespan,
+    app = FastAPI(title="myStock · System & Search Gateway", version="1.0.0", lifespan=lifespan,
                   openapi_url="/api/v1/system/openapi.json", docs_url="/api/v1/system/docs")
     app.add_middleware(CorrelationIdMiddleware)
     register_exception_handlers(app)

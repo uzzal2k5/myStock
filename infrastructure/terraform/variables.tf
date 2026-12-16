@@ -1,7 +1,7 @@
 variable "name" {
   description = "Name prefix for all resources"
   type        = string
-  default     = "it-inventory"
+  default     = "mystock"
 }
 
 variable "environment" {

@@ -46,7 +46,7 @@ function createApp(config, { sessionStore, identityClient } = {}) {
   app.use('/static', express.static(path.join(__dirname, 'static'), { maxAge: '1h' }));
 
   app.use(session({
-    name: 'itinv.sid',
+    name: 'mystock.sid',
     secret: config.sessionSecret,
     store: sessionStore,
     resave: false,

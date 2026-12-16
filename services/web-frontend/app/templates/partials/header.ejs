@@ -4,27 +4,34 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="<%= csrfToken %>">
-  <title><%= typeof title !== 'undefined' ? title + ' · ' : '' %>IT Inventory</title>
+  <meta name="theme-color" content="#070b16">
+  <title><%= typeof title !== 'undefined' ? title + ' · ' : '' %>myStock</title>
+  <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg">
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="/static/js/app.js" defer></script>
+  <% if (typeof scripts !== 'undefined') { for (const s of scripts) { %><script src="<%= s %>" defer></script>
+  <% } } %>
 </head>
-<body>
+<body class="<%= auth ? '' : 'bare-body' %>">
+<div class="backdrop" aria-hidden="true"><span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span></div>
 <% if (auth) { %>
 <header class="topbar">
-  <a class="brand" href="/">IT Inventory</a>
+  <a class="brand" href="/" aria-label="myStock home">
+    <img src="/static/img/logo.svg" alt="" width="28" height="28"><span>my<b>Stock</b></span>
+  </a>
   <form class="search" action="/search" method="get" role="search">
     <input type="search" name="q" placeholder="Search assets, emails, tasks…" aria-label="Search">
   </form>
-  <span class="who"><%= auth.email %> · <%= auth.role || 'user' %></span>
+  <span class="who"><span class="avatar" aria-hidden="true"><%= (auth.email || '?').charAt(0).toUpperCase() %></span><%= auth.email %> · <%= auth.role || 'user' %></span>
   <form action="/logout" method="post">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <button type="submit" class="link">Sign out</button>
   </form>
 </header>
 <nav class="sidebar">
-  <a href="/">Dashboard</a>
+  <a href="/" class="<%= typeof active !== 'undefined' && active === 'dashboard' ? 'active' : '' %>">Dashboard</a>
   <% for (const [key, mod] of Object.entries(modules)) { if (can(mod.permission)) { %>
-    <a href="/modules/<%= key %>"><%= mod.title %></a>
+    <a href="/modules/<%= key %>" class="<%= typeof active !== 'undefined' && active === key ? 'active' : '' %>"><%= mod.title %></a>
   <% } } %>
   <% if (can('email:read')) { %><a href="/mailbox">Mailbox</a><% } %>
   <% if (can('settings:read')) { %><a href="/settings">Settings</a><% } %>

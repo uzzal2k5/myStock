@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: system-search-gateway-config
-  labels: {app.kubernetes.io/name: system-search-gateway, app.kubernetes.io/part-of: it-inventory}
+  labels: {app.kubernetes.io/name: system-search-gateway, app.kubernetes.io/part-of: mystock}
 data:
   SERVICE_NAME: "system-search-gateway"
   LOG_LEVEL: "INFO"

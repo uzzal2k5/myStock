@@ -1,4 +1,4 @@
-<%- include('partials/header', { title: mod.title }) %>
+<%- include('partials/header', { title: mod.title, active: key }) %>
 <h1><%= mod.title %></h1>
 <div id="module" data-api="<%= api %>" data-id-field="<%= mod.idField %>"
      data-columns="<%= JSON.stringify(mod.columns) %>" data-can-reveal="<%= canReveal %>">

@@ -13,6 +13,7 @@ from tenant_db import PageParams
 from app.services.secret_cipher import SecretCipher
 from app.services.asset_crud import AssetCrud
 from app.services.expiry_report import ExpiryReport
+from app.services.inventory_analytics import InventoryAnalytics
 from app.services.hardware_lifecycle import HardwareLifecycle
 from app.services.reconcile_counters import ReconcileCounters
 from app.models.assets import LicenseSubscription
@@ -24,6 +25,7 @@ from app.models.asset_enums import (
     VmStatus,
 )
 from app.schemas.inventory_dtos import (
+    AnalyticsResponse,
     AssignmentResponse,
     BulkHardwareRequest,
     BulkHardwareResponse,
@@ -44,6 +46,7 @@ from app.schemas.inventory_dtos import (
     VmUpdate,
 )
 from app.core.dependencies import (
+    analytics,
     cipher,
     domain_crud,
     expiry_report,
@@ -229,6 +232,14 @@ async def expiring(days: int = Query(30, ge=1, le=3650), ctx: AuthContext = Depe
     items = await uc.execute(ctx.tenant_id, days)
     return ExpiringResponse(days=days, total=len(items),
                             items=[ExpiringItemResponse.model_validate(i) for i in items])
+
+
+# ---------------- Dashboard analytics ----------------
+async def dashboard_analytics(months: int = Query(12, ge=1, le=24), activity_days: int = Query(30, ge=7, le=90),
+                              ctx: AuthContext = Depends(get_auth_context),
+                              uc: InventoryAnalytics = Depends(analytics)) -> AnalyticsResponse:
+    data = await uc.execute(ctx.tenant_id, months=months, activity_days=activity_days)
+    return AnalyticsResponse.model_validate(data)
 
 
 # ---------------- Internal ----------------

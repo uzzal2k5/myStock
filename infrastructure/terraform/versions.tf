@@ -11,7 +11,7 @@ terraform {
     }
   }
   # Configure a remote backend per environment, e.g.:
-  # backend "s3" { bucket = "..." key = "it-inventory/terraform.tfstate" region = "..." dynamodb_table = "..." }
+  # backend "s3" { bucket = "..." key = "mystock/terraform.tfstate" region = "..." dynamodb_table = "..." }
 }
 
 provider "aws" {

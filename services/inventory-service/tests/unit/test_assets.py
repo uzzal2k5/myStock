@@ -56,3 +56,13 @@ def test_search_documents():
     assert doc["title"] == "*.acme.com (SSL/TLS)" and doc["highlight"] == "Expires 2027-01-05 • DigiCert Inc."
     vm = VirtualMachine(tenant_id=uuid.uuid4(), hostname="prod-db", ip_address="10.0.0.1", os_name="Ubuntu")
     assert vm.search_document()["highlight"] == "10.0.0.1 • Ubuntu"
+
+
+def test_add_months_wraps_years():
+    from datetime import date
+
+    from app.services.inventory_analytics import _add_months, _pct
+    assert _add_months(date(2026, 12, 16), 1) == date(2027, 1, 1)
+    assert _add_months(date(2026, 1, 31), 0) == date(2026, 1, 1)
+    assert _add_months(date(2026, 3, 1), 23) == date(2028, 2, 1)
+    assert _pct(1, 3) == 33.3 and _pct(5, 0) == 0.0

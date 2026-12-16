@@ -1,4 +1,6 @@
-# myStock: multi-tenant IT Inventory SaaS
+# myStock
+
+myStock is a multi-tenant IT asset and inventory SaaS.
 
 A database-per-service platform for tracking VMs, hardware and laptops, software
 licenses and subscriptions, domains and SSL certificates, credentials, procurement

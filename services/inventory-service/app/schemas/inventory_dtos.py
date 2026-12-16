@@ -273,3 +273,68 @@ class BulkHardwareResponse(BaseModel):
     po_id: uuid.UUID
     created_assets_count: int
     hardware_ids: list[uuid.UUID]
+
+
+class VmAnalytics(BaseModel):
+    total: int
+    by_status: dict[str, int]
+    vcpu: int
+    ram_gb: int
+    storage_gb: int
+
+
+class HardwareAnalytics(BaseModel):
+    total: int
+    by_status: dict[str, int]
+    by_category: dict[str, int]
+
+
+class LicenseSeatUsage(BaseModel):
+    item_id: uuid.UUID
+    product_name: str
+    vendor: str | None
+    item_type: str
+    total_seats: int
+    used_seats: int
+    utilization_pct: float
+    expiry_date: date | None
+
+
+class LicenseAnalytics(BaseModel):
+    total: int
+    by_type: dict[str, int]
+    seats_total: int
+    seats_used: int
+    utilization_pct: float
+    top: list[LicenseSeatUsage]
+
+
+class DomainAnalytics(BaseModel):
+    total: int
+    by_type: dict[str, int]
+
+
+class ExpiryMonth(BaseModel):
+    month: str
+    license: int
+    subscription: int
+    domain: int
+    ssl_tls: int
+    warranty: int
+
+
+class AssignmentDay(BaseModel):
+    day: date
+    assign: int
+    unassign: int
+
+
+class AnalyticsResponse(BaseModel):
+    generated_at: datetime
+    vms: VmAnalytics
+    hardware: HardwareAnalytics
+    licenses: LicenseAnalytics
+    domains: DomainAnalytics
+    expiry_timeline: list[ExpiryMonth]
+    expiring_next_30_days: int
+    assignment_activity: list[AssignmentDay]
