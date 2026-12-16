@@ -1,0 +1,11 @@
+<%- include('partials/header', { title: 'Dashboard' }) %>
+<h1>Dashboard</h1>
+<p class="muted">Refreshes every <%= pollSeconds %> seconds. <span id="dash-updated"></span></p>
+<div id="dashboard" class="tiles" data-poll-seconds="<%= pollSeconds %>"
+     data-endpoint="/api/v1/operations/dashboard/summary"></div>
+<h2>Expiring in the next 30 days</h2>
+<table class="grid" id="expiring" data-endpoint="/api/v1/inventory/expiring?days=30">
+  <thead><tr><th>Type</th><th>Name</th><th>Expires</th></tr></thead>
+  <tbody></tbody>
+</table>
+<%- include('partials/footer') %>
