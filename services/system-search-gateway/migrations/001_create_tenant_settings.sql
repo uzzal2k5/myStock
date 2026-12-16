@@ -15,11 +15,14 @@ CREATE TABLE IF NOT EXISTS tenant_settings (
     UNIQUE (tenant_id, category, config_key)
 );
 
+-- Citus distribution (skipped gracefully on plain PostgreSQL or single-node setups without workers)
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'citus') THEN
         PERFORM create_distributed_table('tenant_settings', 'tenant_id');
     END IF;
+EXCEPTION WHEN others THEN
+    RAISE NOTICE 'citus distribution skipped: %', SQLERRM;
 END $$;
 
 ALTER TABLE tenant_settings ENABLE ROW LEVEL SECURITY;

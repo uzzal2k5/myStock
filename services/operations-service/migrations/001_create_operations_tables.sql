@@ -39,13 +39,20 @@ CREATE TABLE IF NOT EXISTS meetings (
 );
 CREATE INDEX IF NOT EXISTS ix_meetings_time ON meetings (tenant_id, scheduled_at);
 
+-- Citus distribution (skipped gracefully on plain PostgreSQL or single-node setups without workers)
 DO $$
-DECLARE t TEXT;
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'citus') THEN
         PERFORM create_distributed_table('tasks', 'tenant_id');
         PERFORM create_distributed_table('meetings', 'tenant_id', colocate_with => 'tasks');
     END IF;
+EXCEPTION WHEN others THEN
+    RAISE NOTICE 'citus distribution skipped: %', SQLERRM;
+END $$;
+
+DO $$
+DECLARE t TEXT;
+BEGIN
     FOREACH t IN ARRAY ARRAY['tasks', 'meetings'] LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
         EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);

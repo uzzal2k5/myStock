@@ -24,11 +24,14 @@ CREATE TABLE IF NOT EXISTS procurement_records (
 );
 CREATE INDEX IF NOT EXISTS ix_proc_status ON procurement_records (tenant_id, record_type, status);
 
+-- Citus distribution (skipped gracefully on plain PostgreSQL or single-node setups without workers)
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'citus') THEN
         PERFORM create_distributed_table('procurement_records', 'tenant_id');
     END IF;
+EXCEPTION WHEN others THEN
+    RAISE NOTICE 'citus distribution skipped: %', SQLERRM;
 END $$;
 
 ALTER TABLE procurement_records ENABLE ROW LEVEL SECURITY;

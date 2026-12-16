@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE INDEX IF NOT EXISTS ix_users_tenant_role ON users (tenant_id, role_id);
 
+-- Citus distribution (skipped gracefully on plain PostgreSQL or single-node setups without workers)
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'citus') THEN
@@ -43,6 +44,8 @@ BEGIN
         PERFORM create_distributed_table('roles', 'tenant_id');
         PERFORM create_distributed_table('users', 'tenant_id', colocate_with => 'roles');
     END IF;
+EXCEPTION WHEN others THEN
+    RAISE NOTICE 'citus distribution skipped: %', SQLERRM;
 END $$;
 
 ALTER TABLE roles ENABLE ROW LEVEL SECURITY;

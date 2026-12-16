@@ -29,11 +29,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_email_message_id ON email_communications (t
 CREATE INDEX IF NOT EXISTS ix_email_link ON email_communications (tenant_id, linked_module, linked_record_id);
 CREATE INDEX IF NOT EXISTS ix_email_time ON email_communications (tenant_id, sent_received_at DESC);
 
+-- Citus distribution (skipped gracefully on plain PostgreSQL or single-node setups without workers)
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'citus') THEN
         PERFORM create_distributed_table('email_communications', 'tenant_id');
     END IF;
+EXCEPTION WHEN others THEN
+    RAISE NOTICE 'citus distribution skipped: %', SQLERRM;
 END $$;
 
 ALTER TABLE email_communications ENABLE ROW LEVEL SECURITY;

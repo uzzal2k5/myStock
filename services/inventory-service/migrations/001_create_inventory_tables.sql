@@ -93,8 +93,8 @@ CREATE TABLE IF NOT EXISTS domains_certificates (
 );
 CREATE INDEX IF NOT EXISTS ix_dc_expiry ON domains_certificates (tenant_id, expiry_date);
 
+-- Citus distribution (skipped gracefully on plain PostgreSQL or single-node setups without workers)
 DO $$
-DECLARE t TEXT;
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'citus') THEN
         PERFORM create_distributed_table('virtual_machines', 'tenant_id');
@@ -103,6 +103,13 @@ BEGIN
         PERFORM create_distributed_table('licenses_subscriptions', 'tenant_id', colocate_with => 'virtual_machines');
         PERFORM create_distributed_table('domains_certificates', 'tenant_id', colocate_with => 'virtual_machines');
     END IF;
+EXCEPTION WHEN others THEN
+    RAISE NOTICE 'citus distribution skipped: %', SQLERRM;
+END $$;
+
+DO $$
+DECLARE t TEXT;
+BEGIN
     FOREACH t IN ARRAY ARRAY['virtual_machines', 'hardware_assets', 'hardware_assignments',
                              'licenses_subscriptions', 'domains_certificates'] LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);

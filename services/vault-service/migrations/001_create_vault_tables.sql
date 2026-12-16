@@ -44,13 +44,20 @@ DROP TRIGGER IF EXISTS trg_vault_audit_immutable ON vault_audit_logs;
 CREATE TRIGGER trg_vault_audit_immutable BEFORE UPDATE OR DELETE ON vault_audit_logs
     FOR EACH ROW EXECUTE FUNCTION vault_audit_immutable();
 
+-- Citus distribution (skipped gracefully on plain PostgreSQL or single-node setups without workers)
 DO $$
-DECLARE t TEXT;
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'citus') THEN
         PERFORM create_distributed_table('credential_vault', 'tenant_id');
         PERFORM create_distributed_table('vault_audit_logs', 'tenant_id', colocate_with => 'credential_vault');
     END IF;
+EXCEPTION WHEN others THEN
+    RAISE NOTICE 'citus distribution skipped: %', SQLERRM;
+END $$;
+
+DO $$
+DECLARE t TEXT;
+BEGIN
     FOREACH t IN ARRAY ARRAY['credential_vault', 'vault_audit_logs'] LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
         EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
