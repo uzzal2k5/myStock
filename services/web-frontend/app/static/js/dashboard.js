@@ -9,6 +9,8 @@
   const { api } = window.myStock;
   const SVG = 'http://www.w3.org/2000/svg'; // hardcoding: allow (SVG XML namespace name, not an endpoint)
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Entry animations play once, on the first paint. Later refreshes update in place.
+  let intro = !reduceMotion;
   const tooltip = document.getElementById('tooltip');
 
   const PALETTE = ['#22d3ee', '#a855f7', '#f472b6', '#a3e635', '#fbbf24', '#60a5fa', '#2dd4bf', '#fb923c', '#f87171', '#94a3b8'];
@@ -204,10 +206,10 @@
       const pct = total ? (d.value / total) * 100 : 0;
       const seg = svg('circle', {
         cx: 100, cy: 100, r: 70, pathLength: 100, class: 'donut-seg', stroke: d.color,
-        'stroke-dasharray': reduceMotion ? `${Math.max(0, pct - gap)} ${100 - pct + gap}` : `0 100`,
+        'stroke-dasharray': intro ? '0 100' : `${Math.max(0, pct - gap)} ${100 - pct + gap}`,
         'stroke-dashoffset': String(offset), tabindex: '0',
       }, chart);
-      if (!reduceMotion) {
+      if (intro) {
         requestAnimationFrame(() => requestAnimationFrame(() =>
           seg.setAttribute('stroke-dasharray', `${Math.max(0, pct - gap)} ${100 - pct + gap}`)));
       }
@@ -243,7 +245,7 @@
       head.append(h('span', 'bar-name', r.product_name), h('span', 'bar-val', `${fmt(r.used_seats)} / ${fmt(r.total_seats)}`));
       const track = h('div', 'bar-track');
       const fill = h('i', `bar-fill ${r.utilization_pct >= 95 ? 'crit' : r.utilization_pct >= 80 ? 'hot' : ''}`);
-      fill.style.setProperty('--w', reduceMotion ? `${Math.min(100, r.utilization_pct)}%` : '0%');
+      fill.style.setProperty('--w', intro ? '0%' : `${Math.min(100, r.utilization_pct)}%`);
       fill.style.setProperty('--delay', `${i * 70}ms`);
       track.append(fill, h('b', 'bar-pct', `${r.utilization_pct.toFixed(0)}%`));
       row.append(head, track);
@@ -253,7 +255,7 @@
       ]));
       row.addEventListener('mouseleave', hideTip);
       box.append(row);
-      if (!reduceMotion) requestAnimationFrame(() => requestAnimationFrame(() =>
+      if (intro) requestAnimationFrame(() => requestAnimationFrame(() =>
         fill.style.setProperty('--w', `${Math.min(100, r.utilization_pct)}%`)));
     });
   }
@@ -455,14 +457,31 @@
     });
   }
 
+  // Each panel re-renders only when its own data changed, so a 30-second poll that
+  // returns the same numbers leaves the page untouched (no rebuilt or re-animated charts).
+  const signatures = {};
+  function changed(key, data) {
+    const sig = JSON.stringify(data === undefined ? null : data);
+    if (signatures[key] === sig) return false;
+    signatures[key] = sig;
+    return true;
+  }
+
   function renderAll() {
-    renderKpis();
-    renderDonut();
-    renderLicenses();
-    renderTimeline();
-    renderCapacity();
-    renderActivity();
-    renderUpcoming();
+    const a = state.analytics;
+    const stable = a ? { ...a, generated_at: null } : null;
+    if (changed('kpis', [state.summary, stable])) renderKpis();
+    if (changed('donut', a && [a.hardware, a.vms.by_status])) renderDonut();
+    if (changed('licenses', a && a.licenses)) renderLicenses();
+    if (changed('timeline', a && a.expiry_timeline)) renderTimeline();
+    if (changed('capacity', a && a.vms)) renderCapacity();
+    if (changed('activity', a && a.assignment_activity)) renderActivity();
+    if (changed('upcoming', [Boolean(root.dataset.expiring), state.expiring])) renderUpcoming();
+    if (intro) {
+      intro = false;
+      // Let the first-paint animations finish before switching them off for updates.
+      setTimeout(() => root.classList.add('settled'), 2000);
+    }
   }
 
   // ---------- data ----------
@@ -476,9 +495,10 @@
       load(root.dataset.summary), load(root.dataset.analytics), load(root.dataset.expiring),
     ]);
     const errors = [summary, analytics, expiring].filter((r) => r && r.__error).map((r) => r.__error);
-    state.summary = summary && !summary.__error ? summary : null;
-    state.analytics = analytics && !analytics.__error ? analytics : null;
-    state.expiring = expiring && !expiring.__error ? expiring.items : [];
+    // A failed poll keeps the last good data on screen instead of blanking the panels.
+    if (!summary || !summary.__error) state.summary = summary;
+    if (!analytics || !analytics.__error) state.analytics = analytics;
+    if (!expiring || !expiring.__error) state.expiring = expiring ? expiring.items : [];
     renderAll();
     root.classList.add('ready');
     status.textContent = errors.length

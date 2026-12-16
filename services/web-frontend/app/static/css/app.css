@@ -217,6 +217,9 @@ button.link { background: none; border: 0; color: var(--cyan); padding: 0; box-s
   .donut-wrap { grid-template-columns: 1fr; }
   .login-wrap { grid-template-columns: 1fr; padding: 40px 20px; }
 }
+/* after the first paint, redraws (legend toggles, data changes) appear without replaying entry animations */
+.dash.settled .col-seg, .dash.settled .area, .dash.settled .upcoming li { animation: none; opacity: 1; }
+.dash.settled .area-line { animation: none; stroke-dashoffset: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .kpi, .panel, .upcoming li, .area { opacity: 1; } .area-line { stroke-dashoffset: 0; }
