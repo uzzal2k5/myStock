@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="<%= theme %>">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="<%= csrfToken %>">
-  <meta name="theme-color" content="#070b16">
+  <meta name="theme-color" content="<%= theme === 'light' ? '#f4f6fb' : '#070b16' %>">
   <title><%= typeof title !== 'undefined' ? title + ' · ' : '' %>myStock</title>
   <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg">
   <link rel="stylesheet" href="/static/css/app.css">
@@ -13,7 +13,7 @@
   <% } } %>
 </head>
 <body class="<%= auth ? '' : 'bare-body' %>">
-<div class="backdrop" aria-hidden="true"><span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span></div>
+<div class="backdrop" aria-hidden="true"></div>
 <% if (auth) { %>
 <header class="topbar">
   <a class="brand" href="/" aria-label="myStock home">
@@ -23,6 +23,7 @@
     <input type="search" name="q" placeholder="Search assets, emails, tasks…" aria-label="Search">
   </form>
   <span class="who"><span class="avatar" aria-hidden="true"><%= (auth.email || '?').charAt(0).toUpperCase() %></span><%= auth.email %> · <%= auth.role || 'user' %></span>
+  <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch between dark and light mode" title="Switch between dark and light mode"><span class="when-dark" aria-hidden="true">☀</span><span class="when-light" aria-hidden="true">☾</span></button>
   <form action="/logout" method="post">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <button type="submit" class="link">Sign out</button>
@@ -36,5 +37,7 @@
   <% if (can('email:read')) { %><a href="/mailbox">Mailbox</a><% } %>
   <% if (can('settings:read')) { %><a href="/settings">Settings</a><% } %>
 </nav>
+<% } else { %>
+<div class="login-theme"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch between dark and light mode" title="Switch between dark and light mode"><span class="when-dark" aria-hidden="true">☀</span><span class="when-light" aria-hidden="true">☾</span></button></div>
 <% } %>
 <main class="<%= auth ? 'content' : 'content bare' %>">

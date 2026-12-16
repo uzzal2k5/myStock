@@ -4,12 +4,15 @@
   "private": true,
   "description": "Backend-for-frontend (Express + EJS) for myStock, the multi-tenant IT inventory platform",
   "main": "app/server.js",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node app/server.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
+    "compression": "^1.8.2",
     "ejs": "^3.1.10",
     "express": "^4.21.2",
     "express-session": "^1.18.1",

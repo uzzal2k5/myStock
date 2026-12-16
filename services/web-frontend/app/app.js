@@ -2,6 +2,7 @@
 
 const crypto = require('node:crypto');
 const path = require('node:path');
+const compression = require('compression');
 const express = require('express');
 const session = require('express-session');
 const helmet = require('helmet');
@@ -42,6 +43,8 @@ function createApp(config, { sessionStore, identityClient } = {}) {
     res.set('x-correlation-id', req.correlationId);
     next();
   });
+  // gzip HTML, CSS, JS and proxied JSON (about 4x smaller on the wire).
+  app.use(compression());
   app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
   app.use('/static', express.static(path.join(__dirname, 'static'), { maxAge: '1h' }));
 
@@ -55,6 +58,9 @@ function createApp(config, { sessionStore, identityClient } = {}) {
     cookie: { httpOnly: true, sameSite: 'lax', secure: config.secureCookies, maxAge: config.sessionMaxAgeMs },
   }));
   app.use((req, res, next) => {
+    // Theme chosen with the header toggle; read server-side so the first paint is already right.
+    const theme = /(?:^|;\s*)mystock_theme=(light|dark)(?:;|$)/.exec(req.headers.cookie || '');
+    res.locals.theme = theme ? theme[1] : 'dark';
     res.locals.modules = MODULES;
     res.locals.auth = null;
     res.locals.can = () => false;
