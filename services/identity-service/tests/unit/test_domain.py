@@ -3,11 +3,11 @@ import uuid
 import pytest
 from tenant_auth import flatten, has_permission
 
-from src.domain.entities.tenant import Tenant
-from src.domain.entities.user import User
-from src.domain.value_objects.password_policy import password_policy_violations
-from src.domain.value_objects.permission_matrix import PermissionMatrix
-from src.infrastructure.clients.ldap_client import build_bind_dn
+from app.models.tenant import Tenant
+from app.models.user import User
+from app.models.password_policy import password_policy_violations
+from app.models.permission_matrix import PermissionMatrix
+from app.services.clients.ldap_client import build_bind_dn
 
 
 def test_permission_matrix_validates_and_flattens():

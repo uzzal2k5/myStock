@@ -2,7 +2,7 @@
 
 from fastapi.routing import APIRoute
 
-from src.api.rest.routes.system_routes import PUBLIC_PATHS, internal_router, router
+from app.routes.system_routes import PUBLIC_PATHS, internal_router, router
 
 EXPECTED = {
     ("GET", "/api/v1/system/settings"),

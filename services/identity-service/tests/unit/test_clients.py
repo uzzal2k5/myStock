@@ -4,9 +4,9 @@ import httpx
 import pytest
 from common_errors import UnauthorizedError
 
-from src.infrastructure.clients.ldap_client import LdapDirectoryAuthenticator
-from src.infrastructure.clients.oidc_client import HttpOidcClient
-from src.infrastructure.clients.settings_reader import IdentitySettingsReader
+from app.services.clients.ldap_client import LdapDirectoryAuthenticator
+from app.services.clients.oidc_client import HttpOidcClient
+from app.services.clients.settings_reader import IdentitySettingsReader
 
 
 class Config:

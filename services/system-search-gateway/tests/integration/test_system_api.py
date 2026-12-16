@@ -3,7 +3,7 @@ import uuid
 import asyncpg
 from dynamic_config import DynamicConfigManager, SettingsCipher
 
-from src.application.use_cases.global_search import SearchIndexer
+from app.services.global_search import SearchIndexer
 
 from ..conftest import API, INTERNAL, KEY, headers_with
 

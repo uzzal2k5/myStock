@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Zero-hardcoding gate (Blueprint: no environment, tenant or credential values in code).
 
-Scans runtime source (services/*/src, packages/*/<pkg>, services/web-frontend/src) for
+Scans runtime source (services/*/app, packages/*/<pkg>, services/web-frontend/app) for
 literal hosts, IPs, filesystem roots, email addresses and credential assignments.
 A line can opt out with the marker ``hardcoding: allow`` plus a reason.
 Exit code 1 when anything is found.
@@ -14,10 +14,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCAN_GLOBS = [
-    "services/*/src/**/*.py",
+    "services/*/app/**/*.py",
     "packages/*/*/**/*.py",
-    "services/web-frontend/src/**/*.js",
-    "services/web-frontend/public/js/**/*.js",
+    "services/web-frontend/app/**/*.js",
 ]
 SKIP_PARTS = {"tests", "node_modules", "__pycache__"}
 SKIP_NAMES = {"testing.py"}

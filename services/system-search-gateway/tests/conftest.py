@@ -9,10 +9,10 @@ from tenant_auth import TokenService
 from tenant_auth.testing import TEST_JWT_SECRET, make_auth_headers
 from tenant_db.testing import create_test_database, drop_test_database
 
-from src.config.settings import Settings
-from src.domain.entities.tenant_setting import SearchHit
-from src.domain.repositories.interfaces import SearchIndex
-from src.main import create_app
+from app.core.settings import Settings
+from app.models.tenant_setting import SearchHit
+from app.services.repositories.interfaces import SearchIndex
+from app.main import create_app
 
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 API = "/api/v1/system"

@@ -5,9 +5,9 @@ import httpx
 import pytest
 from common_errors import UpstreamServiceError
 
-from src.infrastructure.clients import mail_clients
-from src.infrastructure.clients.mail_clients import ImapReader, SmtpTransport
-from src.infrastructure.clients.service_clients import IdentityDirectoryClient, InventoryExpiryClient
+from app.services.clients import mail_clients
+from app.services.clients.mail_clients import ImapReader, SmtpTransport
+from app.services.clients.service_clients import IdentityDirectoryClient, InventoryExpiryClient
 
 
 class Config:

@@ -9,7 +9,7 @@ PACKAGES := common-errors logger telemetry event-bus tenant-auth tenant-db dynam
 
 help:
 	@echo "make setup                       # generate .env secrets, build images, run migrations"
-	@echo "make up | down | logs            # docker compose stack"
+	@echo "make up | down | logs            # compose stack (Podman or Docker; CONTAINER_ENGINE=podman|docker)"
 	@echo "make install SERVICE=<svc>       # editable install of shared packages + service (test extras)"
 	@echo "make test SERVICE=<svc>          # pytest with coverage gate for one service"
 	@echo "make test-all                    # every service, packages and the frontend"
@@ -20,14 +20,16 @@ help:
 setup:
 	./scripts/setup-local.sh
 
+COMPOSE := ./scripts/compose.sh
+
 up:
-	docker compose up -d --build
+	$(COMPOSE) up -d --build
 
 down:
-	docker compose down
+	$(COMPOSE) down
 
 logs:
-	docker compose logs -f --tail=100
+	$(COMPOSE) logs -f --tail=100
 
 install-packages:
 	$(PYTHON) -m pip install $(foreach p,$(PACKAGES),-e packages/$(p))
@@ -38,7 +40,7 @@ install: install-packages
 
 test:
 	@test -n "$(SERVICE)" || (echo "SERVICE is required" && exit 1)
-	cd services/$(SERVICE) && $(PYTHON) -m pytest --cov=src --cov-fail-under=85 -q
+	cd services/$(SERVICE) && $(PYTHON) -m pytest --cov=app --cov-fail-under=85 -q
 
 test-packages:
 	cd packages && $(PYTHON) -m pytest -q

@@ -3,9 +3,9 @@ import uuid
 import pytest
 from elasticsearch import NotFoundError
 
-from src.domain.entities.tenant_setting import SearchDocument
-from src.domain.value_objects.setting_rules import SettingRuleViolation, validate_setting
-from src.infrastructure.clients.elasticsearch_index import ElasticsearchSearchIndex, build_query
+from app.models.tenant_setting import SearchDocument
+from app.models.setting_rules import SettingRuleViolation, validate_setting
+from app.services.clients.elasticsearch_index import ElasticsearchSearchIndex, build_query
 
 
 def test_query_always_filters_tenant_and_never_uses_query_string():

@@ -69,7 +69,7 @@ spec:
         - name: app
           image: system-search-gateway:latest
           imagePullPolicy: IfNotPresent
-          command: ["python", "-m", "src.worker"]
+          command: ["python", "-m", "app.worker"]
           envFrom:
             - configMapRef: {name: system-search-gateway-config}
             - secretRef: {name: system-search-gateway-secrets}

@@ -30,3 +30,35 @@ def test_page_envelope():
     p = PageParams(page=2, limit=10)
     assert p.offset == 10
     assert page_envelope([1], 21, p) == {"items": [1], "total": 21, "page": 2, "limit": 10, "pages": 3}
+
+
+def test_split_sql_statements_respects_quotes_and_dollar_bodies():
+    from tenant_db.migrate import split_sql_statements
+
+    sql = """
+    -- comment; not a split
+    CREATE TABLE a (v TEXT DEFAULT 'x;y');
+    /* block; comment */
+    DO $$ BEGIN PERFORM 1; PERFORM 2; END $$;
+    CREATE FUNCTION f() RETURNS int AS $fn$ SELECT 1; $fn$ LANGUAGE sql;
+    COMMENT ON TABLE a IS 'it''s; fine';
+    """
+    parts = split_sql_statements(sql)
+    assert len(parts) == 4
+    assert parts[0].endswith("DEFAULT 'x;y')")
+    assert "DO $$ BEGIN PERFORM 1; PERFORM 2; END $$" in parts[1]
+    assert "$fn$ SELECT 1; $fn$" in parts[2]
+    assert parts[3] == "COMMENT ON TABLE a IS 'it''s; fine'"
+
+
+def test_every_service_migration_splits_cleanly():
+    from pathlib import Path
+
+    from tenant_db.migrate import split_sql_statements
+
+    root = Path(__file__).resolve().parents[3] / "services"
+    files = sorted(root.glob("*/migrations/*.sql"))
+    assert files
+    for path in files:
+        for statement in split_sql_statements(path.read_text()):
+            assert statement.count("$$") % 2 == 0, (path, statement[:80])

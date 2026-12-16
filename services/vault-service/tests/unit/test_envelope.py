@@ -1,7 +1,7 @@
 import pytest
 from cryptography.fernet import Fernet
 
-from src.application.services.envelope_encryption import EnvelopeCipher, LocalMasterKeyProvider
+from app.services.envelope_encryption import EnvelopeCipher, LocalMasterKeyProvider
 
 
 async def test_seal_open_roundtrip_and_rotation():

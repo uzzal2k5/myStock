@@ -28,16 +28,26 @@ myStock/
 │   ├── docker/                  init SQL for per-service databases and roles
 │   ├── kubernetes/              kustomize manifests (migrate initContainers, HPAs, network policies)
 │   └── terraform/               AWS skeleton (VPC, EKS, RDS, ElastiCache, OpenSearch, KMS)
-├── scripts/                     setup-local, generate-contracts, check-hardcoding
+├── scripts/                     compose (Podman/Docker), setup-local, generate-contracts, check-hardcoding
 ├── .github/workflows/           path-filtered CI per service + quality gates
-├── docker-compose.yml
+├── docker-compose.yml           compose file used by Podman (default) or Docker
 └── Makefile
 ```
 
-Every Python service follows the same clean-architecture layout:
-`src/api/rest/{controllers,routes,dtos}`, `src/domain/{entities,value_objects,repositories}`,
-`src/application/{use_cases,services}`, `src/infrastructure/{database,messaging,clients}`,
-`src/config`, `migrations/`, `tests/{unit,integration}`.
+Every service uses the same `app/` layout:
+
+```
+services/<python-service>/app/
+  models/      domain entities, value objects, events; models/db/ = SQLAlchemy tables
+  schemas/     Pydantic request/response models
+  services/    business logic, repositories, messaging, external clients, event consumers
+  routes/      FastAPI routers and their handlers
+  core/        settings, database session, dependency wiring
+  main.py      app factory; worker.py for background workers
+
+services/web-frontend/app/
+  models/  services/  routes/  core/  templates/ (EJS)  static/ (CSS, JS)
+```
 
 ## How tenancy and access control work
 
@@ -57,20 +67,38 @@ Every Python service follows the same clean-architecture layout:
   held by the System gateway (secrets Fernet-encrypted) and read through
   `DynamicConfigManager` with a Redis cache. `scripts/check-hardcoding.py` runs in CI.
 
-## Quick start (Docker)
+## Quick start (Podman or Docker)
+
+Podman is the default when it is installed; set `CONTAINER_ENGINE=docker` to force Docker.
+With Podman you need `podman-compose` (`pip install podman-compose`) or Podman 4.7+ with
+its built-in `podman compose`.
 
 ```bash
-./scripts/setup-local.sh          # writes .env with random secrets, builds, migrates
-docker compose up -d
-# Create the first tenant (prints the admin login):
+./scripts/setup-local.sh          # writes .env with random secrets, builds images, runs migrations
+make up                           # same as ./scripts/compose.sh up -d --build
+# Create the first tenant (prints the tenant_id you sign in with):
 curl -X POST localhost:8001/api/v1/identity/tenants \
   -H "X-Platform-Admin-Key: $(grep ^PLATFORM_ADMIN_KEY .env | cut -d= -f2)" \
   -H 'content-type: application/json' \
-  -d '{"name":"Acme","subdomain":"acme","admin_full_name":"Acme Admin","admin_email":"admin@acme.test","admin_password":"Change-me-123!"}'
+  -d '{"name":"Acme","subdomain":"acme","admin_full_name":"Acme Admin","admin_email":"admin@acme-corp.com","admin_password":"Change-me-123!"}'
 open http://localhost:3000        # sign in with the tenant_id from the response
 ```
 
-Mailpit (dev SMTP sink) runs at http://localhost:8025.
+`scripts/compose.sh` passes any arguments through, e.g. `./scripts/compose.sh ps` or
+`./scripts/compose.sh logs -f inventory-service`. Mailpit (dev SMTP sink) runs at
+http://localhost:8025.
+
+Podman notes:
+
+* Images are fully qualified (`docker.io/...`) and locally built images are tagged
+  `localhost/<service>`, so no short-name registry configuration is needed.
+* Bind mounts carry the `z` SELinux label, so they work on Fedora/RHEL hosts.
+* Services wait for PostgreSQL and Redis health checks. Podman runs health checks with
+  systemd timers; on a host without systemd (some WSL or container setups) they stay
+  "starting". Run `podman healthcheck run mystock_citus_1` and
+  `podman healthcheck run mystock_redis_1` once, then `make up` again.
+* `HEALTHCHECK` lines in the Dockerfiles are ignored when Podman builds OCI images
+  (a harmless warning); the compose file and Kubernetes probes cover health.
 
 ## Development
 

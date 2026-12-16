@@ -3,8 +3,8 @@ from decimal import Decimal
 
 import pytest
 
-from src.application.services.upload_policy import display_name, sniff
-from src.domain.entities.procurement_record import LineItem, ProcurementRecord, ProcurementRuleViolation
+from app.services.upload_policy import display_name, sniff
+from app.models.procurement_record import LineItem, ProcurementRecord, ProcurementRuleViolation
 
 
 def _po(**kw):

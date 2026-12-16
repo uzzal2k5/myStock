@@ -2,7 +2,7 @@
 
 from fastapi.routing import APIRoute
 
-from src.api.rest.routes.operations_routes import PUBLIC_PATHS, router
+from app.routes.operations_routes import PUBLIC_PATHS, router
 
 EXPECTED = {
     ("GET", "/api/v1/operations/dashboard/summary"),

@@ -1,0 +1,62 @@
+"""Route definitions & versioning: /api/v1/identity (public) and /internal/v1 (service mesh only)."""
+
+from fastapi import APIRouter, Depends
+from tenant_auth import require_internal_service, require_permission, require_platform_admin
+
+from app.routes import identity_controllers as c
+from app.schemas.identity_dtos import (
+    InternalTenant,
+    InternalUser,
+    RolePage,
+    RoleResponse,
+    TenantResponse,
+    TokenResponse,
+    UserPage,
+    UserResponse,
+)
+
+router = APIRouter(prefix="/api/v1/identity", tags=["identity"])
+
+# SuperAdmin
+router.add_api_route("/tenants", c.onboard_tenant, methods=["POST"], status_code=201,
+                     response_model=TenantResponse, dependencies=[Depends(require_platform_admin)])
+
+# Public authentication endpoints
+router.add_api_route("/auth/login", c.login, methods=["POST"], response_model=TokenResponse)
+router.add_api_route("/auth/refresh", c.refresh, methods=["POST"], response_model=TokenResponse)
+router.add_api_route("/auth/sso/{provider}/authorize", c.sso_authorize, methods=["GET"], status_code=307)
+router.add_api_route("/auth/sso/{provider}/callback", c.sso_callback, methods=["POST"],
+                     response_model=TokenResponse)
+
+# Users
+router.add_api_route("/users", c.list_users, methods=["GET"], response_model=UserPage,
+                     dependencies=[Depends(require_permission("users", "read"))])
+router.add_api_route("/users", c.create_user, methods=["POST"], status_code=201, response_model=UserResponse,
+                     dependencies=[Depends(require_permission("users", "write"))])
+router.add_api_route("/users/{user_id}", c.get_user, methods=["GET"], response_model=UserResponse,
+                     dependencies=[Depends(require_permission("users", "read"))])
+router.add_api_route("/users/{user_id}", c.update_user, methods=["PATCH"], response_model=UserResponse,
+                     dependencies=[Depends(require_permission("users", "write"))])
+
+# Roles
+router.add_api_route("/roles", c.list_roles, methods=["GET"], response_model=RolePage,
+                     dependencies=[Depends(require_permission("roles", "read"))])
+router.add_api_route("/roles", c.create_role, methods=["POST"], status_code=201, response_model=RoleResponse,
+                     dependencies=[Depends(require_permission("roles", "write"))])
+router.add_api_route("/roles/{role_id}", c.update_role, methods=["PATCH"], response_model=RoleResponse,
+                     dependencies=[Depends(require_permission("roles", "write"))])
+
+internal_router = APIRouter(prefix="/internal/v1", tags=["internal"], include_in_schema=False,
+                            dependencies=[Depends(require_internal_service)])
+internal_router.add_api_route("/tenants/active", c.internal_active_tenants, methods=["GET"],
+                              response_model=list[InternalTenant])
+internal_router.add_api_route("/users/{user_id}", c.internal_get_user, methods=["GET"],
+                              response_model=InternalUser)
+
+PUBLIC_PATHS = {
+    "/api/v1/identity/tenants",
+    "/api/v1/identity/auth/login",
+    "/api/v1/identity/auth/refresh",
+    "/api/v1/identity/auth/sso/{provider}/authorize",
+    "/api/v1/identity/auth/sso/{provider}/callback",
+}

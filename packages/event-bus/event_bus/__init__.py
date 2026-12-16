@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable
 
 from redis.asyncio import Redis
-from redis.exceptions import ResponseError
+from redis.exceptions import ResponseError, TimeoutError as RedisTimeoutError
 
 logger = logging.getLogger("event_bus")
 
@@ -99,10 +99,15 @@ class EventConsumer:
                 if "BUSYGROUP" not in str(exc):
                     raise
 
-    async def poll_once(self, block_ms: int = 5000, count: int = 50) -> int:
+    async def poll_once(self, block_ms: int = 2000, count: int = 50) -> int:
+        # block_ms must stay below the client's socket_timeout (redis-py 8 defaults to 5s),
+        # otherwise every idle poll ends in a read timeout.
         await self._ensure_groups()
         streams = {s: ">" for s in self.handlers}
-        resp = await self.redis.xreadgroup(self.group, self.consumer_name, streams, count=count, block=block_ms)
+        try:
+            resp = await self.redis.xreadgroup(self.group, self.consumer_name, streams, count=count, block=block_ms)
+        except RedisTimeoutError:
+            return 0  # idle stream; not an error
         handled = 0
         for stream, messages in resp or []:
             stream_name = stream.decode() if isinstance(stream, bytes) else stream
