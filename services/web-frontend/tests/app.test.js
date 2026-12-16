@@ -3,8 +3,8 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
-const { createApp } = require('../src/app');
-const { loadConfig } = require('../src/config');
+const { createApp } = require('../app/app');
+const { loadConfig } = require('../app/core/config');
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const USER = '22222222-2222-4222-8222-222222222222';

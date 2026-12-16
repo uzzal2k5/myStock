@@ -34,10 +34,20 @@ myStock/
 └── Makefile
 ```
 
-Every Python service follows the same clean-architecture layout:
-`src/api/rest/{controllers,routes,dtos}`, `src/domain/{entities,value_objects,repositories}`,
-`src/application/{use_cases,services}`, `src/infrastructure/{database,messaging,clients}`,
-`src/config`, `migrations/`, `tests/{unit,integration}`.
+Every service uses the same `app/` layout:
+
+```
+services/<python-service>/app/
+  models/      domain entities, value objects, events; models/db/ = SQLAlchemy tables
+  schemas/     Pydantic request/response models
+  services/    business logic, repositories, messaging, external clients, event consumers
+  routes/      FastAPI routers and their handlers
+  core/        settings, database session, dependency wiring
+  main.py      app factory; worker.py for background workers
+
+services/web-frontend/app/
+  models/  services/  routes/  core/  templates/ (EJS)  static/ (CSS, JS)
+```
 
 ## How tenancy and access control work
 

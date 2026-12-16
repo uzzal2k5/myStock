@@ -2,7 +2,7 @@
 
 from fastapi.routing import APIRoute
 
-from src.api.rest.routes.communication_routes import PUBLIC_PATHS, router
+from app.routes.communication_routes import PUBLIC_PATHS, router
 
 EXPECTED = {
     ("GET", "/api/v1/communications/emails"),

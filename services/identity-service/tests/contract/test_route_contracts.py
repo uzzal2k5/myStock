@@ -2,7 +2,7 @@
 
 from fastapi.routing import APIRoute
 
-from src.api.rest.routes.identity_routes import PUBLIC_PATHS, internal_router, router
+from app.routes.identity_routes import PUBLIC_PATHS, internal_router, router
 
 EXPECTED = {
     ("POST", "/api/v1/identity/tenants"),

@@ -10,14 +10,14 @@ Envelope-encrypted credentials (per-secret Fernet data key wrapped by a local ma
 ## Layout
 
 ```
-src/
-  api/rest/{routes,controllers,dtos,middlewares}   inbound HTTP (routes declare require_permission)
-  api/consumers/                                   inbound async events
-  domain/{entities,value_objects,events,repositories}  pure business rules + ports
-  application/{use_cases,services}                 orchestration and transactions
-  infrastructure/{database,messaging,clients}      SQLAlchemy, Redis Streams, HTTP/SMTP/LDAP adapters
-  config/settings.py                               bootstrap env validation
-migrations/                                        forward-only SQL (python -m tenant_db.migrate)
+app/
+  models/            domain entities, value objects and events; models/db/ = SQLAlchemy tables
+  schemas/           Pydantic request/response models
+  services/          business logic (use cases), repositories, messaging, external clients, consumers
+  routes/            FastAPI routers (*_routes.py, declare require_permission) and handlers (*_controllers.py)
+  core/              settings, database session, dependency wiring
+  main.py            app factory (uvicorn app.main:create_app --factory)
+migrations/          forward-only SQL (python -m tenant_db.migrate)
 tests/{unit,integration,contract}
 ```
 
@@ -27,7 +27,7 @@ tests/{unit,integration,contract}
 make install SERVICE=vault-service            # from the repo root: shared packages + this service
 cp services/vault-service/.env.example services/vault-service/.env   # fill in secrets
 python -m tenant_db.migrate --dir services/vault-service/migrations
-cd services/vault-service && uvicorn src.main:create_app --factory --port 8003
+cd services/vault-service && uvicorn app.main:create_app --factory --port 8003
 ```
 
 ## Test

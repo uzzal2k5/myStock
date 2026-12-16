@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from src.domain.entities.meeting import ActionItem, Meeting
-from src.domain.entities.task import Task
+from app.models.meeting import ActionItem, Meeting
+from app.models.task import Task
 
 
 def test_task_rules():

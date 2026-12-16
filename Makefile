@@ -40,7 +40,7 @@ install: install-packages
 
 test:
 	@test -n "$(SERVICE)" || (echo "SERVICE is required" && exit 1)
-	cd services/$(SERVICE) && $(PYTHON) -m pytest --cov=src --cov-fail-under=85 -q
+	cd services/$(SERVICE) && $(PYTHON) -m pytest --cov=app --cov-fail-under=85 -q
 
 test-packages:
 	cd packages && $(PYTHON) -m pytest -q

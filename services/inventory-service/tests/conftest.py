@@ -9,8 +9,8 @@ from tenant_auth import TokenService
 from tenant_auth.testing import TEST_JWT_SECRET, make_auth_headers
 from tenant_db.testing import create_test_database, drop_test_database
 
-from src.config.settings import Settings
-from src.main import create_app
+from app.core.settings import Settings
+from app.main import create_app
 
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 INTERNAL_TOKEN = "internal-token-for-tests"

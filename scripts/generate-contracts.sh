@@ -9,17 +9,17 @@ for svc in identity-service inventory-service vault-service procurement-service 
 import sys
 import yaml  # pyyaml
 from fastapi.openapi.utils import get_openapi
-from src.api.rest.routes import __path__ as _  # noqa: F401
 import importlib, pkgutil
 from fastapi import FastAPI
 
 svc = sys.argv[1]
-routes_pkg = importlib.import_module("src.api.rest.routes")
-app = FastAPI(title=svc, version="1.0.0")
+routes_pkg = importlib.import_module("app.routes")
+api = FastAPI(title=svc, version="1.0.0")
 for mod in pkgutil.iter_modules(routes_pkg.__path__):
-    m = importlib.import_module(f"src.api.rest.routes.{mod.name}")
-    app.include_router(m.router)
-spec = get_openapi(title=svc, version="1.0.0", routes=app.routes)
+    m = importlib.import_module(f"app.routes.{mod.name}")
+    if hasattr(m, "router"):  # app/routes also holds the request handlers
+        api.include_router(m.router)
+spec = get_openapi(title=svc, version="1.0.0", routes=api.routes)
 with open(f"../../contracts/openapi/{svc}.v1.yaml", "w") as fh:
     yaml.safe_dump(spec, fh, sort_keys=False)
 print(f"wrote contracts/openapi/{svc}.v1.yaml")

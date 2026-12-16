@@ -2,9 +2,9 @@ import uuid
 
 import pytest
 
-from src.application.services.attachment_policy import display_name, is_blocked, stored_name
-from src.application.services.message_codec import OutboundAttachment, build_message, parse_message
-from src.application.use_cases.notifications import render_digest
+from app.services.attachment_policy import display_name, is_blocked, stored_name
+from app.services.message_codec import OutboundAttachment, build_message, parse_message
+from app.services.notifications import render_digest
 
 
 def test_build_and_parse_roundtrip():

@@ -4,7 +4,7 @@ from email.message import EmailMessage
 
 from event_bus import Event, EventConsumer, EventPublisher
 
-from src.api.consumers.task_assigned_consumer import register
+from app.services.consumers.task_assigned_consumer import register
 
 from ..conftest import API, expiring_item, headers_with
 

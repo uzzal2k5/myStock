@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from src.domain.entities.assets import (
+from app.models.assets import (
     DomainCertificate,
     DomainRuleViolation,
     HardwareAsset,

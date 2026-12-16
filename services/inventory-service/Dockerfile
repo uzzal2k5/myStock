@@ -7,7 +7,7 @@ ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
 COPY packages/ ./packages/
 COPY services/inventory-service/pyproject.toml ./service/pyproject.toml
-COPY services/inventory-service/src ./service/src
+COPY services/inventory-service/app ./service/app
 RUN python -m venv /opt/venv \
  && /opt/venv/bin/pip install ./packages/common-errors ./packages/logger ./packages/telemetry ./packages/event-bus ./packages/tenant-auth ./packages/tenant-db ./packages/dynamic-config \
  && /opt/venv/bin/pip install ./service
@@ -24,4 +24,4 @@ HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
   CMD python -c "import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:8002/health/live', timeout=2)" || exit 1
 # Migrations run as a separate step (docker compose `migrate` profile / Kubernetes initContainer):
 #   python -m tenant_db.migrate --dir /app/migrations
-CMD ["uvicorn", "src.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8002", "--proxy-headers", "--no-server-header"]
+CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8002", "--proxy-headers", "--no-server-header"]

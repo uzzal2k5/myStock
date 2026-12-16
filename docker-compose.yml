@@ -148,7 +148,7 @@ services:
     image: localhost/communication-service
     environment: *comms-env
     volumes: [saas_storage:/var/lib/saas_storage]
-    command: ["python", "-m", "src.worker"]
+    command: ["python", "-m", "app.worker"]
 
   system-search-gateway:
     <<: *python-service
@@ -164,7 +164,7 @@ services:
     <<: *python-service
     image: localhost/system-search-gateway
     environment: *system-env
-    command: ["python", "-m", "src.worker"]
+    command: ["python", "-m", "app.worker"]
 
   web-frontend:
     image: localhost/web-frontend

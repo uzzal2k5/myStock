@@ -72,7 +72,7 @@ spec:
         - name: app
           image: communication-service:latest
           imagePullPolicy: IfNotPresent
-          command: ["python", "-m", "src.worker"]
+          command: ["python", "-m", "app.worker"]
           envFrom:
             - configMapRef: {name: communication-service-config}
             - secretRef: {name: communication-service-secrets}

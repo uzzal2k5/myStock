@@ -8,9 +8,9 @@ from cryptography.fernet import Fernet
 from tenant_auth.testing import TEST_JWT_SECRET
 from tenant_db.testing import create_test_database, drop_test_database
 
-from src.application.services.password_hasher import PasswordHasher
-from src.config.settings import Settings
-from src.main import create_app
+from app.services.password_hasher import PasswordHasher
+from app.core.settings import Settings
+from app.main import create_app
 
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 PLATFORM_KEY = "platform-admin-key-for-tests"
