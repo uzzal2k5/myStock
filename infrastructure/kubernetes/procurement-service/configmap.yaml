@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: procurement-service-config
+  labels: {app.kubernetes.io/name: procurement-service, app.kubernetes.io/part-of: it-inventory}
+data:
+  SERVICE_NAME: "procurement-service"
+  LOG_LEVEL: "INFO"
+  JWT_ALGORITHM: "HS256"
+  SYSTEM_SERVICE_URL: "http://system-search-gateway:8007"
+  INVENTORY_SERVICE_URL: "http://inventory-service:8002"
+  MAX_UPLOAD_BYTES: "20971520"

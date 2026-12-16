@@ -1,0 +1,976 @@
+openapi: 3.1.0
+info:
+  title: operations-service
+  version: 1.0.0
+paths:
+  /api/v1/operations/dashboard/summary:
+    get:
+      tags:
+      - operations
+      summary: Dashboard Summary
+      operationId: dashboard_summary_api_v1_operations_dashboard_summary_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummaryResponse'
+  /api/v1/operations/tasks:
+    get:
+      tags:
+      - operations
+      summary: List Tasks
+      operationId: list_tasks_api_v1_operations_tasks_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Q
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/TaskStatus'
+          - type: 'null'
+          title: Status
+      - name: priority
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/TaskPriority'
+          - type: 'null'
+          title: Priority
+      - name: assigned_to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Assigned To
+      - name: due_before
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Due Before
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - operations
+      summary: Create Task
+      operationId: create_task_api_v1_operations_tasks_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/operations/tasks/{task_id}:
+    get:
+      tags:
+      - operations
+      summary: Get Task
+      operationId: get_task_api_v1_operations_tasks__task_id__get
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Task Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - operations
+      summary: Update Task
+      operationId: update_task_api_v1_operations_tasks__task_id__patch
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Task Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/operations/meetings:
+    get:
+      tags:
+      - operations
+      summary: List Meetings
+      operationId: list_meetings_api_v1_operations_meetings_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Q
+      - name: since
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Since
+      - name: until
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Until
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - operations
+      summary: Create Meeting
+      operationId: create_meeting_api_v1_operations_meetings_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/operations/meetings/{meeting_id}:
+    get:
+      tags:
+      - operations
+      summary: Get Meeting
+      operationId: get_meeting_api_v1_operations_meetings__meeting_id__get
+      parameters:
+      - name: meeting_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Meeting Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - operations
+      summary: Update Meeting
+      operationId: update_meeting_api_v1_operations_meetings__meeting_id__patch
+      parameters:
+      - name: meeting_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Meeting Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/operations/meetings/{meeting_id}/sync-tasks:
+    post:
+      tags:
+      - operations
+      summary: Sync Tasks
+      operationId: sync_tasks_api_v1_operations_meetings__meeting_id__sync_tasks_post
+      parameters:
+      - name: meeting_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Meeting Id
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncTasksResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    ActionItemIn:
+      properties:
+        item_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Item Id
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Title
+        description:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Description
+        assigned_to:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Assigned To
+        due_date:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Due Date
+        priority:
+          $ref: '#/components/schemas/TaskPriority'
+          default: medium
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      title: ActionItemIn
+    ActionItemOut:
+      properties:
+        item_id:
+          type: string
+          format: uuid
+          title: Item Id
+        title:
+          type: string
+          title: Title
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        assigned_to:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Assigned To
+        due_date:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Due Date
+        priority:
+          type: string
+          title: Priority
+        task_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Task Id
+      type: object
+      required:
+      - item_id
+      - title
+      - description
+      - assigned_to
+      - due_date
+      - priority
+      - task_id
+      title: ActionItemOut
+    DashboardSummaryResponse:
+      properties:
+        vms:
+          type: integer
+          title: Vms
+        hardware:
+          type: integer
+          title: Hardware
+        laptops:
+          type: integer
+          title: Laptops
+        licenses:
+          type: integer
+          title: Licenses
+        subscriptions:
+          type: integer
+          title: Subscriptions
+        domains:
+          type: integer
+          title: Domains
+        ssl_certificates:
+          type: integer
+          title: Ssl Certificates
+        credentials:
+          type: integer
+          title: Credentials
+        open_prs:
+          type: integer
+          title: Open Prs
+        open_pos:
+          type: integer
+          title: Open Pos
+        pending_tasks:
+          type: integer
+          title: Pending Tasks
+        upcoming_meetings:
+          type: integer
+          title: Upcoming Meetings
+        expiring_within_30_days:
+          type: integer
+          title: Expiring Within 30 Days
+      type: object
+      required:
+      - vms
+      - hardware
+      - laptops
+      - licenses
+      - subscriptions
+      - domains
+      - ssl_certificates
+      - credentials
+      - open_prs
+      - open_pos
+      - pending_tasks
+      - upcoming_meetings
+      - expiring_within_30_days
+      title: DashboardSummaryResponse
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    MeetingCreate:
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Title
+        scheduled_at:
+          type: string
+          format: date-time
+          title: Scheduled At
+        duration_minutes:
+          type: integer
+          maximum: 1440.0
+          exclusiveMinimum: 0.0
+          title: Duration Minutes
+          default: 30
+        location:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Location
+        attendees:
+          items:
+            type: string
+          type: array
+          maxItems: 500
+          title: Attendees
+        agenda:
+          anyOf:
+          - type: string
+            maxLength: 20000
+          - type: 'null'
+          title: Agenda
+        notes:
+          anyOf:
+          - type: string
+            maxLength: 100000
+          - type: 'null'
+          title: Notes
+        action_items:
+          items:
+            $ref: '#/components/schemas/ActionItemIn'
+          type: array
+          maxItems: 200
+          title: Action Items
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - scheduled_at
+      title: MeetingCreate
+    MeetingPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/MeetingResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: MeetingPage
+    MeetingResponse:
+      properties:
+        meeting_id:
+          type: string
+          format: uuid
+          title: Meeting Id
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        title:
+          type: string
+          title: Title
+        scheduled_at:
+          type: string
+          format: date-time
+          title: Scheduled At
+        duration_minutes:
+          type: integer
+          title: Duration Minutes
+        location:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Location
+        attendees:
+          items:
+            type: string
+          type: array
+          title: Attendees
+        agenda:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Agenda
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+        action_items:
+          items:
+            $ref: '#/components/schemas/ActionItemOut'
+          type: array
+          title: Action Items
+        created_by:
+          type: string
+          format: uuid
+          title: Created By
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - meeting_id
+      - tenant_id
+      - title
+      - scheduled_at
+      - duration_minutes
+      - location
+      - attendees
+      - agenda
+      - notes
+      - action_items
+      - created_by
+      - created_at
+      - updated_at
+      title: MeetingResponse
+    MeetingUpdate:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Title
+        scheduled_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Scheduled At
+        duration_minutes:
+          anyOf:
+          - type: integer
+            maximum: 1440.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Duration Minutes
+        location:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Location
+        attendees:
+          anyOf:
+          - items:
+              type: string
+            type: array
+            maxItems: 500
+          - type: 'null'
+          title: Attendees
+        agenda:
+          anyOf:
+          - type: string
+            maxLength: 20000
+          - type: 'null'
+          title: Agenda
+        notes:
+          anyOf:
+          - type: string
+            maxLength: 100000
+          - type: 'null'
+          title: Notes
+        action_items:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ActionItemIn'
+            type: array
+            maxItems: 200
+          - type: 'null'
+          title: Action Items
+      additionalProperties: false
+      type: object
+      title: MeetingUpdate
+    SyncTasksResponse:
+      properties:
+        meeting_id:
+          type: string
+          format: uuid
+          title: Meeting Id
+        created_tasks:
+          type: integer
+          title: Created Tasks
+        task_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          title: Task Ids
+        notifications_dispatched:
+          type: integer
+          title: Notifications Dispatched
+      type: object
+      required:
+      - meeting_id
+      - created_tasks
+      - task_ids
+      - notifications_dispatched
+      title: SyncTasksResponse
+    TaskCreate:
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Title
+        description:
+          anyOf:
+          - type: string
+            maxLength: 10000
+          - type: 'null'
+          title: Description
+        assigned_to:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Assigned To
+        priority:
+          $ref: '#/components/schemas/TaskPriority'
+          default: medium
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+          default: open
+        due_date:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Due Date
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      title: TaskCreate
+    TaskPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/TaskResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: TaskPage
+    TaskPriority:
+      type: string
+      enum:
+      - low
+      - medium
+      - high
+      - critical
+      title: TaskPriority
+    TaskResponse:
+      properties:
+        task_id:
+          type: string
+          format: uuid
+          title: Task Id
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        title:
+          type: string
+          title: Title
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        assigned_to:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Assigned To
+        priority:
+          type: string
+          title: Priority
+        status:
+          type: string
+          title: Status
+        due_date:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Due Date
+        source_meeting_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Source Meeting Id
+        completed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Completed At
+        created_by:
+          type: string
+          format: uuid
+          title: Created By
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        notification_dispatched:
+          type: boolean
+          title: Notification Dispatched
+          default: false
+      type: object
+      required:
+      - task_id
+      - tenant_id
+      - title
+      - description
+      - assigned_to
+      - priority
+      - status
+      - due_date
+      - source_meeting_id
+      - completed_at
+      - created_by
+      - created_at
+      - updated_at
+      title: TaskResponse
+    TaskStatus:
+      type: string
+      enum:
+      - open
+      - in_progress
+      - blocked
+      - done
+      - cancelled
+      title: TaskStatus
+    TaskUpdate:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Title
+        description:
+          anyOf:
+          - type: string
+            maxLength: 10000
+          - type: 'null'
+          title: Description
+        assigned_to:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Assigned To
+        priority:
+          anyOf:
+          - $ref: '#/components/schemas/TaskPriority'
+          - type: 'null'
+        status:
+          anyOf:
+          - $ref: '#/components/schemas/TaskStatus'
+          - type: 'null'
+        due_date:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Due Date
+      additionalProperties: false
+      type: object
+      title: TaskUpdate
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

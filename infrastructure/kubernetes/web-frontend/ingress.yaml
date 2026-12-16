@@ -1,0 +1,20 @@
+# Only the BFF is exposed. Set the host and TLS secret in an overlay.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web-frontend
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "30m"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [inventory.example.com]
+      secretName: web-frontend-tls
+  rules:
+    - host: inventory.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: web-frontend, port: {name: http}}

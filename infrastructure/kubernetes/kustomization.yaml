@@ -1,0 +1,14 @@
+# kubectl apply -k infrastructure/kubernetes   (after creating the *-secrets Secrets)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: it-inventory
+resources:
+  - base
+  - identity-service
+  - inventory-service
+  - vault-service
+  - procurement-service
+  - operations-service
+  - communication-service
+  - system-search-gateway
+  - web-frontend

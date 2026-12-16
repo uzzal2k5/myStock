@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-frontend-config
+data:
+  PORT: "3000"
+  NODE_ENV: "production"
+  COOKIE_SECURE: "true"
+  DASHBOARD_POLL_SECONDS: "30"
+  IDENTITY_SERVICE_URL: "http://identity-service:8001"
+  INVENTORY_SERVICE_URL: "http://inventory-service:8002"
+  VAULT_SERVICE_URL: "http://vault-service:8003"
+  PROCUREMENT_SERVICE_URL: "http://procurement-service:8004"
+  OPERATIONS_SERVICE_URL: "http://operations-service:8005"
+  COMMUNICATION_SERVICE_URL: "http://communication-service:8006"
+  SYSTEM_SERVICE_URL: "http://system-search-gateway:8007"

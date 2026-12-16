@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: system-search-gateway-config
+  labels: {app.kubernetes.io/name: system-search-gateway, app.kubernetes.io/part-of: it-inventory}
+data:
+  SERVICE_NAME: "system-search-gateway"
+  LOG_LEVEL: "INFO"
+  JWT_ALGORITHM: "HS256"
+  ELASTICSEARCH_URL: "http://elasticsearch:9200"
+  ELASTICSEARCH_INDEX: "platform-search"

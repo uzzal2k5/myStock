@@ -1,0 +1,37 @@
+name: python-service (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      service:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install shared packages and service
+        run: make install SERVICE=${{ inputs.service }} PYTHON=python
+      - name: Tests (85% coverage gate)
+        run: make test SERVICE=${{ inputs.service }} PYTHON=python
+      - name: Build image
+        run: docker build -f services/${{ inputs.service }}/Dockerfile -t ${{ inputs.service }}:ci .

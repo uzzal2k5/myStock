@@ -1,0 +1,710 @@
+openapi: 3.1.0
+info:
+  title: procurement-service
+  version: 1.0.0
+paths:
+  /api/v1/procurement/records:
+    get:
+      tags:
+      - procurement
+      summary: List Records
+      operationId: list_records_api_v1_procurement_records_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Q
+      - name: record_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/RecordType'
+          - type: 'null'
+          title: Record Type
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/ProcurementStatus'
+          - type: 'null'
+          title: Status
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - procurement
+      summary: Create Record
+      operationId: create_record_api_v1_procurement_records_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/procurement/records/{pr_po_id}:
+    get:
+      tags:
+      - procurement
+      summary: Get Record
+      operationId: get_record_api_v1_procurement_records__pr_po_id__get
+      parameters:
+      - name: pr_po_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Pr Po Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - procurement
+      summary: Update Record
+      operationId: update_record_api_v1_procurement_records__pr_po_id__patch
+      parameters:
+      - name: pr_po_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Pr Po Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/procurement/records/{pr_po_id}/status:
+    patch:
+      tags:
+      - procurement
+      summary: Update Status
+      operationId: update_status_api_v1_procurement_records__pr_po_id__status_patch
+      parameters:
+      - name: pr_po_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Pr Po Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/procurement/records/{pr_po_id}/upload-quote:
+    post:
+      tags:
+      - procurement
+      summary: Upload Quote
+      operationId: upload_quote_api_v1_procurement_records__pr_po_id__upload_quote_post
+      parameters:
+      - name: pr_po_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Pr Po Id
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_upload_quote_api_v1_procurement_records__pr_po_id__upload_quote_post'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteFileOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/procurement/records/{pr_po_id}/quotes/{file_id}:
+    get:
+      tags:
+      - procurement
+      summary: Download Quote
+      operationId: download_quote_api_v1_procurement_records__pr_po_id__quotes__file_id__get
+      parameters:
+      - name: pr_po_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Pr Po Id
+      - name: file_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: File Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/procurement/records/{pr_po_id}/convert-assets:
+    post:
+      tags:
+      - procurement
+      summary: Convert Assets
+      operationId: convert_assets_api_v1_procurement_records__pr_po_id__convert_assets_post
+      parameters:
+      - name: pr_po_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Pr Po Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvertAssetsRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConvertAssetsResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    Body_upload_quote_api_v1_procurement_records__pr_po_id__upload_quote_post:
+      properties:
+        file:
+          type: string
+          format: binary
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - file
+      title: Body_upload_quote_api_v1_procurement_records__pr_po_id__upload_quote_post
+    ConvertAssetsRequest:
+      properties:
+        serial_numbers:
+          anyOf:
+          - items:
+              type: string
+              maxLength: 255
+              minLength: 1
+            type: array
+          - type: 'null'
+          title: Serial Numbers
+        asset_tag_prefix:
+          type: string
+          maxLength: 50
+          pattern: ^[A-Za-z0-9._\-]*$
+          title: Asset Tag Prefix
+          default: ''
+      additionalProperties: false
+      type: object
+      title: ConvertAssetsRequest
+    ConvertAssetsResponse:
+      properties:
+        po_id:
+          type: string
+          format: uuid
+          title: Po Id
+        created_assets_count:
+          type: integer
+          title: Created Assets Count
+      type: object
+      required:
+      - po_id
+      - created_assets_count
+      title: ConvertAssetsResponse
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    LineItemIn:
+      properties:
+        item_category:
+          type: string
+          enum:
+          - laptop
+          - desktop
+          - server
+          - switch
+          - router
+          - firewall
+          - storage
+          - peripheral
+          - mobile
+          - other
+          - software
+          - service
+          title: Item Category
+        manufacturer:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Manufacturer
+        model:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Model
+        description:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Description
+        quantity:
+          type: integer
+          maximum: 10000.0
+          exclusiveMinimum: 0.0
+          title: Quantity
+        unit_price:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: string
+          title: Unit Price
+      additionalProperties: false
+      type: object
+      required:
+      - item_category
+      - quantity
+      - unit_price
+      title: LineItemIn
+    LineItemOut:
+      properties:
+        item_category:
+          type: string
+          title: Item Category
+        manufacturer:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Manufacturer
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        quantity:
+          type: integer
+          title: Quantity
+        unit_price:
+          type: string
+          title: Unit Price
+        subtotal:
+          type: string
+          title: Subtotal
+      type: object
+      required:
+      - item_category
+      - manufacturer
+      - model
+      - description
+      - quantity
+      - unit_price
+      - subtotal
+      title: LineItemOut
+    ProcurementStatus:
+      type: string
+      enum:
+      - draft
+      - approved
+      - rejected
+      - ordered
+      - received
+      - cancelled
+      title: ProcurementStatus
+    QuoteFileOut:
+      properties:
+        file_id:
+          type: string
+          title: File Id
+        original_name:
+          type: string
+          title: Original Name
+        content_type:
+          type: string
+          title: Content Type
+        size_bytes:
+          type: integer
+          title: Size Bytes
+        uploaded_at:
+          type: string
+          title: Uploaded At
+      type: object
+      required:
+      - file_id
+      - original_name
+      - content_type
+      - size_bytes
+      - uploaded_at
+      title: QuoteFileOut
+    RecordCreate:
+      properties:
+        record_type:
+          $ref: '#/components/schemas/RecordType'
+        reference_number:
+          type: string
+          maxLength: 100
+          minLength: 1
+          pattern: ^[A-Za-z0-9._/\-]+$
+          title: Reference Number
+        vendor_name:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Vendor Name
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          title: Currency
+          default: USD
+        status:
+          type: string
+          enum:
+          - draft
+          - approved
+          title: Status
+          default: draft
+        notes:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Notes
+        line_items:
+          items:
+            $ref: '#/components/schemas/LineItemIn'
+          type: array
+          maxItems: 500
+          minItems: 1
+          title: Line Items
+      additionalProperties: false
+      type: object
+      required:
+      - record_type
+      - reference_number
+      - vendor_name
+      - line_items
+      title: RecordCreate
+    RecordPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/RecordResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: RecordPage
+    RecordResponse:
+      properties:
+        pr_po_id:
+          type: string
+          format: uuid
+          title: Pr Po Id
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        record_type:
+          type: string
+          title: Record Type
+        reference_number:
+          type: string
+          title: Reference Number
+        vendor_name:
+          type: string
+          title: Vendor Name
+        total_amount:
+          type: string
+          title: Total Amount
+        currency:
+          type: string
+          title: Currency
+        status:
+          type: string
+          title: Status
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+        line_items:
+          items:
+            $ref: '#/components/schemas/LineItemOut'
+          type: array
+          title: Line Items
+        quote_files:
+          items:
+            $ref: '#/components/schemas/QuoteFileOut'
+          type: array
+          title: Quote Files
+        status_history:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Status History
+        converted_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Converted At
+        created_by:
+          type: string
+          format: uuid
+          title: Created By
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - pr_po_id
+      - tenant_id
+      - record_type
+      - reference_number
+      - vendor_name
+      - total_amount
+      - currency
+      - status
+      - notes
+      - line_items
+      - quote_files
+      - status_history
+      - converted_at
+      - created_by
+      - created_at
+      - updated_at
+      title: RecordResponse
+    RecordType:
+      type: string
+      enum:
+      - PR
+      - PO
+      title: RecordType
+    RecordUpdate:
+      properties:
+        vendor_name:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Vendor Name
+        currency:
+          anyOf:
+          - type: string
+            pattern: ^[A-Z]{3}$
+          - type: 'null'
+          title: Currency
+        notes:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Notes
+        line_items:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/LineItemIn'
+            type: array
+            maxItems: 500
+            minItems: 1
+          - type: 'null'
+          title: Line Items
+      additionalProperties: false
+      type: object
+      title: RecordUpdate
+    StatusUpdate:
+      properties:
+        status:
+          $ref: '#/components/schemas/ProcurementStatus'
+        note:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Note
+      additionalProperties: false
+      type: object
+      required:
+      - status
+      title: StatusUpdate
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

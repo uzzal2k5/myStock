@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: operations-service-config
+  labels: {app.kubernetes.io/name: operations-service, app.kubernetes.io/part-of: it-inventory}
+data:
+  SERVICE_NAME: "operations-service"
+  LOG_LEVEL: "INFO"
+  JWT_ALGORITHM: "HS256"
+  UPCOMING_MEETING_WINDOW_DAYS: "7"

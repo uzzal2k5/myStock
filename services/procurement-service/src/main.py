@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from contextlib import asynccontextmanager
 
 from common_errors import register_exception_handlers
@@ -72,7 +73,9 @@ def create_app(settings: Settings | None = None, *, redis: Redis | None = None, 
 def run() -> None:  # pragma: no cover
     import uvicorn
 
-    uvicorn.run("src.main:create_app", factory=True, host="0.0.0.0", port=8004, proxy_headers=True)
+    # Local runs only; containers start uvicorn from the Dockerfile. Values come from .env.
+    uvicorn.run("src.main:create_app", factory=True, host=os.environ["BIND_HOST"], port=int(os.environ["PORT"]),
+                proxy_headers=True)
 
 
 if __name__ == "__main__":  # pragma: no cover

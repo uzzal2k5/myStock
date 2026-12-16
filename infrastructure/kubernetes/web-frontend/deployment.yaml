@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-frontend
+  labels: {app.kubernetes.io/name: web-frontend, app.kubernetes.io/part-of: it-inventory}
+spec:
+  # The default session store is in-memory: keep one replica until a shared store is configured.
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: web-frontend}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: web-frontend, app.kubernetes.io/part-of: it-inventory}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: app
+          image: web-frontend:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: {name: web-frontend-config}
+            - secretRef: {name: web-frontend-secrets}
+          ports:
+            - {name: http, containerPort: 3000}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 20
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}

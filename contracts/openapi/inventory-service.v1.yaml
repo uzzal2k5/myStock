@@ -1,0 +1,1899 @@
+openapi: 3.1.0
+info:
+  title: inventory-service
+  version: 1.0.0
+paths:
+  /api/v1/inventory/vms:
+    get:
+      tags:
+      - inventory
+      summary: List Vms
+      operationId: list_vms_api_v1_inventory_vms_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          description: Case-insensitive substring search
+          title: Q
+        description: Case-insensitive substring search
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/VmStatus'
+          - type: 'null'
+          title: Status
+      - name: host_node
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Host Node
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_VmResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - inventory
+      summary: Create Vm
+      operationId: create_vm_api_v1_inventory_vms_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VmCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VmResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/inventory/vms/{vm_id}:
+    get:
+      tags:
+      - inventory
+      summary: Get Vm
+      operationId: get_vm_api_v1_inventory_vms__vm_id__get
+      parameters:
+      - name: vm_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Vm Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VmResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - inventory
+      summary: Update Vm
+      operationId: update_vm_api_v1_inventory_vms__vm_id__patch
+      parameters:
+      - name: vm_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Vm Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VmUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VmResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - inventory
+      summary: Delete Vm
+      operationId: delete_vm_api_v1_inventory_vms__vm_id__delete
+      parameters:
+      - name: vm_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Vm Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/inventory/hardware:
+    get:
+      tags:
+      - inventory
+      summary: List Hardware
+      operationId: list_hardware_api_v1_inventory_hardware_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          description: Case-insensitive substring search
+          title: Q
+        description: Case-insensitive substring search
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/HardwareCategory'
+          - type: 'null'
+          title: Category
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/HardwareStatus'
+          - type: 'null'
+          title: Status
+      - name: assigned_user_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Assigned User Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_HardwareResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - inventory
+      summary: Create Hardware
+      operationId: create_hardware_api_v1_inventory_hardware_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HardwareCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HardwareResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/inventory/hardware/{hardware_id}:
+    get:
+      tags:
+      - inventory
+      summary: Get Hardware
+      operationId: get_hardware_api_v1_inventory_hardware__hardware_id__get
+      parameters:
+      - name: hardware_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Hardware Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HardwareResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - inventory
+      summary: Update Hardware
+      operationId: update_hardware_api_v1_inventory_hardware__hardware_id__patch
+      parameters:
+      - name: hardware_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Hardware Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HardwareUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HardwareResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - inventory
+      summary: Delete Hardware
+      operationId: delete_hardware_api_v1_inventory_hardware__hardware_id__delete
+      parameters:
+      - name: hardware_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Hardware Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/inventory/hardware/{hardware_id}/assign:
+    patch:
+      tags:
+      - inventory
+      summary: Assign Hardware
+      operationId: assign_hardware_api_v1_inventory_hardware__hardware_id__assign_patch
+      parameters:
+      - name: hardware_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Hardware Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HardwareAssignRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HardwareResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/inventory/hardware/{hardware_id}/assignments:
+    get:
+      tags:
+      - inventory
+      summary: Hardware History
+      operationId: hardware_history_api_v1_inventory_hardware__hardware_id__assignments_get
+      parameters:
+      - name: hardware_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Hardware Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AssignmentResponse'
+                title: Response Hardware History Api V1 Inventory Hardware  Hardware
+                  Id  Assignments Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/inventory/licenses:
+    get:
+      tags:
+      - inventory
+      summary: List Licenses
+      operationId: list_licenses_api_v1_inventory_licenses_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          description: Case-insensitive substring search
+          title: Q
+        description: Case-insensitive substring search
+      - name: item_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/LicenseItemType'
+          - type: 'null'
+          title: Item Type
+      - name: vendor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Vendor
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_LicenseResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - inventory
+      summary: Create License
+      operationId: create_license_api_v1_inventory_licenses_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LicenseCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LicenseResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/inventory/licenses/{item_id}:
+    get:
+      tags:
+      - inventory
+      summary: Get License
+      operationId: get_license_api_v1_inventory_licenses__item_id__get
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LicenseResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - inventory
+      summary: Update License
+      operationId: update_license_api_v1_inventory_licenses__item_id__patch
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LicenseUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LicenseResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - inventory
+      summary: Delete License
+      operationId: delete_license_api_v1_inventory_licenses__item_id__delete
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/inventory/domains-certs:
+    get:
+      tags:
+      - inventory
+      summary: List Domains
+      operationId: list_domains_api_v1_inventory_domains_certs_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          description: Case-insensitive substring search
+          title: Q
+        description: Case-insensitive substring search
+      - name: record_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/RecordType'
+          - type: 'null'
+          title: Record Type
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_DomainCertResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - inventory
+      summary: Create Domain
+      operationId: create_domain_api_v1_inventory_domains_certs_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DomainCertCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomainCertResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/inventory/domains-certs/{record_id}:
+    get:
+      tags:
+      - inventory
+      summary: Get Domain
+      operationId: get_domain_api_v1_inventory_domains_certs__record_id__get
+      parameters:
+      - name: record_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Record Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomainCertResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - inventory
+      summary: Update Domain
+      operationId: update_domain_api_v1_inventory_domains_certs__record_id__patch
+      parameters:
+      - name: record_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Record Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DomainCertUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomainCertResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - inventory
+      summary: Delete Domain
+      operationId: delete_domain_api_v1_inventory_domains_certs__record_id__delete
+      parameters:
+      - name: record_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Record Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/inventory/expiring:
+    get:
+      tags:
+      - inventory
+      summary: Expiring
+      operationId: expiring_api_v1_inventory_expiring_get
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 3650
+          minimum: 1
+          default: 30
+          title: Days
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpiringResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    AssignmentResponse:
+      properties:
+        assignment_id:
+          type: string
+          format: uuid
+          title: Assignment Id
+        hardware_id:
+          type: string
+          format: uuid
+          title: Hardware Id
+        user_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: User Id
+        action:
+          type: string
+          title: Action
+        performed_by:
+          type: string
+          format: uuid
+          title: Performed By
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - assignment_id
+      - hardware_id
+      - user_id
+      - action
+      - performed_by
+      - notes
+      - created_at
+      title: AssignmentResponse
+    BillingCycle:
+      type: string
+      enum:
+      - monthly
+      - yearly
+      - perpetual
+      title: BillingCycle
+    DomainCertCreate:
+      properties:
+        record_type:
+          $ref: '#/components/schemas/RecordType'
+        domain_name:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Domain Name
+        registrar_or_ca:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Registrar Or Ca
+        issued_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Issued Date
+        expiry_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Expiry Date
+        auto_renew:
+          type: boolean
+          title: Auto Renew
+          default: false
+        dns_or_cert_details:
+          additionalProperties: true
+          type: object
+          title: Dns Or Cert Details
+      additionalProperties: false
+      type: object
+      required:
+      - record_type
+      - domain_name
+      title: DomainCertCreate
+    DomainCertResponse:
+      properties:
+        record_id:
+          type: string
+          format: uuid
+          title: Record Id
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        record_type:
+          type: string
+          title: Record Type
+        domain_name:
+          type: string
+          title: Domain Name
+        registrar_or_ca:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Registrar Or Ca
+        issued_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Issued Date
+        expiry_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Expiry Date
+        auto_renew:
+          type: boolean
+          title: Auto Renew
+        dns_or_cert_details:
+          additionalProperties: true
+          type: object
+          title: Dns Or Cert Details
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - record_id
+      - tenant_id
+      - record_type
+      - domain_name
+      - registrar_or_ca
+      - issued_date
+      - expiry_date
+      - auto_renew
+      - dns_or_cert_details
+      - created_at
+      - updated_at
+      title: DomainCertResponse
+    DomainCertUpdate:
+      properties:
+        registrar_or_ca:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Registrar Or Ca
+        issued_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Issued Date
+        expiry_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Expiry Date
+        auto_renew:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Auto Renew
+        dns_or_cert_details:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Dns Or Cert Details
+      additionalProperties: false
+      type: object
+      title: DomainCertUpdate
+    ExpiringItemResponse:
+      properties:
+        module:
+          type: string
+          title: Module
+        record_id:
+          type: string
+          format: uuid
+          title: Record Id
+        title:
+          type: string
+          title: Title
+        kind:
+          type: string
+          title: Kind
+        expiry_date:
+          type: string
+          format: date
+          title: Expiry Date
+        days_remaining:
+          type: integer
+          title: Days Remaining
+      type: object
+      required:
+      - module
+      - record_id
+      - title
+      - kind
+      - expiry_date
+      - days_remaining
+      title: ExpiringItemResponse
+    ExpiringResponse:
+      properties:
+        days:
+          type: integer
+          title: Days
+        total:
+          type: integer
+          title: Total
+        items:
+          items:
+            $ref: '#/components/schemas/ExpiringItemResponse'
+          type: array
+          title: Items
+      type: object
+      required:
+      - days
+      - total
+      - items
+      title: ExpiringResponse
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HardwareAssignRequest:
+      properties:
+        assigned_user_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Assigned User Id
+          description: User to assign to, or null to unassign
+        notes:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Notes
+      additionalProperties: false
+      type: object
+      required:
+      - assigned_user_id
+      title: HardwareAssignRequest
+    HardwareCategory:
+      type: string
+      enum:
+      - laptop
+      - desktop
+      - server
+      - switch
+      - router
+      - firewall
+      - storage
+      - peripheral
+      - mobile
+      - other
+      title: HardwareCategory
+    HardwareCreate:
+      properties:
+        asset_tag:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Asset Tag
+        category:
+          $ref: '#/components/schemas/HardwareCategory'
+        manufacturer:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Manufacturer
+        model:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Model
+        serial_number:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Serial Number
+        specs:
+          additionalProperties: true
+          type: object
+          title: Specs
+        location:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Location
+        assigned_user_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Assigned User Id
+        purchase_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Purchase Date
+        warranty_expiry:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Warranty Expiry
+        po_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Po Id
+        status:
+          $ref: '#/components/schemas/HardwareStatus'
+          default: in_stock
+      additionalProperties: false
+      type: object
+      required:
+      - asset_tag
+      - category
+      title: HardwareCreate
+    HardwareResponse:
+      properties:
+        hardware_id:
+          type: string
+          format: uuid
+          title: Hardware Id
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        asset_tag:
+          type: string
+          title: Asset Tag
+        category:
+          type: string
+          title: Category
+        manufacturer:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Manufacturer
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        serial_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Serial Number
+        specs:
+          additionalProperties: true
+          type: object
+          title: Specs
+        location:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Location
+        assigned_user_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Assigned User Id
+        purchase_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Purchase Date
+        warranty_expiry:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Warranty Expiry
+        po_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Po Id
+        status:
+          type: string
+          title: Status
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - hardware_id
+      - tenant_id
+      - asset_tag
+      - category
+      - manufacturer
+      - model
+      - serial_number
+      - specs
+      - location
+      - assigned_user_id
+      - purchase_date
+      - warranty_expiry
+      - po_id
+      - status
+      - created_at
+      - updated_at
+      title: HardwareResponse
+    HardwareStatus:
+      type: string
+      enum:
+      - in_stock
+      - assigned
+      - in_repair
+      - retired
+      - disposed
+      title: HardwareStatus
+    HardwareUpdate:
+      properties:
+        asset_tag:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+          - type: 'null'
+          title: Asset Tag
+        category:
+          anyOf:
+          - $ref: '#/components/schemas/HardwareCategory'
+          - type: 'null'
+        manufacturer:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Manufacturer
+        model:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Model
+        serial_number:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Serial Number
+        specs:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Specs
+        location:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Location
+        purchase_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Purchase Date
+        warranty_expiry:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Warranty Expiry
+        status:
+          anyOf:
+          - $ref: '#/components/schemas/HardwareStatus'
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      title: HardwareUpdate
+    LicenseCreate:
+      properties:
+        item_type:
+          $ref: '#/components/schemas/LicenseItemType'
+        product_name:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Product Name
+        vendor:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Vendor
+        license_key:
+          anyOf:
+          - type: string
+            maxLength: 4096
+          - type: 'null'
+          title: License Key
+          description: Write-only; encrypted at rest
+        total_seats:
+          type: integer
+          minimum: 0.0
+          title: Total Seats
+          default: 0
+        used_seats:
+          type: integer
+          minimum: 0.0
+          title: Used Seats
+          default: 0
+        billing_cycle:
+          anyOf:
+          - $ref: '#/components/schemas/BillingCycle'
+          - type: 'null'
+        cost:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Cost
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          title: Currency
+          default: USD
+        cost_center:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Cost Center
+        owner_user_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Owner User Id
+        expiry_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Expiry Date
+        auto_renew:
+          type: boolean
+          title: Auto Renew
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - item_type
+      - product_name
+      title: LicenseCreate
+    LicenseItemType:
+      type: string
+      enum:
+      - license
+      - subscription
+      title: LicenseItemType
+    LicenseResponse:
+      properties:
+        item_id:
+          type: string
+          format: uuid
+          title: Item Id
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        item_type:
+          type: string
+          title: Item Type
+        product_name:
+          type: string
+          title: Product Name
+        vendor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Vendor
+        has_license_key:
+          type: boolean
+          title: Has License Key
+        total_seats:
+          type: integer
+          title: Total Seats
+        used_seats:
+          type: integer
+          title: Used Seats
+        available_seats:
+          type: integer
+          title: Available Seats
+        billing_cycle:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Billing Cycle
+        cost:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cost
+        currency:
+          type: string
+          title: Currency
+        cost_center:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cost Center
+        owner_user_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Owner User Id
+        expiry_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Expiry Date
+        auto_renew:
+          type: boolean
+          title: Auto Renew
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - item_id
+      - tenant_id
+      - item_type
+      - product_name
+      - vendor
+      - has_license_key
+      - total_seats
+      - used_seats
+      - available_seats
+      - billing_cycle
+      - cost
+      - currency
+      - cost_center
+      - owner_user_id
+      - expiry_date
+      - auto_renew
+      - created_at
+      - updated_at
+      title: LicenseResponse
+    LicenseUpdate:
+      properties:
+        product_name:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Product Name
+        vendor:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Vendor
+        license_key:
+          anyOf:
+          - type: string
+            maxLength: 4096
+          - type: 'null'
+          title: License Key
+        total_seats:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Total Seats
+        used_seats:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Used Seats
+        billing_cycle:
+          anyOf:
+          - $ref: '#/components/schemas/BillingCycle'
+          - type: 'null'
+        cost:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Cost
+        currency:
+          anyOf:
+          - type: string
+            pattern: ^[A-Z]{3}$
+          - type: 'null'
+          title: Currency
+        cost_center:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Cost Center
+        owner_user_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Owner User Id
+        expiry_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Expiry Date
+        auto_renew:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Auto Renew
+      additionalProperties: false
+      type: object
+      title: LicenseUpdate
+    Page_DomainCertResponse_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/DomainCertResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: Page[DomainCertResponse]
+    Page_HardwareResponse_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/HardwareResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: Page[HardwareResponse]
+    Page_LicenseResponse_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/LicenseResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: Page[LicenseResponse]
+    Page_VmResponse_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/VmResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: Page[VmResponse]
+    RecordType:
+      type: string
+      enum:
+      - domain
+      - ssl_tls
+      title: RecordType
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    VmCreate:
+      properties:
+        hostname:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Hostname
+        ip_address:
+          anyOf:
+          - type: string
+            format: ipvanyaddress
+          - type: 'null'
+          title: Ip Address
+        os_name:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Os Name
+        vcpu:
+          anyOf:
+          - type: integer
+            maximum: 4096.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Vcpu
+        ram_gb:
+          anyOf:
+          - type: integer
+            maximum: 1000000.0
+            minimum: 0.0
+          - type: 'null'
+          title: Ram Gb
+        storage_gb:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Storage Gb
+        host_node:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Host Node
+        status:
+          $ref: '#/components/schemas/VmStatus'
+          default: running
+        metadata:
+          additionalProperties: true
+          type: object
+          title: Metadata
+      additionalProperties: false
+      type: object
+      required:
+      - hostname
+      title: VmCreate
+    VmResponse:
+      properties:
+        vm_id:
+          type: string
+          format: uuid
+          title: Vm Id
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        hostname:
+          type: string
+          title: Hostname
+        ip_address:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ip Address
+        os_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Os Name
+        vcpu:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Vcpu
+        ram_gb:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Ram Gb
+        storage_gb:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Storage Gb
+        host_node:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Host Node
+        status:
+          type: string
+          title: Status
+        metadata:
+          additionalProperties: true
+          type: object
+          title: Metadata
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - vm_id
+      - tenant_id
+      - hostname
+      - ip_address
+      - os_name
+      - vcpu
+      - ram_gb
+      - storage_gb
+      - host_node
+      - status
+      - metadata
+      - created_at
+      - updated_at
+      title: VmResponse
+    VmStatus:
+      type: string
+      enum:
+      - running
+      - stopped
+      - suspended
+      - provisioning
+      - decommissioned
+      title: VmStatus
+    VmUpdate:
+      properties:
+        hostname:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Hostname
+        ip_address:
+          anyOf:
+          - type: string
+            format: ipvanyaddress
+          - type: 'null'
+          title: Ip Address
+        os_name:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Os Name
+        vcpu:
+          anyOf:
+          - type: integer
+            maximum: 4096.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Vcpu
+        ram_gb:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Ram Gb
+        storage_gb:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Storage Gb
+        host_node:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Host Node
+        status:
+          anyOf:
+          - $ref: '#/components/schemas/VmStatus'
+          - type: 'null'
+        metadata:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Metadata
+      additionalProperties: false
+      type: object
+      title: VmUpdate

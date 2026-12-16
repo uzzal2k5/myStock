@@ -1,0 +1,852 @@
+openapi: 3.1.0
+info:
+  title: identity-service
+  version: 1.0.0
+paths:
+  /api/v1/identity/tenants:
+    post:
+      tags:
+      - identity
+      summary: Onboard Tenant
+      operationId: onboard_tenant_api_v1_identity_tenants_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantCreateRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/auth/login:
+    post:
+      tags:
+      - identity
+      summary: Login
+      operationId: login_api_v1_identity_auth_login_post
+      parameters:
+      - name: X-Tenant-ID
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Tenant-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/auth/refresh:
+    post:
+      tags:
+      - identity
+      summary: Refresh
+      operationId: refresh_api_v1_identity_auth_refresh_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/auth/sso/{provider}/authorize:
+    get:
+      tags:
+      - identity
+      summary: Sso Authorize
+      operationId: sso_authorize_api_v1_identity_auth_sso__provider__authorize_get
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Provider
+      - name: tenant_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Tenant Id
+      responses:
+        '307':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/auth/sso/{provider}/callback:
+    post:
+      tags:
+      - identity
+      summary: Sso Callback
+      operationId: sso_callback_api_v1_identity_auth_sso__provider__callback_post
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SsoCallbackRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/users:
+    get:
+      tags:
+      - identity
+      summary: List Users
+      operationId: list_users_api_v1_identity_users_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Q
+      - name: is_active
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Active
+      - name: auth_provider
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^(local|ad|ldap|sso)$
+          - type: 'null'
+          title: Auth Provider
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - identity
+      summary: Create User
+      operationId: create_user_api_v1_identity_users_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/users/{user_id}:
+    get:
+      tags:
+      - identity
+      summary: Get User
+      operationId: get_user_api_v1_identity_users__user_id__get
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - identity
+      summary: Update User
+      operationId: update_user_api_v1_identity_users__user_id__patch
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/roles:
+    get:
+      tags:
+      - identity
+      summary: List Roles
+      operationId: list_roles_api_v1_identity_roles_get
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RolePage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - identity
+      summary: Create Role
+      operationId: create_role_api_v1_identity_roles_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleCreateRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/roles/{role_id}:
+    patch:
+      tags:
+      - identity
+      summary: Update Role
+      operationId: update_role_api_v1_identity_roles__role_id__patch
+      parameters:
+      - name: role_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Role Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    LoginRequest:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+        password:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Password
+        provider:
+          type: string
+          enum:
+          - local
+          - ad
+          - ldap
+          title: Provider
+          default: local
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      - password
+      title: LoginRequest
+    LoginUser:
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        email:
+          type: string
+          title: Email
+        role:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Role
+      type: object
+      required:
+      - user_id
+      - tenant_id
+      - email
+      - role
+      title: LoginUser
+    RefreshRequest:
+      properties:
+        refresh_token:
+          type: string
+          maxLength: 128
+          minLength: 10
+          title: Refresh Token
+      additionalProperties: false
+      type: object
+      required:
+      - refresh_token
+      title: RefreshRequest
+    RoleCreateRequest:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 2
+          pattern: ^[A-Za-z0-9_\- ]+$
+          title: Name
+        permissions:
+          additionalProperties:
+            items:
+              type: string
+            type: array
+          type: object
+          title: Permissions
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - permissions
+      title: RoleCreateRequest
+    RolePage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/RoleResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: RolePage
+    RoleResponse:
+      properties:
+        role_id:
+          type: string
+          format: uuid
+          title: Role Id
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        name:
+          type: string
+          title: Name
+        permissions:
+          additionalProperties:
+            items:
+              type: string
+            type: array
+          type: object
+          title: Permissions
+        is_system:
+          type: boolean
+          title: Is System
+          default: false
+      type: object
+      required:
+      - role_id
+      - tenant_id
+      - name
+      - permissions
+      title: RoleResponse
+    RoleUpdateRequest:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 2
+            pattern: ^[A-Za-z0-9_\- ]+$
+          - type: 'null'
+          title: Name
+        permissions:
+          anyOf:
+          - additionalProperties:
+              items:
+                type: string
+              type: array
+            type: object
+          - type: 'null'
+          title: Permissions
+      additionalProperties: false
+      type: object
+      title: RoleUpdateRequest
+    SsoCallbackRequest:
+      properties:
+        code:
+          type: string
+          maxLength: 4096
+          minLength: 1
+          title: Code
+        state:
+          type: string
+          maxLength: 512
+          minLength: 10
+          title: State
+      additionalProperties: false
+      type: object
+      required:
+      - code
+      - state
+      title: SsoCallbackRequest
+    TenantCreateRequest:
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          minLength: 2
+          title: Name
+        subdomain:
+          type: string
+          maxLength: 63
+          minLength: 1
+          pattern: ^[a-z0-9-]+$
+          title: Subdomain
+        admin_full_name:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Admin Full Name
+        admin_email:
+          type: string
+          format: email
+          title: Admin Email
+        admin_password:
+          type: string
+          maxLength: 256
+          minLength: 12
+          title: Admin Password
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - subdomain
+      - admin_full_name
+      - admin_email
+      - admin_password
+      title: TenantCreateRequest
+    TenantResponse:
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        name:
+          type: string
+          title: Name
+        subdomain:
+          type: string
+          title: Subdomain
+        status:
+          type: string
+          title: Status
+        admin_user_id:
+          type: string
+          format: uuid
+          title: Admin User Id
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - tenant_id
+      - name
+      - subdomain
+      - status
+      - admin_user_id
+      - created_at
+      title: TenantResponse
+    TokenResponse:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        refresh_token:
+          type: string
+          title: Refresh Token
+        token_type:
+          type: string
+          title: Token Type
+          default: bearer
+        expires_in:
+          type: integer
+          title: Expires In
+        user:
+          $ref: '#/components/schemas/LoginUser'
+      type: object
+      required:
+      - access_token
+      - refresh_token
+      - expires_in
+      - user
+      title: TokenResponse
+    UserCreateRequest:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+        full_name:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Full Name
+        auth_provider:
+          type: string
+          enum:
+          - local
+          - ad
+          - ldap
+          - sso
+          title: Auth Provider
+          default: local
+        password:
+          anyOf:
+          - type: string
+            maxLength: 256
+          - type: 'null'
+          title: Password
+        role_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Role Id
+        is_active:
+          type: boolean
+          title: Is Active
+          default: true
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      title: UserCreateRequest
+    UserPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/UserResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: UserPage
+    UserResponse:
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        email:
+          type: string
+          title: Email
+        full_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Full Name
+        auth_provider:
+          type: string
+          title: Auth Provider
+        role_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Role Id
+        is_active:
+          type: boolean
+          title: Is Active
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - user_id
+      - tenant_id
+      - email
+      - full_name
+      - auth_provider
+      - role_id
+      - is_active
+      - created_at
+      title: UserResponse
+    UserUpdateRequest:
+      properties:
+        full_name:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Full Name
+        is_active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Active
+        role_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Role Id
+        password:
+          anyOf:
+          - type: string
+            maxLength: 256
+          - type: 'null'
+          title: Password
+      additionalProperties: false
+      type: object
+      title: UserUpdateRequest
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

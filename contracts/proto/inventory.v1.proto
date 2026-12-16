@@ -1,0 +1,53 @@
+// Internal service-to-service contract for the Core Inventory service.
+// The running implementation exposes these operations over REST at /internal/v1/*
+// (authenticated with X-Internal-Token); this file pins the message shapes so a
+// gRPC transport can be added without changing callers.
+syntax = "proto3";
+
+package itinventory.inventory.v1;
+
+service InventoryInternal {
+  // Used by procurement when a received PO is converted into hardware assets.
+  rpc BulkCreateHardware(BulkCreateHardwareRequest) returns (BulkCreateHardwareResponse);
+  // Used by the communication worker for the daily expiry digest.
+  rpc ListExpiring(ListExpiringRequest) returns (ListExpiringResponse);
+}
+
+message HardwareItem {
+  string asset_tag = 1;
+  string category = 2;
+  string manufacturer = 3;
+  string model = 4;
+  string serial_number = 5;
+}
+
+message BulkCreateHardwareRequest {
+  string tenant_id = 1;
+  string po_id = 2;
+  repeated HardwareItem items = 3;
+}
+
+message BulkCreateHardwareResponse {
+  string po_id = 1;
+  int32 created_assets_count = 2;
+  repeated string hardware_ids = 3;
+}
+
+message ListExpiringRequest {
+  string tenant_id = 1;
+  int32 days = 2;
+}
+
+message ExpiringItem {
+  string module = 1;
+  string record_id = 2;
+  string title = 3;
+  string kind = 4;
+  string expiry_date = 5;  // ISO-8601 date
+  int32 days_remaining = 6;
+}
+
+message ListExpiringResponse {
+  int32 days = 1;
+  repeated ExpiringItem items = 2;
+}

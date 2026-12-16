@@ -173,6 +173,7 @@ services:
     environment:
       PORT: "3000"
       SESSION_SECRET: ${SESSION_SECRET}
+      COOKIE_SECURE: "false"   # local http only; keep "true" behind TLS
       IDENTITY_SERVICE_URL: http://identity-service:8001
       INVENTORY_SERVICE_URL: http://inventory-service:8002
       VAULT_SERVICE_URL: http://vault-service:8003

@@ -1,0 +1,658 @@
+openapi: 3.1.0
+info:
+  title: vault-service
+  version: 1.0.0
+paths:
+  /api/v1/vault/credentials:
+    get:
+      tags:
+      - vault
+      summary: List Credentials
+      operationId: list_credentials_api_v1_vault_credentials_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Q
+      - name: linked_asset_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/LinkedAssetType'
+          - type: 'null'
+          title: Linked Asset Type
+      - name: linked_asset_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Linked Asset Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - vault
+      summary: Create Credential
+      operationId: create_credential_api_v1_vault_credentials_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/vault/credentials/{vault_id}:
+    get:
+      tags:
+      - vault
+      summary: Get Credential
+      operationId: get_credential_api_v1_vault_credentials__vault_id__get
+      parameters:
+      - name: vault_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Vault Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - vault
+      summary: Update Credential
+      operationId: update_credential_api_v1_vault_credentials__vault_id__patch
+      parameters:
+      - name: vault_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Vault Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - vault
+      summary: Delete Credential
+      operationId: delete_credential_api_v1_vault_credentials__vault_id__delete
+      parameters:
+      - name: vault_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Vault Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/vault/credentials/{vault_id}/reveal:
+    post:
+      tags:
+      - vault
+      summary: Reveal Credential
+      operationId: reveal_credential_api_v1_vault_credentials__vault_id__reveal_post
+      parameters:
+      - name: vault_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Vault Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevealRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevealResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/vault/audit-logs:
+    get:
+      tags:
+      - vault
+      summary: Audit Logs
+      operationId: audit_logs_api_v1_vault_audit_logs_get
+      parameters:
+      - name: vault_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Vault Id
+      - name: actor_user_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Actor User Id
+      - name: action
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/AuditAction'
+          - type: 'null'
+          title: Action
+      - name: since
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Since
+      - name: until
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Until
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    AuditAction:
+      type: string
+      enum:
+      - create
+      - reveal
+      - rotate
+      - update
+      - delete
+      title: AuditAction
+    AuditEventResponse:
+      properties:
+        audit_event_id:
+          type: string
+          format: uuid
+          title: Audit Event Id
+        vault_id:
+          type: string
+          format: uuid
+          title: Vault Id
+        action:
+          $ref: '#/components/schemas/AuditAction'
+        actor_user_id:
+          type: string
+          format: uuid
+          title: Actor User Id
+        ip_address:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ip Address
+        user_agent:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User Agent
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - audit_event_id
+      - vault_id
+      - action
+      - actor_user_id
+      - ip_address
+      - user_agent
+      - reason
+      - created_at
+      title: AuditEventResponse
+    AuditPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AuditEventResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: AuditPage
+    CredentialCreate:
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Title
+        target_url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+          - type: 'null'
+          title: Target Url
+        username:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Username
+        password:
+          type: string
+          maxLength: 8192
+          minLength: 1
+          title: Password
+        linked_asset_type:
+          anyOf:
+          - $ref: '#/components/schemas/LinkedAssetType'
+          - type: 'null'
+        linked_asset_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Linked Asset Id
+        notes:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Notes
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - password
+      title: CredentialCreate
+    CredentialPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/CredentialResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: CredentialPage
+    CredentialResponse:
+      properties:
+        vault_id:
+          type: string
+          format: uuid
+          title: Vault Id
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        title:
+          type: string
+          title: Title
+        target_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Target Url
+        username:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Username
+        password_masked:
+          type: string
+          title: Password Masked
+        linked_asset_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Linked Asset Type
+        linked_asset_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Linked Asset Id
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+        encryption_key_id:
+          type: string
+          title: Encryption Key Id
+        created_by:
+          type: string
+          format: uuid
+          title: Created By
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - vault_id
+      - tenant_id
+      - title
+      - target_url
+      - username
+      - password_masked
+      - linked_asset_type
+      - linked_asset_id
+      - notes
+      - encryption_key_id
+      - created_by
+      - created_at
+      - updated_at
+      title: CredentialResponse
+    CredentialUpdate:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Title
+        target_url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+          - type: 'null'
+          title: Target Url
+        username:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Username
+        password:
+          anyOf:
+          - type: string
+            maxLength: 8192
+            minLength: 1
+          - type: 'null'
+          title: Password
+        linked_asset_type:
+          anyOf:
+          - $ref: '#/components/schemas/LinkedAssetType'
+          - type: 'null'
+        linked_asset_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Linked Asset Id
+        notes:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Notes
+      additionalProperties: false
+      type: object
+      title: CredentialUpdate
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    LinkedAssetType:
+      type: string
+      enum:
+      - vm
+      - hardware
+      - license
+      - domain
+      - service
+      - other
+      title: LinkedAssetType
+    RevealRequest:
+      properties:
+        reason:
+          type: string
+          maxLength: 1000
+          minLength: 5
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - reason
+      title: RevealRequest
+    RevealResponse:
+      properties:
+        vault_id:
+          type: string
+          format: uuid
+          title: Vault Id
+        username:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Username
+        password:
+          type: string
+          title: Password
+        audit_event_id:
+          type: string
+          format: uuid
+          title: Audit Event Id
+        clipboard_ttl_seconds:
+          type: integer
+          title: Clipboard Ttl Seconds
+      type: object
+      required:
+      - vault_id
+      - username
+      - password
+      - audit_event_id
+      - clipboard_ttl_seconds
+      title: RevealResponse
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

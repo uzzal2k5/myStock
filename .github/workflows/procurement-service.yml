@@ -1,0 +1,17 @@
+name: procurement-service
+
+on:
+  push:
+    branches: [main]
+    paths: ["services/procurement-service/**", "packages/**", ".github/workflows/_python-service.yml", ".github/workflows/procurement-service.yml"]
+  pull_request:
+    paths: ["services/procurement-service/**", "packages/**", ".github/workflows/_python-service.yml", ".github/workflows/procurement-service.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_python-service.yml
+    with:
+      service: procurement-service
