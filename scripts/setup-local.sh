@@ -24,7 +24,13 @@ set_if_empty INVENTORY_ENCRYPTION_KEY "$(fernet)"
 set_if_empty VAULT_MASTER_KEYS "k1:$(fernet)"
 
 echo "Secrets written to .env"
-docker compose build
-docker compose up -d citus redis elasticsearch mailpit
-docker compose --profile migrate run --rm migrate
+COMPOSE=./scripts/compose.sh   # Podman or Docker, see scripts/compose.sh
+$COMPOSE build
+$COMPOSE up -d citus redis elasticsearch mailpit
+echo "Waiting for PostgreSQL..."
+for _ in $(seq 1 60); do
+  if $COMPOSE exec -T citus pg_isready -U postgres >/dev/null 2>&1; then break; fi
+  sleep 2
+done
+$COMPOSE --profile migrate run --rm migrate
 echo "Run 'make up' to start every service. Web UI: http://localhost:3000"

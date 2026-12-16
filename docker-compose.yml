@@ -1,6 +1,6 @@
 # Local orchestration: all services, isolated databases on one Citus coordinator, Redis,
-# Elasticsearch, Mailpit (dev SMTP/IMAP sink) and the Node.js BFF.
-#   cp .env.example .env && ./scripts/setup-local.sh && make up
+# Elasticsearch, Mailpit (dev SMTP sink) and the Node.js BFF.
+#   ./scripts/setup-local.sh && make up     (Podman by default, Docker with CONTAINER_ENGINE=docker)
 
 x-python-service: &python-service
   restart: unless-stopped
@@ -17,7 +17,7 @@ x-python-service: &python-service
 
 services:
   citus:
-    image: citusdata/citus:12.1
+    image: docker.io/citusdata/citus:12.1
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD}
@@ -29,7 +29,7 @@ services:
       SYSTEM_DB_PASSWORD: ${SYSTEM_DB_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./infrastructure/docker/init-databases.sql:/docker-entrypoint-initdb.d/10-init-databases.sql:ro
+      - ./infrastructure/docker/init-databases.sql:/docker-entrypoint-initdb.d/10-init-databases.sql:ro,z
     ports: ["5432:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
@@ -37,7 +37,7 @@ services:
       retries: 20
 
   redis:
-    image: redis:7.2-alpine
+    image: docker.io/library/redis:7.2-alpine
     command: ["redis-server", "--appendonly", "yes"]
     volumes: [redisdata:/data]
     ports: ["6379:6379"]
@@ -47,7 +47,7 @@ services:
       retries: 20
 
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+    image: docker.io/library/elasticsearch:8.13.4
     environment:
       discovery.type: single-node
       xpack.security.enabled: "false"
@@ -56,16 +56,16 @@ services:
     ports: ["9200:9200"]
 
   mailpit:
-    image: axllent/mailpit:latest
+    image: docker.io/axllent/mailpit:v1.21
     ports: ["8025:8025", "1025:1025"]
 
   # One-shot migrations (runs as each service's own non-superuser role).
   migrate:
-    image: identity-service
+    image: localhost/identity-service
     profiles: ["migrate"]
     depends_on:
       citus: { condition: service_healthy }
-    volumes: [./services:/services:ro]
+    volumes: ["./services:/services:ro,z"]
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -83,7 +83,7 @@ services:
 
   identity-service:
     <<: *python-service
-    image: identity-service
+    image: localhost/identity-service
     build: { context: ., dockerfile: services/identity-service/Dockerfile }
     environment:
       <<: *common-env
@@ -93,7 +93,7 @@ services:
 
   inventory-service:
     <<: *python-service
-    image: inventory-service
+    image: localhost/inventory-service
     build: { context: ., dockerfile: services/inventory-service/Dockerfile }
     environment:
       <<: *common-env
@@ -103,7 +103,7 @@ services:
 
   vault-service:
     <<: *python-service
-    image: vault-service
+    image: localhost/vault-service
     build: { context: ., dockerfile: services/vault-service/Dockerfile }
     environment:
       <<: *common-env
@@ -113,7 +113,7 @@ services:
 
   procurement-service:
     <<: *python-service
-    image: procurement-service
+    image: localhost/procurement-service
     build: { context: ., dockerfile: services/procurement-service/Dockerfile }
     environment:
       <<: *common-env
@@ -124,7 +124,7 @@ services:
 
   operations-service:
     <<: *python-service
-    image: operations-service
+    image: localhost/operations-service
     build: { context: ., dockerfile: services/operations-service/Dockerfile }
     environment:
       <<: *common-env
@@ -133,7 +133,7 @@ services:
 
   communication-service:
     <<: *python-service
-    image: communication-service
+    image: localhost/communication-service
     build: { context: ., dockerfile: services/communication-service/Dockerfile }
     environment: &comms-env
       <<: *common-env
@@ -145,14 +145,14 @@ services:
 
   communication-worker:
     <<: *python-service
-    image: communication-service
+    image: localhost/communication-service
     environment: *comms-env
     volumes: [saas_storage:/var/lib/saas_storage]
     command: ["python", "-m", "src.worker"]
 
   system-search-gateway:
     <<: *python-service
-    image: system-search-gateway
+    image: localhost/system-search-gateway
     build: { context: ., dockerfile: services/system-search-gateway/Dockerfile }
     environment: &system-env
       <<: *common-env
@@ -162,12 +162,12 @@ services:
 
   search-indexer:
     <<: *python-service
-    image: system-search-gateway
+    image: localhost/system-search-gateway
     environment: *system-env
     command: ["python", "-m", "src.worker"]
 
   web-frontend:
-    image: web-frontend
+    image: localhost/web-frontend
     build: { context: services/web-frontend }
     restart: unless-stopped
     environment:
