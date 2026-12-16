@@ -1,11 +1,84 @@
-<%- include('partials/header', { title: 'Dashboard' }) %>
-<h1>Dashboard</h1>
-<p class="muted">Refreshes every <%= pollSeconds %> seconds. <span id="dash-updated"></span></p>
-<div id="dashboard" class="tiles" data-poll-seconds="<%= pollSeconds %>"
-     data-endpoint="/api/v1/operations/dashboard/summary"></div>
-<h2>Expiring in the next 30 days</h2>
-<table class="grid" id="expiring" data-endpoint="/api/v1/inventory/expiring?days=30">
-  <thead><tr><th>Type</th><th>Name</th><th>Expires</th></tr></thead>
-  <tbody></tbody>
-</table>
+<%- include('partials/header', { title: 'Dashboard', active: 'dashboard', scripts: ['/static/js/dashboard.js'] }) %>
+<div id="dashboard" class="dash" data-poll-seconds="<%= pollSeconds %>"
+     data-summary="<%= canSummary ? '/api/v1/operations/dashboard/summary' : '' %>"
+     data-analytics="<%= canInventory ? '/api/v1/inventory/analytics' : '' %>"
+     data-expiring="<%= canInventory ? '/api/v1/inventory/expiring?days=90' : '' %>">
+
+  <section class="hero">
+    <div>
+      <p class="eyebrow">myStock · Command Center</p>
+      <h1 class="hero-title">Your estate, <span class="grad">live</span></h1>
+      <p class="muted"><span class="live-dot" aria-hidden="true"></span><span id="dash-status">Connecting…</span></p>
+    </div>
+    <div class="hero-side">
+      <div class="clock" id="dash-clock" aria-label="Local time"></div>
+      <button type="button" class="ring-btn" id="dash-refresh" title="Refresh now">
+        <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-track" cx="18" cy="18" r="15.5"/><circle class="ring-fill" id="dash-ring" cx="18" cy="18" r="15.5" pathLength="100"/></svg>
+        <span>↻</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="kpis" id="kpis" aria-label="Key figures">
+    <a class="kpi" data-kpi="assets" href="/modules/hardware"><span class="kpi-label">Tracked assets</span><strong data-count>–</strong><span class="kpi-sub" data-sub></span><svg class="spark" data-spark viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"></svg></a>
+    <a class="kpi" data-kpi="seats" href="/modules/licenses"><span class="kpi-label">Seat utilisation</span><strong data-count data-suffix="%">–</strong><span class="kpi-sub" data-sub></span><span class="meter"><i data-meter></i></span></a>
+    <a class="kpi warn" data-kpi="expiring" href="#expiry-panel"><span class="kpi-label">Expiring ≤ 30 days</span><strong data-count>–</strong><span class="kpi-sub" data-sub></span></a>
+    <a class="kpi" data-kpi="vms" href="/modules/vms"><span class="kpi-label">Virtual machines</span><strong data-count>–</strong><span class="kpi-sub" data-sub></span></a>
+    <a class="kpi" data-kpi="procurement" href="/modules/procurement"><span class="kpi-label">Open PR / PO</span><strong data-count>–</strong><span class="kpi-sub" data-sub></span></a>
+    <a class="kpi" data-kpi="tasks" href="/modules/tasks"><span class="kpi-label">Pending tasks</span><strong data-count>–</strong><span class="kpi-sub" data-sub></span></a>
+  </section>
+
+  <section class="panels">
+    <article class="panel glass span-5" id="composition-panel">
+      <header><h2>Asset composition</h2>
+        <div class="seg" role="tablist" data-seg="composition">
+          <button type="button" role="tab" class="on" data-value="category">Category</button>
+          <button type="button" role="tab" data-value="status">Status</button>
+          <button type="button" role="tab" data-value="vms">VMs</button>
+        </div>
+      </header>
+      <div class="donut-wrap">
+        <svg class="donut" id="donut" viewBox="0 0 200 200" role="img" aria-label="Asset composition"></svg>
+        <ul class="legend" id="donut-legend"></ul>
+      </div>
+    </article>
+
+    <article class="panel glass span-7" id="license-panel">
+      <header><h2>Licence seat utilisation</h2><span class="muted small" id="license-total"></span></header>
+      <div class="bars" id="license-bars"></div>
+    </article>
+
+    <article class="panel glass span-8" id="expiry-panel">
+      <header><h2>Renewal radar <span class="muted small">next 12 months</span></h2>
+        <ul class="legend inline" id="timeline-legend"></ul>
+      </header>
+      <svg class="chart" id="timeline" viewBox="0 0 720 240" role="img" aria-label="Expirations per month"></svg>
+    </article>
+
+    <article class="panel glass span-4" id="capacity-panel">
+      <header><h2>Compute footprint</h2><span class="muted small">active VMs</span></header>
+      <div class="orbits" id="capacity"></div>
+    </article>
+
+    <article class="panel glass span-7" id="activity-panel">
+      <header><h2>Lifecycle activity <span class="muted small">last 30 days</span></h2>
+        <ul class="legend inline" id="activity-legend"></ul>
+      </header>
+      <svg class="chart" id="activity" viewBox="0 0 640 220" role="img" aria-label="Hardware assignments per day"></svg>
+    </article>
+
+    <article class="panel glass span-5" id="upcoming-panel">
+      <header><h2>Up next</h2>
+        <div class="seg" role="tablist" data-seg="upcoming">
+          <button type="button" role="tab" class="on" data-value="30">30 d</button>
+          <button type="button" role="tab" data-value="60">60 d</button>
+          <button type="button" role="tab" data-value="90">90 d</button>
+        </div>
+      </header>
+      <div class="chips" id="upcoming-filter"></div>
+      <ol class="upcoming" id="upcoming"></ol>
+    </article>
+  </section>
+  <div class="tooltip" id="tooltip" role="status" hidden></div>
+</div>
 <%- include('partials/footer') %>

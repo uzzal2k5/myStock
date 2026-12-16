@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://contracts.itinventory.local/events/asset-changed.schema.json",
+  "$id": "https://contracts.mystock.local/events/asset-changed.schema.json",
   "title": "asset.changed",
   "description": "Published by inventory, procurement and communication services; consumed by the search indexer (Redis Stream events:asset.changed).",
   "type": "object",

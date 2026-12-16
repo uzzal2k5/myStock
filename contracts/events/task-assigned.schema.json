@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://contracts.itinventory.local/events/task-assigned.schema.json",
+  "$id": "https://contracts.mystock.local/events/task-assigned.schema.json",
   "title": "task.assigned",
   "description": "Published by operations when a task gets an assignee; consumed by communication to send the SMTP notification.",
   "type": "object",

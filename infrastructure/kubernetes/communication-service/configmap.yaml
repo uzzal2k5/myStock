@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: communication-service-config
-  labels: {app.kubernetes.io/name: communication-service, app.kubernetes.io/part-of: it-inventory}
+  labels: {app.kubernetes.io/name: communication-service, app.kubernetes.io/part-of: mystock}
 data:
   SERVICE_NAME: "communication-service"
   LOG_LEVEL: "INFO"

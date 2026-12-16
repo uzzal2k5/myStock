@@ -1,20 +1,27 @@
 <%- include('partials/header', { title: 'Sign in' }) %>
-<section class="card narrow">
-  <h1>Sign in</h1>
-  <% if (error) { %><p class="error" role="alert"><%= error %></p><% } %>
-  <form method="post" action="/login" autocomplete="on">
-    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <label>Tenant ID <input name="tenant_id" required value="<%= form.tenant_id || '' %>" pattern="[0-9a-fA-F-]{36}"></label>
-    <label>Email <input name="email" type="email" required value="<%= form.email || '' %>" autocomplete="username"></label>
-    <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
-    <label>Sign in with
-      <select name="provider">
-        <% for (const p of ['local', 'ad', 'ldap']) { %>
-          <option value="<%= p %>" <%= form.provider === p ? 'selected' : '' %>><%= p === 'local' ? 'Local account' : p.toUpperCase() %></option>
-        <% } %>
-      </select>
-    </label>
-    <button type="submit">Sign in</button>
-  </form>
+<section class="login-wrap">
+  <div class="login-hero">
+    <img src="/static/img/logo.svg" alt="" width="72" height="72" class="login-logo">
+    <h1 class="wordmark">my<b>Stock</b></h1>
+    <p class="muted">Every laptop, licence, server and certificate across your organisations, in one live view.</p>
+  </div>
+  <section class="card glass narrow">
+    <h2>Sign in</h2>
+    <% if (error) { %><p class="error" role="alert"><%= error %></p><% } %>
+    <form method="post" action="/login" autocomplete="on">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label>Tenant ID <input name="tenant_id" required value="<%= form.tenant_id || '' %>" pattern="[0-9a-fA-F\-]{36}"></label>
+      <label>Email <input name="email" type="email" required value="<%= form.email || '' %>" autocomplete="username"></label>
+      <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+      <label>Sign in with
+        <select name="provider">
+          <% for (const p of ['local', 'ad', 'ldap']) { %>
+            <option value="<%= p %>" <%= form.provider === p ? 'selected' : '' %>><%= p === 'local' ? 'Local account' : p.toUpperCase() %></option>
+          <% } %>
+        </select>
+      </label>
+      <button type="submit" class="primary wide">Sign in</button>
+    </form>
+  </section>
 </section>
 <%- include('partials/footer') %>

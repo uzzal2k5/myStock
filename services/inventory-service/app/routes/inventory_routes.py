@@ -5,6 +5,7 @@ from tenant_auth import require_internal_service, require_permission
 
 from app.routes import inventory_controllers as c
 from app.schemas.inventory_dtos import (
+    AnalyticsResponse,
     AssignmentResponse,
     BulkHardwareResponse,
     DomainCertResponse,
@@ -51,6 +52,8 @@ crud("/domains-certs", "/domains-certs/{record_id}", "domain",
      {"list": c.list_domains, "create": c.create_domain, "get": c.get_domain,
       "update": c.update_domain, "delete": c.delete_domain}, DomainCertResponse)
 router.add_api_route("/expiring", c.expiring, methods=["GET"], response_model=ExpiringResponse,
+                     dependencies=perm("inventory", "read"))
+router.add_api_route("/analytics", c.dashboard_analytics, methods=["GET"], response_model=AnalyticsResponse,
                      dependencies=perm("inventory", "read"))
 
 internal_router = APIRouter(prefix="/internal/v1", tags=["internal"], include_in_schema=False,

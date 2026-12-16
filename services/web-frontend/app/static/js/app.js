@@ -31,6 +31,9 @@
     return node;
   }
 
+  // Shared with page scripts such as dashboard.js.
+  window.myStock = { api, el };
+
   function showError(id, message) {
     const node = document.getElementById(id);
     if (!node) return;
@@ -42,40 +45,6 @@
     if (value === null || value === undefined) return '';
     if (typeof value === 'object') return JSON.stringify(value);
     return String(value);
-  }
-
-  // ---- Dashboard (30s polling) ----
-  function initDashboard() {
-    const root = document.getElementById('dashboard');
-    if (!root) return;
-    const seconds = Number(root.dataset.pollSeconds) || 30;
-    async function refresh() {
-      try {
-        const data = await api(root.dataset.endpoint);
-        root.replaceChildren();
-        for (const [key, value] of Object.entries(data)) {
-          const tile = el('div', null, { class: 'tile' });
-          tile.append(el('strong', value), el('span', key.replace(/_/g, ' ')));
-          root.append(tile);
-        }
-        document.getElementById('dash-updated').textContent = `Updated ${new Date().toLocaleTimeString()}`;
-      } catch (err) {
-        document.getElementById('dash-updated').textContent = err.message;
-      }
-      const table = document.getElementById('expiring');
-      try {
-        const exp = await api(table.dataset.endpoint);
-        const body = table.querySelector('tbody');
-        body.replaceChildren();
-        for (const item of exp.items) {
-          const tr = el('tr');
-          tr.append(el('td', item.kind), el('td', item.title), el('td', `${item.expiry_date} (${item.days_remaining} days)`));
-          body.append(tr);
-        }
-      } catch { /* inventory permission may be missing; ignore */ }
-    }
-    refresh();
-    setInterval(() => { if (!document.hidden) refresh(); }, seconds * 1000);
   }
 
   // ---- Generic module list + create ----
@@ -242,7 +211,6 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    initDashboard();
     initModule();
     initMailbox();
     initSearch();

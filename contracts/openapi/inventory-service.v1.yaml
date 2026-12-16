@@ -789,8 +789,102 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/inventory/analytics:
+    get:
+      tags:
+      - inventory
+      summary: Dashboard Analytics
+      operationId: dashboard_analytics_api_v1_inventory_analytics_get
+      parameters:
+      - name: months
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 24
+          minimum: 1
+          default: 12
+          title: Months
+      - name: activity_days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 90
+          minimum: 7
+          default: 30
+          title: Activity Days
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
+    AnalyticsResponse:
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+          title: Generated At
+        vms:
+          $ref: '#/components/schemas/VmAnalytics'
+        hardware:
+          $ref: '#/components/schemas/HardwareAnalytics'
+        licenses:
+          $ref: '#/components/schemas/LicenseAnalytics'
+        domains:
+          $ref: '#/components/schemas/DomainAnalytics'
+        expiry_timeline:
+          items:
+            $ref: '#/components/schemas/ExpiryMonth'
+          type: array
+          title: Expiry Timeline
+        expiring_next_30_days:
+          type: integer
+          title: Expiring Next 30 Days
+        assignment_activity:
+          items:
+            $ref: '#/components/schemas/AssignmentDay'
+          type: array
+          title: Assignment Activity
+      type: object
+      required:
+      - generated_at
+      - vms
+      - hardware
+      - licenses
+      - domains
+      - expiry_timeline
+      - expiring_next_30_days
+      - assignment_activity
+      title: AnalyticsResponse
+    AssignmentDay:
+      properties:
+        day:
+          type: string
+          format: date
+          title: Day
+        assign:
+          type: integer
+          title: Assign
+        unassign:
+          type: integer
+          title: Unassign
+      type: object
+      required:
+      - day
+      - assign
+      - unassign
+      title: AssignmentDay
     AssignmentResponse:
       properties:
         assignment_id:
@@ -840,6 +934,21 @@ components:
       - yearly
       - perpetual
       title: BillingCycle
+    DomainAnalytics:
+      properties:
+        total:
+          type: integer
+          title: Total
+        by_type:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Type
+      type: object
+      required:
+      - total
+      - by_type
+      title: DomainAnalytics
     DomainCertCreate:
       properties:
         record_type:
@@ -1027,6 +1136,35 @@ components:
       - total
       - items
       title: ExpiringResponse
+    ExpiryMonth:
+      properties:
+        month:
+          type: string
+          title: Month
+        license:
+          type: integer
+          title: License
+        subscription:
+          type: integer
+          title: Subscription
+        domain:
+          type: integer
+          title: Domain
+        ssl_tls:
+          type: integer
+          title: Ssl Tls
+        warranty:
+          type: integer
+          title: Warranty
+      type: object
+      required:
+      - month
+      - license
+      - subscription
+      - domain
+      - ssl_tls
+      - warranty
+      title: ExpiryMonth
     HTTPValidationError:
       properties:
         detail:
@@ -1036,6 +1174,27 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    HardwareAnalytics:
+      properties:
+        total:
+          type: integer
+          title: Total
+        by_status:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Status
+        by_category:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Category
+      type: object
+      required:
+      - total
+      - by_status
+      - by_category
+      title: HardwareAnalytics
     HardwareAssignRequest:
       properties:
         assigned_user_id:
@@ -1305,6 +1464,39 @@ components:
       additionalProperties: false
       type: object
       title: HardwareUpdate
+    LicenseAnalytics:
+      properties:
+        total:
+          type: integer
+          title: Total
+        by_type:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Type
+        seats_total:
+          type: integer
+          title: Seats Total
+        seats_used:
+          type: integer
+          title: Seats Used
+        utilization_pct:
+          type: number
+          title: Utilization Pct
+        top:
+          items:
+            $ref: '#/components/schemas/LicenseSeatUsage'
+          type: array
+          title: Top
+      type: object
+      required:
+      - total
+      - by_type
+      - seats_total
+      - seats_used
+      - utilization_pct
+      - top
+      title: LicenseAnalytics
     LicenseCreate:
       properties:
         item_type:
@@ -1346,6 +1538,7 @@ components:
           - type: number
             minimum: 0.0
           - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*(?:\d{0,12}|(?=[\d.]{1,15}0*$)\d{0,12}\.\d{0,2}0*$)
           - type: 'null'
           title: Cost
         currency:
@@ -1482,6 +1675,49 @@ components:
       - created_at
       - updated_at
       title: LicenseResponse
+    LicenseSeatUsage:
+      properties:
+        item_id:
+          type: string
+          format: uuid
+          title: Item Id
+        product_name:
+          type: string
+          title: Product Name
+        vendor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Vendor
+        item_type:
+          type: string
+          title: Item Type
+        total_seats:
+          type: integer
+          title: Total Seats
+        used_seats:
+          type: integer
+          title: Used Seats
+        utilization_pct:
+          type: number
+          title: Utilization Pct
+        expiry_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Expiry Date
+      type: object
+      required:
+      - item_id
+      - product_name
+      - vendor
+      - item_type
+      - total_seats
+      - used_seats
+      - utilization_pct
+      - expiry_date
+      title: LicenseSeatUsage
     LicenseUpdate:
       properties:
         product_name:
@@ -1524,6 +1760,7 @@ components:
           - type: number
             minimum: 0.0
           - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*(?:\d{0,12}|(?=[\d.]{1,15}0*$)\d{0,12}\.\d{0,2}0*$)
           - type: 'null'
           title: Cost
         currency:
@@ -1698,6 +1935,33 @@ components:
       - msg
       - type
       title: ValidationError
+    VmAnalytics:
+      properties:
+        total:
+          type: integer
+          title: Total
+        by_status:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Status
+        vcpu:
+          type: integer
+          title: Vcpu
+        ram_gb:
+          type: integer
+          title: Ram Gb
+        storage_gb:
+          type: integer
+          title: Storage Gb
+      type: object
+      required:
+      - total
+      - by_status
+      - vcpu
+      - ram_gb
+      - storage_gb
+      title: VmAnalytics
     VmCreate:
       properties:
         hostname:

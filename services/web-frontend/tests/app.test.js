@@ -159,3 +159,25 @@ test('logout destroys the session', async () => {
     headers: { 'content-type': 'application/x-www-form-urlencoded' } });
   assert.equal((await agent.req('/api/v1/inventory/vms')).status, 401);
 });
+
+test('dashboard is branded myStock and only wires endpoints the user may read', async () => {
+  const agent = new Agent();
+  await agent.login();
+  const res = await agent.req('/');
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /<title>Dashboard · myStock<\/title>/);
+  assert.doesNotMatch(html, /IT Inventory/);
+  assert.match(html, /src="\/static\/js\/dashboard\.js"/);
+  // The fake token grants vm/settings only: no inventory or dashboard permission.
+  assert.match(html, /data-analytics=""/);
+  assert.match(html, /data-summary=""/);
+  const css = await agent.req('/static/js/dashboard.js');
+  assert.equal(css.status, 200);
+});
+
+test('login page shows the myStock brand', async () => {
+  const html = await (await new Agent().req('/login')).text();
+  assert.match(html, /<title>Sign in · myStock<\/title>/);
+  assert.match(html, /class="wordmark">my<b>Stock<\/b>/);
+});

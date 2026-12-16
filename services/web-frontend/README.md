@@ -1,6 +1,6 @@
 # web-frontend
 
-Backend-for-frontend (Node.js, Express, EJS) for the IT inventory platform.
+Backend-for-frontend (Node.js, Express, EJS) for myStock.
 
 * Login posts to the Identity service; the access and refresh tokens live only in the
   server-side session. The browser gets an `HttpOnly`, `SameSite=Lax` session cookie.

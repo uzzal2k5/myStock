@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from abc import ABC, abstractmethod
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Generic, TypeVar
 
 from app.models.assets import Asset, ExpiringItem, HardwareAssignment
@@ -46,6 +46,22 @@ class ExpiryQuery(ABC):
     async def expiring_between(self, start: date, end: date) -> list[ExpiringItem]: ...
 
 
+class AnalyticsQuery(ABC):
+    """Read-only aggregates for the dashboard (tenant-scoped like every other repository)."""
+
+    @abstractmethod
+    async def vm_capacity(self) -> dict[str, int]: ...
+
+    @abstractmethod
+    async def license_seats(self, limit: int) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def seat_totals(self) -> dict[str, int]: ...
+
+    @abstractmethod
+    async def assignment_activity(self, since: datetime) -> list[tuple[date, str, int]]: ...
+
+
 class InventoryUnitOfWork(ABC):
     vms: AssetRepository
     hardware: AssetRepository
@@ -53,6 +69,7 @@ class InventoryUnitOfWork(ABC):
     domains: AssetRepository
     assignments: AssignmentRepository
     expiry: ExpiryQuery
+    analytics: AnalyticsQuery
 
     async def __aenter__(self) -> "InventoryUnitOfWork":
         return self

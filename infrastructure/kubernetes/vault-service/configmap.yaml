@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: vault-service-config
-  labels: {app.kubernetes.io/name: vault-service, app.kubernetes.io/part-of: it-inventory}
+  labels: {app.kubernetes.io/name: vault-service, app.kubernetes.io/part-of: mystock}
 data:
   SERVICE_NAME: "vault-service"
   LOG_LEVEL: "INFO"
