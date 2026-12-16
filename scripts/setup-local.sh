@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Generates random local secrets into .env (only for keys that are empty) and builds images.
+# Generates random local secrets into .env (only for keys that are empty), builds images, runs
+# migrations, starts the stack and creates the default local tenant/admin (see create-local-account.sh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -f .env ] || cp .env.example .env
@@ -33,4 +34,11 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 $COMPOSE --profile migrate run --rm migrate
-echo "Run 'make up' to start every service. Web UI: http://localhost:3000"
+
+# Default local sign-in. Set SKIP_LOCAL_ACCOUNT=1 to only build and migrate.
+if [ "${SKIP_LOCAL_ACCOUNT:-0}" = "1" ]; then
+  echo "Run 'make up' to start every service, then 'make local-account'. Web UI: http://localhost:3000"
+  exit 0
+fi
+$COMPOSE up -d
+./scripts/create-local-account.sh
