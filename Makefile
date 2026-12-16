@@ -5,10 +5,11 @@ PY_SERVICES := identity-service inventory-service vault-service procurement-serv
 PACKAGES := common-errors logger telemetry event-bus tenant-auth tenant-db dynamic-config
 
 .PHONY: help setup up down logs install install-packages test test-all test-packages test-frontend \
-        migrate contracts check-hardcoding
+        migrate contracts check-hardcoding local-account
 
 help:
-	@echo "make setup                       # generate .env secrets, build images, run migrations"
+	@echo "make setup                       # .env secrets, build, migrate, start, default local login"
+	@echo "make local-account               # create/print the default local tenant admin sign-in"
 	@echo "make up | down | logs            # compose stack (Podman or Docker; CONTAINER_ENGINE=podman|docker)"
 	@echo "make install SERVICE=<svc>       # editable install of shared packages + service (test extras)"
 	@echo "make test SERVICE=<svc>          # pytest with coverage gate for one service"
@@ -21,6 +22,9 @@ setup:
 	./scripts/setup-local.sh
 
 COMPOSE := ./scripts/compose.sh
+
+local-account:
+	./scripts/create-local-account.sh
 
 up:
 	$(COMPOSE) up -d --build
