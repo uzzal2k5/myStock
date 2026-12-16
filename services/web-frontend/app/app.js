@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const path = require('node:path');
 const compression = require('compression');
 const express = require('express');
@@ -14,6 +15,19 @@ const { createIdentityClient } = require('./services/identity-client');
 const { createAuthRouter } = require('./routes/auth');
 const { createPagesRouter } = require('./routes/pages');
 const { createApiProxy } = require('./routes/proxy');
+
+function hashDirectory(dir) {
+  const hash = crypto.createHash('sha256');
+  const walk = (d) => {
+    for (const entry of fs.readdirSync(d, { withFileTypes: true }).sort((x, y) => x.name.localeCompare(y.name))) {
+      const full = path.join(d, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else hash.update(entry.name).update(fs.readFileSync(full));
+    }
+  };
+  walk(dir);
+  return hash.digest('hex').slice(0, 12);
+}
 
 function createApp(config, { sessionStore, identityClient } = {}) {
   const app = express();
@@ -46,7 +60,17 @@ function createApp(config, { sessionStore, identityClient } = {}) {
   // gzip HTML, CSS, JS and proxied JSON (about 4x smaller on the wire).
   app.use(compression());
   app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
-  app.use('/static', express.static(path.join(__dirname, 'static'), { maxAge: '1h' }));
+  // Static URLs carry a content hash (?v=...), so every deploy loads matching CSS/JS and
+  // browsers never keep running an older app.js against newer pages.
+  const assetVersion = hashDirectory(path.join(__dirname, 'static'));
+  app.locals.asset = (file) => `/static/${file}?v=${assetVersion}`;
+  app.use('/static', (req, res, next) => {
+    res.locals.versioned = req.query.v === assetVersion;
+    next();
+  }, express.static(path.join(__dirname, 'static'), {
+    cacheControl: false,
+    setHeaders: (res) => res.set('cache-control', res.locals.versioned ? 'public, max-age=31536000, immutable' : 'no-cache'),
+  }));
 
   app.use(session({
     name: 'mystock.sid',
