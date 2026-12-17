@@ -161,7 +161,7 @@ const MODULES = {
       // Online meeting service (connected under Settings → Meeting clients) and its join link.
       { name: 'platform', label: 'Meeting service', type: 'select', options: ['', ...MEETING_PLATFORMS],
         labels: { in_person: 'In person', teams: 'Microsoft Teams', google_meet: 'Google Meet', zoom: 'Zoom', slack: 'Slack huddle', other: 'Other' } },
-      { name: 'join_url', label: 'Join link', type: 'url', wide: true, placeholder: 'https://… (Teams, Meet, Zoom or Slack huddle link)' },
+      { name: 'join_url', label: 'Join link', type: 'url', wide: true, placeholder: 'Teams, Meet, Zoom or Slack huddle link (https)' },
       { name: 'location', type: 'text', wide: true },
       { name: 'agenda', type: 'textarea' },
     ],
