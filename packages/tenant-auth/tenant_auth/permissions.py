@@ -2,6 +2,9 @@
 
 Roles store permissions as a JSON matrix, e.g. ``{"vm": ["read", "write"], "vault": []}``.
 JWTs carry the flattened form ``["vm:read", "vm:write"]``. ``"*"`` grants every action of a module.
+
+``tenant:admin`` is reserved: no role matrix can grant it. The Identity Service adds it to the
+token only for users whose tenant role is Tenant Administrator (see ``TENANT_ADMIN_PERMISSION``).
 """
 
 from __future__ import annotations
@@ -23,17 +26,25 @@ PERMISSION_CATALOG: dict[str, tuple[str, ...]] = {
     "meetings": ("read", "write"),
     "email": ("read", "write"),
     "settings": ("read", "write"),
+    # Reserved: tenant-wide configuration (AD/LDAP/SSO, global SMTP, user tenant roles, audit log).
+    "tenant": ("admin",),
 }
+
+# Modules that only the tenant role can grant; custom and built-in role matrices may not contain them.
+RESERVED_MODULES = frozenset({"tenant"})
+TENANT_ADMIN_PERMISSION = "tenant:admin"
 
 WILDCARD = "*"
 
 
 def full_access_matrix() -> dict[str, list[str]]:
-    return {module: list(actions) for module, actions in PERMISSION_CATALOG.items()}
+    return {module: list(actions) for module, actions in PERMISSION_CATALOG.items()
+            if module not in RESERVED_MODULES}
 
 
 def read_only_matrix() -> dict[str, list[str]]:
-    return {module: ["read"] for module, actions in PERMISSION_CATALOG.items() if "read" in actions}
+    return {module: ["read"] for module, actions in PERMISSION_CATALOG.items()
+            if "read" in actions and module not in RESERVED_MODULES}
 
 
 def validate_matrix(matrix: Mapping[str, Iterable[str]]) -> dict[str, list[str]]:
@@ -42,6 +53,9 @@ def validate_matrix(matrix: Mapping[str, Iterable[str]]) -> dict[str, list[str]]
     for module, actions in matrix.items():
         if module not in PERMISSION_CATALOG:
             raise ValueError(f"Unknown permission module '{module}'")
+        if module in RESERVED_MODULES:
+            raise ValueError(f"'{module}' permissions come from the Tenant Administrator role and cannot be "
+                             "granted by a role")
         allowed = PERMISSION_CATALOG[module]
         acts = sorted(set(actions))
         for action in acts:

@@ -24,10 +24,10 @@ class FakeTransport:
         self.sent = []
         self.fail = False
 
-    async def sender_address(self, tenant_id):
+    async def sender_address(self, tenant_id, user_id=None):
         return "it-ops@acme.com"
 
-    async def send(self, tenant_id, message):
+    async def send(self, tenant_id, message, user_id=None):
         if self.fail:
             raise ConnectionRefusedError("smtp down")
         self.sent.append((tenant_id, message))

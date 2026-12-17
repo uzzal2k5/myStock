@@ -82,13 +82,13 @@ async def client(env):
     return env.client
 
 
-async def onboard(client, subdomain: str | None = None) -> dict:
-    subdomain = subdomain or f"t{uuid.uuid4().hex[:10]}"
+async def onboard(client, slug: str | None = None) -> dict:
+    slug = slug or f"t{uuid.uuid4().hex[:10]}"
     resp = await client.post(
         "/api/v1/identity/tenants",
         headers={"X-Platform-Admin-Key": PLATFORM_KEY},
-        json={"name": f"Tenant {subdomain}", "subdomain": subdomain, "admin_full_name": "Sarah Jenkins",
-              "admin_email": f"admin@{subdomain}.com", "admin_password": ADMIN_PASSWORD},
+        json={"name": f"Tenant {slug}", "slug": slug, "admin_full_name": "Sarah Jenkins",
+              "admin_email": f"admin@{slug}.com", "admin_password": ADMIN_PASSWORD},
     )
     assert resp.status_code == 201, resp.text
     return resp.json()
@@ -100,6 +100,6 @@ async def login(client, tenant_id: str, email: str, password: str, provider: str
 
 
 async def admin_headers(client, tenant: dict) -> dict:
-    resp = await login(client, tenant["tenant_id"], f"admin@{tenant['subdomain']}.com", ADMIN_PASSWORD)
+    resp = await login(client, tenant["tenant_id"], f"admin@{tenant['slug']}.com", ADMIN_PASSWORD)
     assert resp.status_code == 200, resp.text
     return {"Authorization": f"Bearer {resp.json()['access_token']}", "X-Tenant-ID": tenant["tenant_id"]}

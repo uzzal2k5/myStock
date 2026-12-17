@@ -81,3 +81,57 @@ def test_real_bind_failure_returns_false():
 async def test_settings_reader():
     reader = IdentitySettingsReader(Config({"auth_ad": {"jit_provision": "true", "default_role_id": "nope"}}))
     assert await reader.jit_settings(uuid.uuid4(), "ad") == (True, None)
+
+
+class FakeLdapConnection:
+    """Stands in for ldap3.Connection: a service account plus a directory of user DNs."""
+
+    directory = {"(userPrincipalName=j.doe@acme.com)": ["CN=John Doe,OU=Staff,DC=acme,DC=local"],
+                 "(userPrincipalName=twin@acme.com)": ["CN=A,DC=acme", "CN=B,DC=acme"]}
+    passwords = {"CN=svc,DC=acme,DC=local": "svc-pass", "CN=John Doe,OU=Staff,DC=acme,DC=local": "good"}
+    searches: list = []
+
+    def __init__(self, server, user, password, receive_timeout):
+        self.user, self.password, self.entries = user, password, []
+
+    def bind(self):
+        return self.passwords.get(self.user) == self.password
+
+    def search(self, base, search_filter, attributes, size_limit):
+        FakeLdapConnection.searches.append((base, search_filter))
+        self.entries = [type("Entry", (), {"entry_dn": dn}) for dn in self.directory.get(search_filter, [])]
+
+    def unbind(self):
+        pass
+
+
+async def test_ldap_search_then_bind(monkeypatch):
+    import app.services.clients.ldap_client as mod
+
+    monkeypatch.setattr(mod, "Connection", FakeLdapConnection)
+    monkeypatch.setattr(mod, "Server", lambda uri, connect_timeout: uri)
+    conf = {"server_uri": "ldaps://dc01.acme.local", "bind_dn": "CN=svc,DC=acme,DC=local",
+            "bind_password": "svc-pass", "user_search_base": "OU=Staff,DC=acme,DC=local",
+            "user_search_filter": "(userPrincipalName={username})", "username_source": "email"}
+    auth = LdapDirectoryAuthenticator(Config({"auth_ad": conf}))
+    tid = uuid.uuid4()
+    assert await auth.authenticate(tid, "ad", "j.doe@acme.com", "good")
+    assert not await auth.authenticate(tid, "ad", "j.doe@acme.com", "wrong")
+    assert not await auth.authenticate(tid, "ad", "nobody@acme.com", "good")  # no entry
+    assert not await auth.authenticate(tid, "ad", "twin@acme.com", "good")  # ambiguous
+    # filter injection is escaped before it reaches the directory
+    await auth.authenticate(tid, "ad", "*)(cn=*@acme.com", "x")
+    assert FakeLdapConnection.searches[-1][1] == "(userPrincipalName=\\2a\\29\\28cn=\\2a@acme.com)"
+    # wrong service password, disabled provider, nothing configured
+    assert not await LdapDirectoryAuthenticator(Config({"auth_ad": {**conf, "bind_password": "x"}})).authenticate(
+        tid, "ad", "j.doe@acme.com", "good")
+    assert not await LdapDirectoryAuthenticator(Config({"auth_ad": {**conf, "enabled": "false"}})).authenticate(
+        tid, "ad", "j.doe@acme.com", "good")
+    assert not await LdapDirectoryAuthenticator(Config({"auth_ad": {"server_uri": "ldaps://x"}})).authenticate(
+        tid, "ad", "j.doe@acme.com", "good")
+
+
+async def test_disabled_sso_provider_is_not_offered():
+    with pytest.raises(UnauthorizedError):
+        await HttpOidcClient(Config({"auth_sso": {**SSO["auth_sso"], "azure.enabled": "false"}})).authorization_url(
+            uuid.uuid4(), "azure", "s", "c")

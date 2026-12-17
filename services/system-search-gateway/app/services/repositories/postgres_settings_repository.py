@@ -3,13 +3,16 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, select
+from typing import Any
+
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.tenant_setting import TenantSetting
-from app.services.repositories.interfaces import SettingsRepository
-from app.models.db.settings_models import TenantSettingModel as M
+from app.models.config_audit import ConfigAuditEntry
+from app.services.repositories.interfaces import ConfigAuditRepository, SettingsRepository
+from app.models.db.settings_models import ConfigAuditModel as A, TenantSettingModel as M
 
 _FIELDS = ("tenant_id", "setting_id", "category", "config_key", "config_value", "is_secret", "updated_by",
            "created_at", "updated_at")
@@ -49,3 +52,23 @@ class PostgresSettingsRepository(SettingsRepository):
             stmt = stmt.where(M.category == category)
         rows = await self.s.scalars(stmt.order_by(M.category, M.config_key))
         return [_entity(r) for r in rows]
+
+
+_AUDIT_FIELDS = ("tenant_id", "audit_id", "actor_id", "actor_email", "action", "category", "changes", "created_at")
+
+
+class PostgresConfigAuditRepository(ConfigAuditRepository):
+    def __init__(self, session: AsyncSession, tenant_id: uuid.UUID):
+        self.s, self.t = session, tenant_id
+
+    async def append(self, entry: ConfigAuditEntry) -> None:
+        self.s.add(A(**{f: getattr(entry, f) for f in _AUDIT_FIELDS}))
+        await self.s.flush()
+
+    async def list(self, offset: int, limit: int, filters: dict[str, Any]) -> tuple[list[ConfigAuditEntry], int]:
+        stmt = select(A).where(A.tenant_id == self.t)
+        if filters.get("category"):
+            stmt = stmt.where(A.category == filters["category"])
+        total = await self.s.scalar(select(func.count()).select_from(stmt.subquery()))
+        rows = await self.s.scalars(stmt.order_by(A.created_at.desc()).offset(offset).limit(limit))
+        return [ConfigAuditEntry(**{f: getattr(r, f) for f in _AUDIT_FIELDS}) for r in rows], int(total or 0)

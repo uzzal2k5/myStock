@@ -9,42 +9,42 @@ API = "/api/v1/identity"
 
 
 async def test_onboarding_requires_superadmin(client):
-    resp = await client.post(f"{API}/tenants", json={"name": "x", "subdomain": "x", "admin_full_name": "x",
+    resp = await client.post(f"{API}/tenants", json={"name": "x", "slug": "x", "admin_full_name": "x",
                                                      "admin_email": "a@acme.com", "admin_password": ADMIN_PASSWORD})
     assert resp.status_code == 403
     assert resp.json()["error_code"] == "PERMISSION_DENIED"
 
 
-async def test_onboard_and_duplicate_subdomain(client):
+async def test_onboard_and_duplicate_tenant_id(client):
     tenant = await onboard(client)
     assert tenant["status"] == "active" and tenant["admin_user_id"]
     resp = await client.post(f"{API}/tenants", headers={"X-Platform-Admin-Key": PLATFORM_KEY},
-                             json={"name": "Dup", "subdomain": tenant["subdomain"], "admin_full_name": "x",
+                             json={"name": "Dup", "slug": tenant["slug"], "admin_full_name": "x",
                                    "admin_email": "a@acme.com", "admin_password": ADMIN_PASSWORD})
     assert resp.status_code == 409
 
 
 async def test_weak_admin_password_rejected(client):
     resp = await client.post(f"{API}/tenants", headers={"X-Platform-Admin-Key": PLATFORM_KEY},
-                             json={"name": "Weak", "subdomain": "weakpw", "admin_full_name": "x",
+                             json={"name": "Weak", "slug": "weakpw", "admin_full_name": "x",
                                    "admin_email": "a@acme.com", "admin_password": "alllowercaseletters"})
     assert resp.status_code == 400
 
 
 async def test_local_login_issues_jwt_with_claims(client, env):
     tenant = await onboard(client)
-    resp = await login(client, tenant["tenant_id"], f"admin@{tenant['subdomain']}.com", ADMIN_PASSWORD)
+    resp = await login(client, tenant["tenant_id"], f"admin@{tenant['slug']}.com", ADMIN_PASSWORD)
     assert resp.status_code == 200
     body = resp.json()
     assert body["token_type"] == "bearer" and body["expires_in"] == 3600
-    assert body["user"]["role"] == "Tenant_Admin"
+    assert body["user"]["role"] == "Tenant Administrator"
     ctx = env.app.state.tenant_auth.tokens.decode(body["access_token"])
     assert str(ctx.tenant_id) == tenant["tenant_id"] and "vault:reveal" in ctx.permissions
 
 
 async def test_bad_password_and_unknown_user_return_401(client):
     tenant = await onboard(client)
-    assert (await login(client, tenant["tenant_id"], f"admin@{tenant['subdomain']}.com", "nope")).status_code == 401
+    assert (await login(client, tenant["tenant_id"], f"admin@{tenant['slug']}.com", "nope")).status_code == 401
     assert (await login(client, tenant["tenant_id"], "ghost@acme.com", "nope")).status_code == 401
     assert (await login(client, str(uuid.uuid4()), "ghost@acme.com", "nope")).status_code == 401
 
@@ -63,7 +63,7 @@ async def test_user_crud_rbac_and_revocation(client):
     tenant = await onboard(client)
     headers = await admin_headers(client, tenant)
     roles = (await client.get(f"{API}/roles", headers=headers)).json()
-    read_only = next(r for r in roles["items"] if r["name"] == "Read_Only")
+    read_only = next(r for r in roles["items"] if r["name"] == "Tenant User")
 
     resp = await client.post(f"{API}/users", headers=headers, json={
         "email": "contractor.alex@vendor.com", "full_name": "Alex Rivera", "auth_provider": "local",
@@ -127,7 +127,7 @@ async def test_roles_create_update_and_validation(client):
                              json={"permissions": {"vm": ["read", "write"]}})
     assert upd.status_code == 200 and upd.json()["permissions"] == {"vm": ["read", "write"]}
     roles = (await client.get(f"{API}/roles", headers=headers)).json()["items"]
-    system = next(r for r in roles if r["name"] == "Tenant_Admin")
+    system = next(r for r in roles if r["name"] == "Tenant Administrator")
     assert (await client.patch(f"{API}/roles/{system['role_id']}", headers=headers,
                                json={"name": "Hacked"})).status_code == 400
 
@@ -148,7 +148,7 @@ async def test_role_change_revokes_tokens(client):
 
 async def test_refresh_rotates_tokens(client):
     tenant = await onboard(client)
-    tok = (await login(client, tenant["tenant_id"], f"admin@{tenant['subdomain']}.com", ADMIN_PASSWORD)).json()
+    tok = (await login(client, tenant["tenant_id"], f"admin@{tenant['slug']}.com", ADMIN_PASSWORD)).json()
     first = await client.post(f"{API}/auth/refresh", json={"refresh_token": tok["refresh_token"]})
     assert first.status_code == 200 and first.json()["refresh_token"] != tok["refresh_token"]
     again = await client.post(f"{API}/auth/refresh", json={"refresh_token": tok["refresh_token"]})
@@ -169,10 +169,10 @@ async def test_directory_login_and_jit_provisioning(client, env):
     env.directory.accounts["new.hire@acme.com"] = "DirPass!2026x"
     assert (await login(client, tenant["tenant_id"], "new.hire@acme.com", "DirPass!2026x", "ldap")).status_code == 401
     roles = (await client.get(f"{API}/roles", headers=headers)).json()["items"]
-    ro = next(r for r in roles if r["name"] == "Read_Only")
+    ro = next(r for r in roles if r["name"] == "Tenant User")
     env.config.values["auth_ldap"] = {"jit_provision": "true", "default_role_id": ro["role_id"]}
     resp = await login(client, tenant["tenant_id"], "new.hire@acme.com", "DirPass!2026x", "ldap")
-    assert resp.status_code == 200 and resp.json()["user"]["role"] == "Read_Only"
+    assert resp.status_code == 200 and resp.json()["user"]["role"] == "Tenant User"
     env.config.values.pop("auth_ldap")
 
 

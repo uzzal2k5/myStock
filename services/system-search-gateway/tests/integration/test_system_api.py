@@ -69,7 +69,11 @@ async def test_setting_validation(client, tenant):
     cases = [
         ("storage_paths", "dir", {"config_value": "relative/path"}),
         ("storage_paths", "dir", {"config_value": "/mnt/../etc"}),
-        ("smtp", "password", {"config_value": "plain", "is_secret": False}),
+        ("alerts", "api_key", {"config_value": "plain", "is_secret": False}),
+        ("smtp", "port", {"config_value": "99999"}),
+        ("smtp", "hostname", {"config_value": "typo-key"}),
+        ("auth_ldap", "server_uri", {"config_value": "https://not-ldap.acme.com"}),
+        ("auth_sso", "azure", {"config_value": "missing field"}),
         ("urls", "portal_url", {"config_value": "javascript:alert(1)"}),
         ("BAD CAT", "x", {"config_value": "v"}),
     ]

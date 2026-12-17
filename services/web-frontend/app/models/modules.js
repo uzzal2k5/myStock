@@ -110,17 +110,6 @@ const MODULES = {
       { name: 'agenda', type: 'textarea' },
     ],
   },
-  users: {
-    title: 'Users', service: 'identity', path: '/users', idField: 'user_id', permission: 'users:read',
-    columns: ['email', 'full_name', 'auth_provider', 'is_active'],
-    fields: [
-      { name: 'email', type: 'email', required: true },
-      { name: 'full_name', type: 'text' },
-      { name: 'auth_provider', type: 'select', options: ['local', 'ad', 'ldap', 'sso'] },
-      { name: 'password', type: 'password' },
-      { name: 'role_id', type: 'text' },
-    ],
-  },
 };
 
 const SECURITY_AGENT_STATUSES = ['active', 'inactive', 'not_installed'];

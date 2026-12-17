@@ -27,7 +27,7 @@ class HttpOidcClient:
         prefix = f"{provider}."
         conf = {k[len(prefix):]: v for k, v in values.items() if k.startswith(prefix)}
         missing = [k for k in _REQUIRED if not conf.get(k)]
-        if missing:
+        if missing or conf.get("enabled", "true").lower() == "false":
             raise UnauthorizedError(f"SSO provider '{provider}' is not configured for this tenant")
         return conf
 

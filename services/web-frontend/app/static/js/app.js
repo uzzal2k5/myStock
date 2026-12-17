@@ -355,7 +355,9 @@
       const data = await api(table.dataset.endpoint);
       const body = table.querySelector('tbody');
       body.replaceChildren();
-      for (const s of data.items) {
+      // AD, LDAP, SSO and SMTP have their own forms above; this table lists everything else.
+      const formCategories = new Set(['auth_ad', 'auth_ldap', 'auth_sso', 'smtp']);
+      for (const s of data.items.filter((item) => !formCategories.has(item.category))) {
         const tr = el('tr');
         tr.append(el('td', s.category), el('td', s.config_key), el('td', s.config_value), el('td', s.is_secret ? 'yes' : ''));
         body.append(tr);

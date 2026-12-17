@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import uuid
 
+from common_errors import BadRequestError
 from fastapi import Depends, Header, Query
 from fastapi.responses import RedirectResponse
 from tenant_auth import AuthContext, get_auth_context, internal_tenant_id
@@ -12,13 +13,19 @@ from tenant_db import PageParams
 
 from app.services.authenticate_user import LoginResult, LoginUser, RefreshSession
 from app.services.directory_lookup import DirectoryLookup
+from app.models.audit_entry import Actor, AdminAuditEntry
 from app.services.manage_roles import RoleAdministration
+from app.services.manage_tenant import TenantAdministration
 from app.services.manage_users import CreateUserCommand, UpdateUserCommand, UserAdministration
 from app.services.onboard_tenant import OnboardTenant, OnboardTenantCommand
 from app.services.sso_login import CompleteSsoLogin, StartSsoLogin
 from app.models.role import Role
 from app.models.user import User
 from app.schemas.identity_dtos import (
+    AuditEntryResponse,
+    AuditPage,
+    TenantProfile,
+    TenantRenameRequest,
     InternalTenant,
     InternalUser,
     LoginRequest,
@@ -45,14 +52,15 @@ from app.core.dependencies import (
     roles_uc,
     sso_complete_uc,
     sso_start_uc,
+    tenant_admin_uc,
     users_uc,
 )
 
 
 def _user_dto(u: User) -> UserResponse:
     return UserResponse(user_id=u.user_id, tenant_id=u.tenant_id, email=u.email, full_name=u.full_name,
-                        auth_provider=u.auth_provider.value, role_id=u.role_id, is_active=u.is_active,
-                        created_at=u.created_at)
+                        auth_provider=u.auth_provider.value, role_id=u.role_id, tenant_role=u.tenant_role.value,
+                        is_active=u.is_active, created_at=u.created_at)
 
 
 def _role_dto(r: Role) -> RoleResponse:
@@ -65,9 +73,21 @@ def _token_dto(result: LoginResult) -> TokenResponse:
     return TokenResponse(
         access_token=t.access_token, refresh_token=t.refresh_token, token_type=t.token_type,
         expires_in=t.expires_in,
-        user=LoginUserDto(user_id=result.user.user_id, tenant_id=result.user.tenant_id, email=result.user.email,
-                          role=result.role.name if result.role else None),
+        user=LoginUserDto(user_id=result.user.user_id, tenant_id=result.user.tenant_id, tenant=result.tenant.slug,
+                          tenant_name=result.tenant.name, email=result.user.email,
+                          role=result.role.name if result.role else None,
+                          tenant_role=result.user.tenant_role.value),
     )
+
+
+def _actor(ctx: AuthContext) -> Actor:
+    return Actor(user_id=ctx.user_id, email=ctx.email, is_tenant_admin=ctx.is_tenant_admin)
+
+
+def _audit_dto(e: AdminAuditEntry) -> AuditEntryResponse:
+    return AuditEntryResponse(audit_id=e.audit_id, action=e.action, target_type=e.target_type,
+                              target_id=e.target_id, actor_id=e.actor_id, actor_email=e.actor_email,
+                              details=e.details, created_at=e.created_at)
 
 
 def _pages(total: int, limit: int) -> int:
@@ -81,18 +101,25 @@ async def onboard_tenant(body: TenantCreateRequest, uc: OnboardTenant = Depends(
 
 
 # ---- authentication ----------------------------------------------------------------------------
-async def login(body: LoginRequest, x_tenant_id: uuid.UUID = Header(..., alias="X-Tenant-ID"),
+async def login(body: LoginRequest, x_tenant_id: str | None = Header(None, alias="X-Tenant-ID", max_length=63),
                 uc: LoginUser = Depends(login_uc)) -> TokenResponse:
-    return _token_dto(await uc.execute(x_tenant_id, body.email, body.password, body.provider))
+    tenant_ref = body.tenant or x_tenant_id
+    if not tenant_ref:
+        raise BadRequestError("Tenant ID is required")
+    return _token_dto(await uc.execute(tenant_ref, body.email, body.password, body.provider))
 
 
 async def refresh(body: RefreshRequest, uc: RefreshSession = Depends(refresh_uc)) -> TokenResponse:
     return _token_dto(await uc.execute(body.refresh_token))
 
 
-async def sso_authorize(provider: str, tenant_id: uuid.UUID = Query(...),
+async def sso_authorize(provider: str, tenant: str | None = Query(None, max_length=63),
+                        tenant_id: str | None = Query(None, max_length=63),
                         uc: StartSsoLogin = Depends(sso_start_uc)) -> RedirectResponse:
-    return RedirectResponse(await uc.execute(tenant_id, provider), status_code=307)
+    tenant_ref = tenant or tenant_id
+    if not tenant_ref:
+        raise BadRequestError("tenant is required")
+    return RedirectResponse(await uc.execute(tenant_ref, provider), status_code=307)
 
 
 async def sso_callback(provider: str, body: SsoCallbackRequest,
@@ -103,10 +130,12 @@ async def sso_callback(provider: str, body: SsoCallbackRequest,
 # ---- users -------------------------------------------------------------------------------------
 async def list_users(q: str | None = Query(None, max_length=100), is_active: bool | None = None,
                      auth_provider: str | None = Query(None, pattern="^(local|ad|ldap|sso)$"),
+                     tenant_role: str | None = Query(None, pattern="^(tenant_admin|tenant_user)$"),
                      page: PageParams = Depends(), ctx: AuthContext = Depends(get_auth_context),
                      uc: UserAdministration = Depends(users_uc)) -> UserPage:
     users, total = await uc.list(ctx.tenant_id, page.offset, page.limit,
-                                 {"q": q, "is_active": is_active, "auth_provider": auth_provider})
+                                 {"q": q, "is_active": is_active, "auth_provider": auth_provider,
+                                  "tenant_role": tenant_role})
     return UserPage(items=[_user_dto(u) for u in users], total=total, page=page.page, limit=page.limit,
                     pages=_pages(total, page.limit))
 
@@ -118,13 +147,13 @@ async def get_user(user_id: uuid.UUID, ctx: AuthContext = Depends(get_auth_conte
 
 async def create_user(body: UserCreateRequest, ctx: AuthContext = Depends(get_auth_context),
                       uc: UserAdministration = Depends(users_uc)) -> UserResponse:
-    return _user_dto(await uc.create(ctx.tenant_id, CreateUserCommand(**body.model_dump())))
+    return _user_dto(await uc.create(ctx.tenant_id, CreateUserCommand(**body.model_dump()), _actor(ctx)))
 
 
 async def update_user(user_id: uuid.UUID, body: UserUpdateRequest, ctx: AuthContext = Depends(get_auth_context),
                       uc: UserAdministration = Depends(users_uc)) -> UserResponse:
     cmd = UpdateUserCommand(**body.model_dump(exclude_unset=True))
-    return _user_dto(await uc.update(ctx.tenant_id, user_id, cmd, ctx.user_id))
+    return _user_dto(await uc.update(ctx.tenant_id, user_id, cmd, _actor(ctx)))
 
 
 # ---- roles -------------------------------------------------------------------------------------
@@ -137,17 +166,40 @@ async def list_roles(page: PageParams = Depends(), ctx: AuthContext = Depends(ge
 
 async def create_role(body: RoleCreateRequest, ctx: AuthContext = Depends(get_auth_context),
                       uc: RoleAdministration = Depends(roles_uc)) -> RoleResponse:
-    return _role_dto(await uc.create(ctx.tenant_id, body.name, body.permissions))
+    return _role_dto(await uc.create(ctx.tenant_id, body.name, body.permissions, _actor(ctx)))
 
 
 async def update_role(role_id: uuid.UUID, body: RoleUpdateRequest, ctx: AuthContext = Depends(get_auth_context),
                       uc: RoleAdministration = Depends(roles_uc)) -> RoleResponse:
-    return _role_dto(await uc.update(ctx.tenant_id, role_id, body.name, body.permissions))
+    return _role_dto(await uc.update(ctx.tenant_id, role_id, body.name, body.permissions, _actor(ctx)))
+
+
+# ---- tenant profile & admin audit log ------------------------------------------------------------
+async def get_tenant(ctx: AuthContext = Depends(get_auth_context),
+                     uc: TenantAdministration = Depends(tenant_admin_uc)) -> TenantProfile:
+    t = await uc.profile(ctx.tenant_id)
+    return TenantProfile(tenant_id=t.tenant_id, tenant=t.slug, name=t.name, status=t.status, created_at=t.created_at)
+
+
+async def rename_tenant(body: TenantRenameRequest, ctx: AuthContext = Depends(get_auth_context),
+                        uc: TenantAdministration = Depends(tenant_admin_uc)) -> TenantProfile:
+    t = await uc.rename(ctx.tenant_id, body.name, _actor(ctx))
+    return TenantProfile(tenant_id=t.tenant_id, tenant=t.slug, name=t.name, status=t.status, created_at=t.created_at)
+
+
+async def list_audit(target_type: str | None = Query(None, pattern="^(user|role|tenant)$"),
+                     action: str | None = Query(None, max_length=100, pattern=r"^[a-z_.]+$"),
+                     page: PageParams = Depends(), ctx: AuthContext = Depends(get_auth_context),
+                     uc: TenantAdministration = Depends(tenant_admin_uc)) -> AuditPage:
+    items, total = await uc.audit_log(ctx.tenant_id, page.offset, page.limit,
+                                      {"target_type": target_type, "action": action})
+    return AuditPage(items=[_audit_dto(e) for e in items], total=total, page=page.page, limit=page.limit,
+                     pages=_pages(total, page.limit))
 
 
 # ---- internal (service-to-service) -------------------------------------------------------------
 async def internal_active_tenants(uc: DirectoryLookup = Depends(lookup_uc)) -> list[InternalTenant]:
-    return [InternalTenant(tenant_id=t.tenant_id, name=t.name, subdomain=t.subdomain)
+    return [InternalTenant(tenant_id=t.tenant_id, name=t.name, slug=t.slug)
             for t in await uc.active_tenants()]
 
 

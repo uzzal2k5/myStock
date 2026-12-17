@@ -9,12 +9,14 @@ from typing import Callable
 from common_errors import UnauthorizedError
 
 from app.models.role import Role
+from app.models.tenant import Tenant
 from app.models.user import User
 from app.services.repositories.interfaces import IdentityUnitOfWork
 from app.models.auth_provider import AuthProvider
 from app.services.password_hasher import PasswordHasher
 from app.services.ports import DirectoryAuthenticator, DirectorySettingsReader
 from app.services.session_service import SessionService, TokenPair
+from app.services.tenant_lookup import resolve_tenant
 
 INVALID_CREDENTIALS = "Invalid credentials"
 
@@ -24,6 +26,7 @@ class LoginResult:
     tokens: TokenPair
     user: User
     role: Role | None
+    tenant: Tenant
 
 
 class LoginUser:
@@ -36,7 +39,7 @@ class LoginUser:
         self.directory = directory
         self.directory_settings = directory_settings
 
-    async def execute(self, tenant_id: uuid.UUID, email: str, password: str, provider: str) -> LoginResult:
+    async def execute(self, tenant_ref: str | uuid.UUID, email: str, password: str, provider: str) -> LoginResult:
         try:
             provider_enum = AuthProvider(provider)
         except ValueError as exc:
@@ -48,10 +51,11 @@ class LoginUser:
             raise UnauthorizedError(INVALID_CREDENTIALS)
         email = email.strip().lower()
 
+        tenant = await resolve_tenant(self.uow_factory, tenant_ref)
+        if tenant is None or not tenant.is_active:
+            raise UnauthorizedError(INVALID_CREDENTIALS)
+        tenant_id = tenant.tenant_id
         async with self.uow_factory(tenant_id) as uow:
-            tenant = await uow.tenants.get(tenant_id)
-            if tenant is None or not tenant.is_active:
-                raise UnauthorizedError(INVALID_CREDENTIALS)
             user = await uow.users.get_by_email(email)
 
         if provider_enum is AuthProvider.LOCAL:
@@ -68,7 +72,7 @@ class LoginUser:
 
         if not user.is_active:
             raise UnauthorizedError(INVALID_CREDENTIALS)
-        return await self._issue(tenant_id, user)
+        return await self._issue(tenant, user)
 
     async def _just_in_time_provision(self, tenant_id: uuid.UUID, provider: AuthProvider, email: str) -> User:
         enabled, default_role_id = await self.directory_settings.jit_settings(tenant_id, provider.value)
@@ -81,10 +85,10 @@ class LoginUser:
             await uow.users.add(user)
         return user
 
-    async def _issue(self, tenant_id: uuid.UUID, user: User) -> LoginResult:
-        async with self.uow_factory(tenant_id) as uow:
+    async def _issue(self, tenant: Tenant, user: User) -> LoginResult:
+        async with self.uow_factory(tenant.tenant_id) as uow:
             role = await uow.roles.get(user.role_id) if user.role_id else None
-        return LoginResult(await self.sessions.issue(user, role), user, role)
+        return LoginResult(await self.sessions.issue(user, role, tenant.slug), user, role, tenant)
 
 
 class RefreshSession:
@@ -103,4 +107,4 @@ class RefreshSession:
             role = await uow.roles.get(user.role_id) if user and user.role_id else None
         if tenant is None or not tenant.is_active or user is None or not user.is_active:
             raise UnauthorizedError("Invalid or expired refresh token")
-        return LoginResult(await self.sessions.issue(user, role), user, role)
+        return LoginResult(await self.sessions.issue(user, role, tenant.slug), user, role, tenant)

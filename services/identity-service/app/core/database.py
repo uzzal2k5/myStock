@@ -9,6 +9,7 @@ from tenant_db import Database
 
 from app.services.repositories.interfaces import IdentityUnitOfWork
 from app.services.repositories.postgres_identity_repositories import (
+    PostgresAdminAuditRepository,
     PostgresRoleRepository,
     PostgresTenantRepository,
     PostgresUserRepository,
@@ -28,6 +29,7 @@ class SqlIdentityUnitOfWork(IdentityUnitOfWork):
         if self.tenant_id:
             self.roles = PostgresRoleRepository(session, self.tenant_id)
             self.users = PostgresUserRepository(session, self.tenant_id)
+            self.audit = PostgresAdminAuditRepository(session, self.tenant_id)
         return self
 
     async def __aexit__(self, *exc: object) -> None:

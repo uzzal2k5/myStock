@@ -26,15 +26,21 @@ before(async () => {
     req.on('end', () => {
       seen.push({ method: req.method, url: req.url, headers: req.headers, body });
       if (req.url === '/api/v1/identity/auth/login') {
-        const { password } = JSON.parse(body);
-        if (password !== 'correct-horse') {
+        const { password, email, tenant } = JSON.parse(body);
+        if (password !== 'correct-horse' || tenant !== 'acme-corp') {
           res.writeHead(401, { 'content-type': 'application/json' });
           return res.end(JSON.stringify({ error_code: 'INVALID_CREDENTIALS' }));
         }
+        const admin = email.startsWith('admin@');
+        const perms = admin
+          ? ['vm:read', 'vm:write', 'settings:read', 'settings:write', 'users:read', 'users:write', 'tenant:admin']
+          : ['vm:read', 'vm:write', 'settings:read'];
         res.writeHead(200, { 'content-type': 'application/json' });
         return res.end(JSON.stringify({
-          access_token: fakeJwt(['vm:read', 'vm:write', 'settings:read']), refresh_token: 'r'.repeat(40),
-          token_type: 'bearer', expires_in: 900, user: { user_id: USER, tenant_id: TENANT, email: 'a@b.co', role: 'Tenant_Admin' },
+          access_token: fakeJwt(perms), refresh_token: 'r'.repeat(40), token_type: 'bearer', expires_in: 900,
+          user: { user_id: USER, tenant_id: TENANT, tenant: 'acme-corp', tenant_name: 'Acme Corp', email,
+                  role: admin ? 'Tenant Administrator' : 'Tenant User',
+                  tenant_role: admin ? 'tenant_admin' : 'tenant_user' },
         }));
       }
       res.writeHead(200, { 'content-type': 'application/json', 'set-cookie': 'leak=1' });
@@ -65,9 +71,9 @@ class Agent {
     const html = await (await this.req('/login')).text();
     return /name="_csrf" value="([0-9a-f]+)"/.exec(html)[1];
   }
-  async login(password = 'correct-horse') {
+  async login(password = 'correct-horse', email = 'a@b.co', tenant = 'acme-corp') {
     const token = await this.csrf();
-    const form = new URLSearchParams({ _csrf: token, tenant_id: TENANT, email: 'a@b.co', password, provider: 'local' });
+    const form = new URLSearchParams({ _csrf: token, tenant, email, password, provider: 'local' });
     return this.req('/login', { method: 'POST', body: form, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
   }
 }
@@ -237,4 +243,70 @@ test('settings page shows the VM operating system list editor read-only without 
   assert.match(html, /id="vm-os-settings" data-endpoint="\/api\/v1\/inventory\/vm-os-options"/);
   assert.match(html, /<textarea name="items" rows="12" readonly>/);
   assert.doesNotMatch(html, /id="vm-os-reset"/);
+});
+
+test('sign-in takes the plain-text Tenant ID and sends it to the identity service', async () => {
+  const agent = new Agent();
+  const html = await (await agent.req('/login')).text();
+  assert.match(html, /name="tenant" required/);
+  assert.match(html, /placeholder="e\.g\. acme-corp"/);
+  seen.length = 0;
+  const res = await agent.login('correct-horse', 'a@b.co', 'acme-corp');
+  assert.equal(res.status, 302);
+  const call = seen.find((c) => c.url === '/api/v1/identity/auth/login');
+  assert.equal(JSON.parse(call.body).tenant, 'acme-corp');
+  // invalid Tenant IDs never reach the identity service
+  for (const bad of ['', 'acme corp', '-acme', 'a'.repeat(64), '<script>']) {
+    const r = await new Agent().login('correct-horse', 'a@b.co', bad);
+    assert.equal(r.status, 400, bad);
+  }
+  const home = await (await agent.req('/')).text();
+  assert.match(home, /class="tenant-chip">Acme Corp</);
+});
+
+test('settings shows AD/LDAP/SSO and SMTP only to Tenant Administrators', async () => {
+  const user = new Agent();
+  await user.login();
+  const userHtml = await (await user.req('/settings')).text();
+  assert.match(userHtml, /<code id="tenant-slug">acme-corp<\/code>/);
+  assert.match(userHtml, /id="my-smtp" data-endpoint="\/api\/v1\/system\/me\/smtp"/);
+  for (const hidden of ['data-category="auth_ad"', 'data-category="auth_ldap"', 'data-category="auth_sso"',
+    'data-category="smtp"', 'id="audit-log"']) {
+    assert.doesNotMatch(userHtml, new RegExp(hidden), hidden);
+  }
+  assert.match(userHtml, /name="name"[^>]*readonly/);
+  assert.equal((await user.req('/users')).status, 403);
+
+  const admin = new Agent();
+  await admin.login('correct-horse', 'admin@acme.com');
+  const html = await (await admin.req('/settings')).text();
+  for (const shown of ['data-category="auth_ad"', 'data-category="auth_ldap"', 'data-category="auth_sso"',
+    'data-category="smtp"', 'name="allow_user_override"', 'name="bind_password" data-kind="secret"',
+    'id="audit-log" data-endpoints="/api/v1/identity/audit,/api/v1/system/audit"']) {
+    assert.ok(html.includes(shown), shown);
+  }
+  assert.match(html, /src="\/static\/js\/tenant-admin\.js\?v=[0-9a-f]{12}"/);
+  assert.equal((await admin.req('/static/js/tenant-admin.js')).status, 200);
+});
+
+test('users page lets only Tenant Administrators grant administrator access', async () => {
+  const admin = new Agent();
+  await admin.login('correct-horse', 'admin@acme.com');
+  const res = await admin.req('/users');
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /data-is-admin="true"/);
+  assert.match(html, /<option value="tenant_admin">Tenant Administrator<\/option>/);
+  assert.equal((await admin.req('/modules/users')).headers.get('location'), '/users');
+
+  // the settings write proxied for the admin keeps the tenant UUID upstream
+  const page = await (await admin.req('/settings')).text();
+  const token = /name="csrf-token" content="([0-9a-f]+)"/.exec(page)[1];
+  seen.length = 0;
+  await admin.req('/api/v1/system/settings/smtp', {
+    method: 'PUT', body: JSON.stringify({ values: { host: 'smtp.acme.com' } }),
+    headers: { 'content-type': 'application/json', 'x-csrf-token': token },
+  });
+  assert.equal(seen.at(-1).url, '/api/v1/system/settings/smtp');
+  assert.equal(seen.at(-1).headers['x-tenant-id'], TENANT);
 });

@@ -73,7 +73,9 @@ class Mailbox:
                 raise BadRequestError(f"Attachment {name} exceeds {self.max_attachment_bytes} bytes")
             clean.append(OutboundAttachment(name, att.content_type or "application/octet-stream", att.data))
 
-        sender = await self.transport.sender_address(tenant_id)
+        # Mail a person sends from the mailbox may use their own SMTP server; system mail never does.
+        smtp_user = actor if category == EmailCategory.MANUAL.value else None
+        sender = await self.transport.sender_address(tenant_id, smtp_user)
         link = (linked_module, linked_record_id) if linked_module and linked_record_id else None
         try:
             message = build_message(sender=sender, to=to, cc=cc, subject=subject, body_text=body_text,
@@ -90,7 +92,7 @@ class Mailbox:
         record.attachments = await self._store_attachments(tenant_id, clean)
         error: Exception | None = None
         try:
-            await self.transport.send(tenant_id, message)
+            await self.transport.send(tenant_id, message, smtp_user)
             record.mark_sent()
         except Exception as exc:  # SMTP failure is recorded, then surfaced
             record.mark_failed(str(exc))

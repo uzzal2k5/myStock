@@ -1,0 +1,54 @@
+<%- include('partials/header', { title: 'Users & roles', active: 'users', scripts: [asset('js/tenant-admin.js')] }) %>
+<h1>Users &amp; roles</h1>
+<p class="muted">Every user is either a <strong>Tenant Administrator</strong>, who manages the organisation's sign-in, SMTP and
+  other tenant-wide settings and can do everything else, or a <strong>Tenant User</strong>, who gets the permissions of the role
+  assigned to them. <% if (!isTenantAdmin) { %>Only a Tenant Administrator can change who is an administrator.<% } %></p>
+
+<div id="users" data-api="/api/v1/identity/users" data-roles-api="/api/v1/identity/roles"
+     data-can-write="<%= canWrite %>" data-is-admin="<%= isTenantAdmin %>" data-self="<%= auth.userId %>">
+  <div class="toolbar">
+    <label class="inline">Show
+      <select data-filter="tenant_role">
+        <option value="">everyone</option>
+        <option value="tenant_admin">Tenant Administrators</option>
+        <option value="tenant_user">Tenant Users</option>
+      </select>
+    </label>
+    <button type="button" data-action="prev">‹ Prev</button>
+    <span data-page-info></span>
+    <button type="button" data-action="next">Next ›</button>
+  </div>
+  <table class="grid">
+    <thead><tr><th>Email</th><th>Name</th><th>Signs in with</th><th>Access</th><th>Role (Tenant Users)</th><th>Active</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="muted" role="status" data-status></p>
+  <p class="error" role="alert" hidden data-error></p>
+</div>
+
+<% if (canWrite) { %>
+<section class="card">
+  <h2>Add a user</h2>
+  <form id="user-create-form">
+    <div class="form-grid">
+      <div><label>Email * <input name="email" type="email" required autocomplete="off"></label></div>
+      <div><label>Full name <input name="full_name" maxlength="255" autocomplete="off"></label></div>
+      <div><label>Signs in with
+        <select name="auth_provider">
+          <option value="local">Local password</option><option value="ad">Microsoft AD</option>
+          <option value="ldap">LDAP</option><option value="sso">SSO</option>
+        </select></label></div>
+      <div><label>Password (local users) <input name="password" type="password" autocomplete="new-password"></label></div>
+      <div><label>Access
+        <select name="tenant_role">
+          <option value="tenant_user">Tenant User</option>
+          <% if (isTenantAdmin) { %><option value="tenant_admin">Tenant Administrator</option><% } %>
+        </select></label></div>
+      <div><label>Role <select name="role_id" data-role-select><option value="">—</option></select></label></div>
+    </div>
+    <button type="submit" class="primary">Add user</button>
+    <p class="error" role="alert" hidden data-error></p>
+  </form>
+</section>
+<% } %>
+<%- include('partials/footer') %>
