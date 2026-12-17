@@ -3,11 +3,14 @@
 <% const groups = (fields) => fields.reduce((acc, f) => { (acc[f.group] = acc[f.group] || []).push(f); return acc; }, {}); %>
 
 <% if (isTenantAdmin) { %>
-<section class="card smtp-card" id="org-smtp" aria-labelledby="org-smtp-title">
-  <div class="card-head">
-    <h2 id="org-smtp-title">Organisation SMTP server</h2>
+<%# Collapsible like the sign-in panels; the summary line keeps the saved server details visible when closed. %>
+<details class="card collapse-card smtp-card" id="org-smtp">
+  <summary aria-describedby="org-smtp-summary">
+    <span class="collapse-title"><%- icon('mail') %><span id="org-smtp-title">Organisation SMTP server</span></span>
     <span class="badge off" data-smtp-badge>Not configured</span>
-  </div>
+    <span class="collapse-summary muted small" id="org-smtp-summary" data-smtp-summary>Loading…</span>
+    <span class="chev" aria-hidden="true"><%- icon('chevron') %></span>
+  </summary>
   <p class="muted small">Used for every message the tenant sends: alerts, task notifications and mailbox mail.
     The password is encrypted and never shown again; leave it blank to keep the saved one.</p>
   <form class="config-form smtp-form" data-category="smtp">
@@ -25,7 +28,7 @@
     </div>
     <p class="error" role="alert" hidden data-error></p>
   </form>
-</section>
+</details>
 <% } %>
 
 <section class="card" id="my-smtp" data-endpoint="/api/v1/system/me/smtp">

@@ -183,6 +183,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/operations/tasks/{task_id}/history:
+    get:
+      tags:
+      - operations
+      summary: Task History
+      operationId: task_history_api_v1_operations_tasks__task_id__history_get
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Task Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskHistoryList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/operations/audit:
+    get:
+      tags:
+      - operations
+      summary: Task Audit
+      operationId: task_audit_api_v1_operations_audit_get
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskAuditPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/operations/meetings:
     get:
       tags:
@@ -560,6 +628,25 @@ components:
           type: array
           maxItems: 200
           title: Action Items
+        platform:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - teams
+            - google_meet
+            - zoom
+            - slack
+            - other
+          - type: 'null'
+          title: Platform
+        join_url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+            pattern: ^https://[^\s]+$
+          - type: 'null'
+          title: Join Url
       additionalProperties: false
       type: object
       required:
@@ -638,6 +725,16 @@ components:
             $ref: '#/components/schemas/ActionItemOut'
           type: array
           title: Action Items
+        platform:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Platform
+        join_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Join Url
         created_by:
           type: string
           format: uuid
@@ -722,6 +819,25 @@ components:
             maxItems: 200
           - type: 'null'
           title: Action Items
+        platform:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - teams
+            - google_meet
+            - zoom
+            - slack
+            - other
+          - type: 'null'
+          title: Platform
+        join_url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+            pattern: ^https://[^\s]+$
+          - type: 'null'
+          title: Join Url
       additionalProperties: false
       type: object
       title: MeetingUpdate
@@ -750,6 +866,98 @@ components:
       - task_ids
       - notifications_dispatched
       title: SyncTasksResponse
+    TaskAuditEntry:
+      properties:
+        audit_id:
+          type: string
+          format: uuid
+          title: Audit Id
+        action:
+          type: string
+          title: Action
+        target_type:
+          type: string
+          title: Target Type
+          default: task
+        target_id:
+          type: string
+          title: Target Id
+        actor_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Actor Id
+        actor_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor Email
+        details:
+          additionalProperties: true
+          type: object
+          title: Details
+        source_ip:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Ip
+        user_agent:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User Agent
+        correlation_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Correlation Id
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - audit_id
+      - action
+      - target_id
+      - actor_id
+      - actor_email
+      - details
+      - source_ip
+      - user_agent
+      - correlation_id
+      - created_at
+      title: TaskAuditEntry
+      description: A task history entry in the shape the audit log screen reads (as
+        the other services' audit APIs).
+    TaskAuditPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/TaskAuditEntry'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: TaskAuditPage
     TaskCreate:
       properties:
         title:
@@ -786,6 +994,77 @@ components:
       required:
       - title
       title: TaskCreate
+    TaskHistoryList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/TaskHistoryResponse'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: TaskHistoryList
+    TaskHistoryResponse:
+      properties:
+        history_id:
+          type: string
+          format: uuid
+          title: History Id
+        task_id:
+          type: string
+          format: uuid
+          title: Task Id
+        action:
+          type: string
+          title: Action
+        from_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From Status
+        to_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: To Status
+        comment:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Comment
+        changes:
+          additionalProperties: true
+          type: object
+          title: Changes
+        actor_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Actor Id
+        actor_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor Email
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - history_id
+      - task_id
+      - action
+      - from_status
+      - to_status
+      - comment
+      - changes
+      - actor_id
+      - actor_email
+      - created_at
+      title: TaskHistoryResponse
     TaskPage:
       properties:
         items:
@@ -945,6 +1224,12 @@ components:
             format: date-time
           - type: 'null'
           title: Due Date
+        comment:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Comment
       additionalProperties: false
       type: object
       title: TaskUpdate

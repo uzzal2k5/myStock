@@ -1,0 +1,46 @@
+<%- include('partials/header', { title: 'Meeting clients', active: 'settings:meeting-clients', scripts: [asset('js/meeting-clients.js')] }) %>
+<%- include('partials/settings-head', { section }) %>
+<section class="card" id="meeting-clients" data-endpoint="/api/v1/system/integrations">
+  <div class="mc-intro">
+    <p class="signin-summary">Connected: <strong data-mc-active>Loading…</strong></p>
+    <p class="signin-summary">People are matched to meeting accounts through: <strong data-mc-directory>Loading…</strong></p>
+  </div>
+  <p class="muted">Connect the meeting and chat services your organisation uses, so meetings in the portal can carry an online
+    meeting link and reach people's calendars. Each service is matched to portal users by their directory identity
+    (Active Directory or LDAP when that sign-in is enabled), and can be limited to one AD/LDAP group.
+    Secrets are encrypted and never shown again; leave a secret blank to keep the saved one.
+    Only Tenant Administrators can see this page, and every test and change is recorded in the audit log.</p>
+  <p class="error" role="alert" hidden data-error></p>
+  <% for (const client of meetingClients) { %>
+  <details class="signin-panel" data-integration="<%= client.key %>" name="meeting-client">
+    <summary>
+      <span class="mc-icon"><%- icon(client.icon) %></span>
+      <span class="signin-title"><%= client.title %></span>
+      <span class="badge off" data-badge>Not configured</span>
+      <span class="collapse-summary muted small" data-summary></span>
+    </summary>
+    <p class="muted"><%= client.summary %></p>
+    <form class="signin-form" data-integration="<%= client.key %>" novalidate>
+      <h4>Connection</h4>
+      <div class="form-grid">
+        <% for (const field of client.fields) { %><div class="<%= field.type === 'textarea' ? 'wide' : '' %>" <% if (field.caldav) { %>data-caldav<% } %>><%- include('partials/config-field', { field, prefix: client.key, readonly: false }) %></div><% } %>
+      </div>
+      <h4>Directory access</h4>
+      <div class="form-grid">
+        <% for (const field of meetingAccessFields) { %><div><%- include('partials/config-field', { field, prefix: client.key, readonly: false }) %></div><% } %>
+      </div>
+      <div class="signin-actions">
+        <label class="inline enable-toggle"><input type="checkbox" name="enabled" data-kind="checkbox"> Enable <%= client.title %></label>
+        <button type="button" data-test>Test connection</button>
+        <button type="submit" class="primary">Save</button>
+        <span class="muted" role="status" data-status></span>
+      </div>
+      <p class="muted small">Saving with Enable ticked runs the connection test first and only enables <%= client.title %> if it passes.</p>
+      <ul class="test-result" data-test-result hidden></ul>
+      <p class="success" role="status" hidden data-success></p>
+      <p class="error" role="alert" hidden data-error></p>
+    </form>
+  </details>
+  <% } %>
+</section>
+<%- include('partials/footer') %>

@@ -9,6 +9,8 @@ const SETTINGS_SECTIONS = [
     summary: 'Active Directory, LDAP or single sign-on, and who may sign in.' },
   { key: 'smtp', path: '/settings/smtp', title: 'SMTP configuration', permission: null,
     summary: 'The mail server for alerts, task notifications and the mailbox.' },
+  { key: 'meeting-clients', path: '/settings/meeting-clients', title: 'Meeting clients', permission: 'tenant:admin',
+    summary: 'Microsoft Teams, Google Meet, Zoom, Slack and calendar connections.' },
   { key: 'configuration-data', path: '/settings/configuration-data', title: 'Configuration data', permission: 'vm:read',
     summary: 'Lists offered in forms, such as VM operating systems.' },
   { key: 'audit', path: '/settings/audit', title: 'Audit log', permission: 'tenant:admin',

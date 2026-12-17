@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+from platform_logger import request_context
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -164,10 +165,14 @@ class PostgresAdminAuditRepository(AdminAuditRepository):
         self.tenant_id = tenant_id
 
     async def append(self, entry: AdminAuditEntry) -> None:
+        source = request_context()
         self.s.add(AdminAuditModel(tenant_id=entry.tenant_id, audit_id=entry.audit_id, actor_id=entry.actor_id,
                                    actor_email=entry.actor_email, action=entry.action,
                                    target_type=entry.target_type, target_id=entry.target_id,
-                                   details=entry.details, created_at=entry.created_at))
+                                   details=entry.details, created_at=entry.created_at,
+                                   source_ip=entry.source_ip or source["source_ip"],
+                                   user_agent=entry.user_agent or source["user_agent"],
+                                   correlation_id=entry.correlation_id or source["correlation_id"]))
         await self.s.flush()
 
     async def list(self, offset: int, limit: int, filters: dict[str, Any]) -> tuple[list[AdminAuditEntry], int]:
@@ -180,5 +185,6 @@ class PostgresAdminAuditRepository(AdminAuditRepository):
         rows = await self.s.scalars(stmt.order_by(AdminAuditModel.created_at.desc()).offset(offset).limit(limit))
         return [AdminAuditEntry(tenant_id=m.tenant_id, action=m.action, target_type=m.target_type,
                                 target_id=m.target_id, actor_id=m.actor_id, actor_email=m.actor_email,
-                                details=m.details or {}, audit_id=m.audit_id, created_at=m.created_at)
+                                details=m.details or {}, audit_id=m.audit_id, created_at=m.created_at,
+                                source_ip=m.source_ip, user_agent=m.user_agent, correlation_id=m.correlation_id)
                 for m in rows], int(total or 0)

@@ -12,7 +12,7 @@
 <div id="module" class="split<%= canWrite ? ' collapsed' : ' list-only' %>" data-split
      data-api="<%= api %>" data-id-field="<%= mod.idField %>" data-key="<%= key %>"
      data-columns="<%= JSON.stringify(mod.columns) %>" data-optional="<%= JSON.stringify(mod.optional || []) %>" data-fields="<%= JSON.stringify(mod.fields) %>"
-     data-singular="<%= mod.singular || 'record' %>" data-can-reveal="<%= canReveal %>"
+     data-singular="<%= mod.singular || 'record' %>" data-can-reveal="<%= canReveal %>" data-history="<%= Boolean(mod.history) %>"
      data-can-write="<%= canWrite %>" data-can-delete="<%= canDelete %>"
      data-detail-base="<%= mod.detail ? '/modules/' + key + '/' : '' %>"
      <% if (mod.chips) { %>data-chips="<%= JSON.stringify(mod.chips) %>"<% } %>
@@ -74,6 +74,13 @@
   <div id="rd-view">
     <dl class="vd-fields" id="rd-fields"></dl>
     <p class="muted small vd-meta" id="rd-meta"></p>
+    <% if (mod.history) { %>
+    <section class="rd-history" aria-labelledby="rd-history-title">
+      <h3 id="rd-history-title">Status history &amp; comments</h3>
+      <ol class="history" id="rd-history"></ol>
+      <p class="muted small" id="rd-history-empty" hidden>No changes yet.</p>
+    </section>
+    <% } %>
     <div class="vault-actions">
       <% if (canWrite) { %><button type="button" class="primary" id="rd-edit">Update</button><% } %>
       <% if (canDelete) { %><button type="button" class="danger" id="rd-delete">Delete</button><% } %>

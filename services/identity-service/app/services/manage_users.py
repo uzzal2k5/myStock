@@ -5,6 +5,10 @@ Rules for the tenant role (Tenant Administrator / Tenant User):
 * Only a Tenant Administrator can make someone a Tenant Administrator or demote one, and only a
   Tenant Administrator can change any other detail of a Tenant Administrator's account. A Tenant
   User who has ``users:write`` can therefore manage Tenant Users only.
+* Only a Tenant Administrator can add users. While Active Directory or LDAP sign-in is enabled,
+  local (portal password) Tenant Users cannot be added: accounts come from the directory's group rules.
+  Local Tenant Administrators can still be added, because they are the break-glass sign-in that keeps the
+  tenant reachable when the directory is down.
 * The tenant always keeps at least one active Tenant Administrator.
 * Every change is written to the admin audit log in the same transaction.
 """
@@ -13,7 +17,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Protocol
 
 from common_errors import BadRequestError, ConflictError, NotFoundError, PermissionDeniedError
 
@@ -26,6 +30,15 @@ from app.services.password_hasher import PasswordHasher
 from app.services.ports import IdentityEventPublisher
 from app.services.repositories.interfaces import IdentityUnitOfWork
 from app.services.session_service import SessionService
+
+DIRECTORY_ACTIVE = ("Local users cannot be added while {name} sign-in is enabled: accounts are created from the "
+                    "directory's group rules. Turn it off in Settings → Sign-in configuration to add local users.")
+DIRECTORY_NAMES = {"ad": "Active Directory", "ldap": "LDAP"}
+
+
+class ActiveSignInMethod(Protocol):
+    async def active_method(self, tenant_id: uuid.UUID) -> str | None: ...
+
 
 LAST_ADMIN = "The tenant must keep at least one active Tenant Administrator"
 LAST_LOCAL_ADMIN = ("The tenant must keep at least one active Tenant Administrator who signs in with a portal "
@@ -60,8 +73,10 @@ def _audit(tenant_id: uuid.UUID, actor: Actor, action: str, user: User, details:
 
 class UserAdministration:
     def __init__(self, uow_factory: Callable[[uuid.UUID], IdentityUnitOfWork], hasher: PasswordHasher,
-                 sessions: SessionService, publisher: IdentityEventPublisher):
+                 sessions: SessionService, publisher: IdentityEventPublisher,
+                 sign_in: ActiveSignInMethod | None = None):
         self.uow_factory = uow_factory
+        self.sign_in = sign_in
         self.hasher = hasher
         self.sessions = sessions
         self.publisher = publisher
@@ -86,8 +101,12 @@ class UserAdministration:
     async def create(self, tenant_id: uuid.UUID, cmd: CreateUserCommand, actor: Actor) -> User:
         provider = AuthProvider(cmd.auth_provider)
         tenant_role = TenantRole(cmd.tenant_role)
-        if tenant_role is TenantRole.ADMIN and not actor.is_tenant_admin:
-            raise PermissionDeniedError("Only a Tenant Administrator can create another Tenant Administrator")
+        if not actor.is_tenant_admin:
+            raise PermissionDeniedError("Only a Tenant Administrator can add users")
+        if provider is AuthProvider.LOCAL and tenant_role is TenantRole.USER and self.sign_in is not None:
+            active = await self.sign_in.active_method(tenant_id)
+            if active in DIRECTORY_NAMES:
+                raise ConflictError(DIRECTORY_ACTIVE.format(name=DIRECTORY_NAMES[active]))
         password_hash = None
         if provider is AuthProvider.LOCAL:
             if not cmd.password:

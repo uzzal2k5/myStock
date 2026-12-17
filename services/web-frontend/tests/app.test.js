@@ -64,6 +64,10 @@ before(async () => {
           'vault-ro@acme.com': ['vault:read'],
           'buyer@acme.com': ['procurement:read', 'procurement:write'],
           'proc-ro@acme.com': ['procurement:read'],
+          'mail@acme.com': ['email:read', 'email:write'],
+          'mail-ro@acme.com': ['email:read'],
+          'tasks@acme.com': ['tasks:read', 'tasks:write', 'meetings:read', 'meetings:write'],
+          'helpdesk@acme.com': ['users:read', 'users:write'],
         };
         const perms = VAULT_PERMS[email] || (admin
           ? ['vm:read', 'vm:write', 'settings:read', 'settings:write', 'users:read', 'users:write', 'tenant:admin']
@@ -232,7 +236,8 @@ test('module pages honour permissions from the token', async () => {
   assert.match(await vms.text(), /create-form/);
   assert.equal((await agent.req('/modules/credentials')).status, 403);
   assert.equal((await agent.req('/modules/nope')).status, 404);
-  for (const page of ['/', '/mailbox', '/search?q=lap', '/settings', '/settings/smtp', '/settings/configuration-data',
+  assert.equal((await agent.req('/mailbox')).status, 403);
+  for (const page of ['/', '/search?q=lap', '/settings', '/settings/smtp', '/settings/configuration-data',
     '/settings/advanced']) {
     assert.equal((await agent.req(page)).status, 200, page);
   }
@@ -405,7 +410,10 @@ test('settings pages: sign-in, SMTP, audit each on their own page, admin-only wh
     assert.ok(smtp.includes(shown), shown);
   }
   const audit = await (await admin.req('/settings/audit')).text();
-  assert.ok(audit.includes('id="audit-log" data-endpoints="/api/v1/identity/audit,/api/v1/system/audit,/api/v1/procurement/audit"'));
+  assert.ok(audit.includes('id="audit-log" data-endpoints="/api/v1/identity/audit,/api/v1/system/audit,/api/v1/procurement/audit,/api/v1/operations/audit"'));
+  for (const shown of ['id="audit-dialog"', 'data-ad="changes"', 'Source IP', '<option value="operations">Tasks</option>']) {
+    assert.ok(audit.includes(shown), shown);
+  }
   assert.match(audit, /<a href="\/settings\/audit" class="active">Audit log<\/a>/);
   assert.equal((await admin.req('/static/js/tenant-admin.js')).status, 200);
 });
@@ -499,4 +507,101 @@ test('single sign-on round trip through the identity provider', async () => {
   assert.equal(done.headers.get('location'), '/');
   const home = await (await agent.req('/')).text();
   assert.match(home, /class="tenant-chip">SSO Corp</);
+});
+
+
+test('organisation SMTP panel is collapsible and summarises the saved server', async () => {
+  const admin = new Agent();
+  await admin.login('correct-horse', 'admin@acme.com');
+  const html = await (await admin.req('/settings/smtp')).text();
+  assert.match(html, /<details class="card collapse-card smtp-card" id="org-smtp">/);
+  assert.doesNotMatch(html, /id="org-smtp"[^>]*\bopen\b/);
+  assert.match(html, /<summary aria-describedby="org-smtp-summary">[\s\S]*data-smtp-badge[\s\S]*data-smtp-summary[\s\S]*<\/summary>/);
+});
+
+test('meeting clients page is for Tenant Administrators only', async () => {
+  const user = new Agent();
+  await user.login();
+  assert.equal((await user.req('/settings/meeting-clients')).status, 403);
+  assert.ok(!(await (await user.req('/settings')).text()).includes('href="/settings/meeting-clients"'));
+
+  const admin = new Agent();
+  await admin.login('correct-horse', 'admin@acme.com');
+  const res = await admin.req('/settings/meeting-clients');
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /<a href="\/settings\/meeting-clients" class="active">Meeting clients<\/a>/);
+  assert.match(html, /id="meeting-clients" data-endpoint="\/api\/v1\/system\/integrations"/);
+  for (const key of ['teams', 'google_meet', 'zoom', 'slack', 'calendar']) {
+    assert.ok(html.includes(`<details class="signin-panel" data-integration="${key}" name="meeting-client">`), key);
+  }
+  for (const shown of ['name="client_secret" data-kind="secret"', 'name="bot_token" data-kind="secret"',
+    '<textarea id="google_meet-service_account_json" name="service_account_json" data-kind="secret"',
+    'name="user_mapping"', 'name="allowed_group_cn"', 'data-caldav', 'Enable Microsoft Teams']) {
+    assert.ok(html.includes(shown), shown);
+  }
+  assert.match(html, /src="\/static\/js\/meeting-clients\.js\?v=[0-9a-f]{12}"/);
+});
+
+test('users page: split layout, add panel only for Tenant Administrators', async () => {
+  const admin = new Agent();
+  await admin.login('correct-horse', 'admin@acme.com');
+  const html = await (await admin.req('/users')).text();
+  assert.match(html, /id="users" class="split collapsed" data-split/);
+  assert.match(html, /Add new user/);
+  assert.match(html, /id="user-create-form"/);
+  assert.match(html, /data-signin-api="\/api\/v1\/identity\/sign-in"/);
+  assert.match(html, /data-directory-note hidden/);
+  assert.match(html, /id="user-dialog"/);
+
+  const helpdesk = new Agent();
+  await helpdesk.login('correct-horse', 'helpdesk@acme.com');
+  const page = await (await helpdesk.req('/users')).text();
+  assert.match(page, /id="users" class="split list-only" data-split/);
+  assert.doesNotMatch(page, /id="user-create-form"/);
+  assert.match(page, /data-edit>Update/);
+});
+
+test('mailbox uses the standard layout and its permissions', async () => {
+  const writer = new Agent();
+  await writer.login('correct-horse', 'mail@acme.com');
+  const html = await (await writer.req('/mailbox')).text();
+  assert.match(html, /id="mailbox" class="split collapsed" data-split/);
+  assert.match(html, /Compose new email/);
+  assert.match(html, /<a href="\/mailbox" class="active">Mailbox<\/a>/);
+  assert.match(html, /id="mail-dialog"/);
+  const reader = new Agent();
+  await reader.login('correct-horse', 'mail-ro@acme.com');
+  const ro = await (await reader.req('/mailbox')).text();
+  assert.match(ro, /class="split list-only"/);
+  assert.doesNotMatch(ro, /id="compose-form"|data-sync>/);
+});
+
+test('task details keep a status history and take a comment on update', async () => {
+  const agent = new Agent();
+  await agent.login('correct-horse', 'tasks@acme.com');
+  const html = await (await agent.req('/modules/tasks')).text();
+  assert.match(html, /data-history="true"/);
+  assert.match(html, /id="rd-history"/);
+  assert.match(html, /<textarea name="comment" data-type="textarea" rows="3"[^>]*maxlength="4000"[^>]*data-transient/);
+  const create = html.slice(html.indexOf('id="create-form"'), html.indexOf('</form>', html.indexOf('id="create-form"')));
+  assert.ok(!create.includes('name="comment"'), 'comment is only on the update form');
+  const meetings = await (await agent.req('/modules/meetings')).text();
+  assert.match(meetings, /<option value="google_meet">Google Meet<\/option>/);
+  assert.match(meetings, /name="join_url" type="url"/);
+  assert.match(meetings, /data-history="false"/);
+});
+
+test('the proxy sends one client IP (from the trusted hop), never the browser-supplied chain', async () => {
+  const agent = new Agent();
+  await agent.login();
+  seen.length = 0;
+  // With trust proxy = 1 the address the nearest proxy appended (the last entry) is the client.
+  await agent.req('/api/v1/inventory/vms', { headers: { 'x-forwarded-for': '6.6.6.6, 198.51.100.7', 'x-real-ip': '6.6.6.6' } });
+  const sent = seen.at(-1).headers;
+  assert.equal(sent['x-forwarded-for'], '198.51.100.7');
+  assert.equal(sent['x-real-ip'], undefined);
+  seen.length = 0;
+  await agent.req('/api/v1/inventory/vms');
+  assert.match(seen.at(-1).headers['x-forwarded-for'], /127\.0\.0\.1/);
 });

@@ -10,10 +10,17 @@ from app.models.config_audit import Actor
 from app.services.global_search import GlobalSearch
 from app.services.manage_settings import SettingsAdministration
 from app.models.tenant_setting import TenantSetting
-from app.models.setting_rules import ADMIN_CATEGORIES, KNOWN_CATEGORIES
+from app.models.meeting_integrations import INTEGRATION_CATEGORIES
+from app.models.setting_rules import ADMIN_CATEGORIES, KNOWN_CATEGORIES, is_admin_category
 from app.schemas.system_dtos import (
     CategoryUpdate,
     InternalSigninSave,
+    IntegrationSaveResponse,
+    IntegrationStatusResponse,
+    IntegrationsResponse,
+    IntegrationTestResult,
+    IntegrationTestStep,
+    IntegrationValues,
     ConfigAuditEntryResponse,
     ConfigAuditPage,
     MySmtpResponse,
@@ -25,7 +32,9 @@ from app.schemas.system_dtos import (
     SettingsList,
     SettingUpsert,
 )
-from app.core.dependencies import global_search, settings_admin
+from app.core.dependencies import global_search, meeting_integrations, settings_admin
+from app.models.integration_test import ConnectionTest
+from app.services.meeting_integrations import IntegrationStatus, MeetingIntegrations
 
 NAME = r"^[a-z0-9][a-z0-9_.\-]{0,99}$"
 
@@ -41,9 +50,9 @@ def _actor(ctx: AuthContext) -> Actor:
 
 
 def _list(items: list[TenantSetting], ctx: AuthContext) -> SettingsList:
-    known = {k: v for k, v in KNOWN_CATEGORIES.items() if ctx.is_tenant_admin or k not in ADMIN_CATEGORIES}
+    known = {k: v for k, v in KNOWN_CATEGORIES.items() if ctx.is_tenant_admin or not is_admin_category(k)}
     return SettingsList(items=[_out(s) for s in items], total=len(items), known_categories=known,
-                        admin_categories=sorted(ADMIN_CATEGORIES))
+                        admin_categories=sorted(ADMIN_CATEGORIES | INTEGRATION_CATEGORIES))
 
 
 async def list_settings(category: str | None = Query(None, pattern=NAME), ctx: AuthContext = Depends(get_auth_context),
@@ -79,7 +88,8 @@ async def config_audit(category: str | None = Query(None, pattern=NAME), page: P
     return ConfigAuditPage(
         items=[ConfigAuditEntryResponse(audit_id=e.audit_id, action=e.action, category=e.category,
                                         changes=e.changes, actor_id=e.actor_id, actor_email=e.actor_email,
-                                        created_at=e.created_at) for e in items],
+                                        source_ip=e.source_ip, user_agent=e.user_agent,
+                                        correlation_id=e.correlation_id, created_at=e.created_at) for e in items],
         total=total, page=page.page, limit=page.limit, pages=math.ceil(total / page.limit) if total else 0)
 
 
@@ -126,3 +136,36 @@ async def internal_save_signin(body: InternalSigninSave, category: str = Path(pa
     actor = Actor(user_id=body.actor_id, email=body.actor_email, is_tenant_admin=True)
     await uc.save_signin_method(tenant_id, category, body.values, body.remove, actor)
     return InternalSettings(settings=await uc.raw_category(tenant_id, category))
+
+
+# ---- meeting client integrations (Settings → Meeting clients) -------------------------------------
+INTEGRATION_KEY = r"^[a-z_]{1,30}$"
+
+
+def _status_out(s: IntegrationStatus) -> IntegrationStatusResponse:
+    return IntegrationStatusResponse(key=s.key, title=s.title, summary=s.summary, enabled=s.enabled,
+                                     configured=s.configured, values=s.values)
+
+
+def _test_out(r: ConnectionTest) -> IntegrationTestResult:
+    return IntegrationTestResult(ok=r.ok, summary=r.summary,
+                                 steps=[IntegrationTestStep(ok=s.ok, message=s.message) for s in r.steps])
+
+
+async def list_integrations(ctx: AuthContext = Depends(get_auth_context),
+                            uc: MeetingIntegrations = Depends(meeting_integrations)) -> IntegrationsResponse:
+    return IntegrationsResponse(directory_method=await uc.directory_method(ctx.tenant_id),
+                                items=[_status_out(s) for s in await uc.status(ctx.tenant_id)])
+
+
+async def test_integration(body: IntegrationValues, key: str = Path(pattern=INTEGRATION_KEY),
+                           ctx: AuthContext = Depends(get_auth_context),
+                           uc: MeetingIntegrations = Depends(meeting_integrations)) -> IntegrationTestResult:
+    return _test_out(await uc.test(ctx.tenant_id, key, body.values, _actor(ctx)))
+
+
+async def save_integration(body: IntegrationValues, key: str = Path(pattern=INTEGRATION_KEY),
+                           ctx: AuthContext = Depends(get_auth_context),
+                           uc: MeetingIntegrations = Depends(meeting_integrations)) -> IntegrationSaveResponse:
+    status, report = await uc.save(ctx.tenant_id, key, body.values, _actor(ctx))
+    return IntegrationSaveResponse(integration=_status_out(status), test=_test_out(report) if report else None)

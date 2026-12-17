@@ -6,6 +6,7 @@ from typing import Any
 
 from app.models.meeting import Meeting
 from app.models.task import Task
+from app.models.task_history import TaskHistoryEntry
 
 
 class TaskRepository(ABC):
@@ -25,6 +26,17 @@ class TaskRepository(ABC):
     async def count_pending(self) -> int: ...
 
 
+class TaskHistoryRepository(ABC):
+    @abstractmethod
+    async def add(self, entry: TaskHistoryEntry) -> None: ...
+
+    @abstractmethod
+    async def for_task(self, task_id: uuid.UUID) -> list[TaskHistoryEntry]: ...
+
+    @abstractmethod
+    async def list(self, offset: int, limit: int) -> tuple[list[TaskHistoryEntry], int]: ...
+
+
 class MeetingRepository(ABC):
     @abstractmethod
     async def add(self, meeting: Meeting) -> None: ...
@@ -41,6 +53,7 @@ class MeetingRepository(ABC):
 
 class OperationsUnitOfWork(ABC):
     tasks: TaskRepository
+    history: TaskHistoryRepository
     meetings: MeetingRepository
 
     async def __aenter__(self) -> "OperationsUnitOfWork":

@@ -1,22 +1,76 @@
-<%- include('partials/header', { title: 'Mailbox' }) %>
-<h1>Mailbox</h1>
-<div class="toolbar">
-  <button type="button" id="sync-inbox">Sync inbox</button>
-  <span id="mail-status" class="muted"></span>
+<%- include('partials/header', { title: 'Mailbox', active: 'mailbox', scripts: [asset('js/mailbox.js')] }) %>
+<template id="icon-paperclip"><%- icon('paperclip') %></template>
+<div class="page-head">
+  <h1>Mailbox</h1>
+  <p class="muted small">The organisation's shared mailbox: messages sent from the portal and mail fetched from the IMAP inbox.
+    Open a message for its full text and attachments.</p>
 </div>
-<table class="grid" id="mail-list" data-endpoint="/api/v1/communications/emails">
-  <thead><tr><th>Direction</th><th>From</th><th>Subject</th><th>Date</th></tr></thead>
-  <tbody></tbody>
-</table>
-<section class="card">
-  <h2>Compose</h2>
-  <form id="compose-form" enctype="multipart/form-data">
-    <label>To <input name="to" type="email" required></label>
-    <label>Subject <input name="subject" required maxlength="998"></label>
-    <label>Body <textarea name="body_text" required></textarea></label>
-    <label>Attachments <input name="attachments" type="file" multiple></label>
-    <button type="submit">Send</button>
-    <p class="error" id="compose-error" role="alert" hidden></p>
+
+<%# Standard split layout: collapsible "Compose" panel left, messages right (same as the Virtual Machines module). %>
+<div id="mailbox" class="split<%= canSend ? ' collapsed' : ' list-only' %>" data-split
+     data-api="/api/v1/communications/emails" data-sync-api="/api/v1/communications/emails/sync-inbox">
+  <% if (canSend) { %>
+  <%- include('partials/split-add-start', { id: 'compose', title: 'Compose new email' }) %>
+    <form id="compose-form" class="vault-form form-2col" enctype="multipart/form-data" autocomplete="off" novalidate>
+      <label class="wide"><span class="lbl">To <span class="req">*</span></span>
+        <input name="to" type="text" required maxlength="10000" placeholder="name@example.com, another@example.com"></label>
+      <label class="wide"><span class="lbl">Cc</span><input name="cc" type="text" maxlength="10000" placeholder="Optional"></label>
+      <label class="wide"><span class="lbl">Subject <span class="req">*</span></span><input name="subject" required maxlength="998"></label>
+      <label class="wide"><span class="lbl">Message <span class="req">*</span></span><textarea name="body_text" rows="8" required></textarea></label>
+      <label class="wide"><span class="lbl">Attachments</span><input name="attachments" type="file" multiple></label>
+      <div class="vault-actions wide">
+        <button type="submit" class="primary">Send</button>
+        <button type="reset" class="link">Clear</button>
+        <span class="muted small" role="status" data-status></span>
+      </div>
+      <p class="error wide" role="alert" hidden data-error></p>
+    </form>
+  <%- include('partials/split-add-end') %>
+  <% } %>
+
+  <section class="card split-list" aria-labelledby="mail-title">
+    <div class="list-head">
+      <h2 id="mail-title">Messages <span class="count" data-count></span></h2>
+      <div class="list-tools">
+        <label class="vault-search"><span class="sr-only">Search mail</span><%- icon('search') %>
+          <input type="search" data-q placeholder="Search subject, sender…" maxlength="100">
+        </label>
+        <label class="sr-only" for="mail-direction">Direction</label>
+        <select id="mail-direction" class="mini" data-filter="direction">
+          <option value="">Inbox and sent</option>
+          <option value="inbound">Inbox</option>
+          <option value="outbound">Sent</option>
+        </select>
+        <% if (canSend) { %><button type="button" class="small" data-sync><%- icon('refresh') %> Sync inbox</button><% } %>
+      </div>
+    </div>
+    <p class="muted small" role="status" data-sync-status></p>
+    <div class="table-wrap">
+      <table class="list-table">
+        <thead><tr><th>Subject</th><th>From / to</th><th class="col-opt">Type</th><th>Status</th><th>Date</th><th class="act"><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="muted list-empty" data-empty hidden>No messages yet.</p>
+    <div class="list-pager">
+      <button type="button" class="link" data-action="prev">‹ Prev</button>
+      <span class="muted small" data-page-info></span>
+      <button type="button" class="link" data-action="next">Next ›</button>
+    </div>
+    <p class="error" role="alert" hidden data-error></p>
+  </section>
+</div>
+
+<!-- Message details -->
+<dialog id="mail-dialog" class="vault-dialog wide" aria-labelledby="md-title">
+  <form method="dialog" class="vd-head">
+    <h2 id="md-title"></h2>
+    <button type="submit" class="icon-btn" aria-label="Close" title="Close"><%- icon('close') %></button>
   </form>
-</section>
+  <dl class="vd-fields" data-fields></dl>
+  <div class="mail-body" data-body></div>
+  <ul class="mail-attachments" data-attachments></ul>
+  <p class="error" role="alert" hidden data-dialog-error></p>
+</dialog>
+<div class="toast" role="status" aria-live="polite" hidden></div>
 <%- include('partials/footer') %>

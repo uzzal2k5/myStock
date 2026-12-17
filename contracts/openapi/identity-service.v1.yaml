@@ -660,6 +660,21 @@ components:
           additionalProperties: true
           type: object
           title: Details
+        source_ip:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Ip
+        user_agent:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User Agent
+        correlation_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Correlation Id
         created_at:
           type: string
           format: date-time

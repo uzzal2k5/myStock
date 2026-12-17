@@ -4,16 +4,19 @@ import dataclasses
 import uuid
 from typing import Any
 
+from platform_logger import request_context
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.meeting import ActionItem, Meeting
 from app.models.task import Task
-from app.services.repositories.interfaces import MeetingRepository, TaskRepository
+from app.models.task_history import TaskHistoryEntry
+from app.services.repositories.interfaces import MeetingRepository, TaskHistoryRepository, TaskRepository
 from app.models.task_enums import PENDING_STATUSES
-from app.models.db.operations_models import MeetingModel, TaskModel
+from app.models.db.operations_models import MeetingModel, TaskHistoryModel, TaskModel
 
 _TASK_FIELDS = [f.name for f in dataclasses.fields(Task)]
+_HISTORY_FIELDS = [f.name for f in dataclasses.fields(TaskHistoryEntry)]
 _MEETING_FIELDS = [f.name for f in dataclasses.fields(Meeting) if f.name != "action_items"]
 
 
@@ -71,6 +74,35 @@ class PostgresTaskRepository(TaskRepository):
     async def count_pending(self) -> int:
         return int(await self.s.scalar(select(func.count()).select_from(TaskModel).where(
             TaskModel.tenant_id == self.t, TaskModel.status.in_([s.value for s in PENDING_STATUSES]))) or 0)
+
+
+class PostgresTaskHistoryRepository(TaskHistoryRepository):
+    """Append-only; the request's IP, user agent and correlation ID are filled in when not given."""
+
+    def __init__(self, session: AsyncSession, tenant_id: uuid.UUID):
+        self.s, self.t = session, tenant_id
+
+    async def add(self, entry: TaskHistoryEntry) -> None:
+        row = {f: getattr(entry, f) for f in _HISTORY_FIELDS}
+        for key, value in request_context().items():
+            row[key] = row[key] or value
+        self.s.add(TaskHistoryModel(**row))
+        await self.s.flush()
+
+    def _entry(self, row: TaskHistoryModel) -> TaskHistoryEntry:
+        return TaskHistoryEntry(**{f: getattr(row, f) for f in _HISTORY_FIELDS})
+
+    async def for_task(self, task_id: uuid.UUID) -> list[TaskHistoryEntry]:
+        rows = await self.s.scalars(select(TaskHistoryModel).where(
+            TaskHistoryModel.tenant_id == self.t, TaskHistoryModel.task_id == task_id)
+            .order_by(TaskHistoryModel.created_at.desc()))
+        return [self._entry(r) for r in rows]
+
+    async def list(self, offset: int, limit: int) -> tuple[list[TaskHistoryEntry], int]:
+        stmt = select(TaskHistoryModel).where(TaskHistoryModel.tenant_id == self.t)
+        total = await self.s.scalar(select(func.count()).select_from(stmt.subquery()))
+        rows = await self.s.scalars(stmt.order_by(TaskHistoryModel.created_at.desc()).offset(offset).limit(limit))
+        return [self._entry(r) for r in rows], int(total or 0)
 
 
 class PostgresMeetingRepository(MeetingRepository):

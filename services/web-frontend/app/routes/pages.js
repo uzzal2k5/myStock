@@ -4,6 +4,7 @@ const express = require('express');
 const { MODULES, apiBase, SECURITY_AGENT_STATUSES, OS_OPTIONS_API } = require('../models/modules');
 const {
   SIGNIN_METHODS, DIRECTORY_FIELDS, GROUP_FIELDS, SSO_FIELDS, SSO_PROVIDERS, SMTP_FIELDS, USER_SMTP_FIELDS,
+  MEETING_CLIENTS, MEETING_ACCESS_FIELDS,
 } = require('../models/tenant-config');
 const { hasPermission } = require('../core/session-auth');
 const { SETTINGS_SECTIONS } = require('../models/settings-sections');
@@ -105,7 +106,12 @@ function createPagesRouter(config) {
     });
   });
 
-  router.get('/mailbox', (req, res) => res.render('mailbox'));
+  router.get('/mailbox', (req, res) => {
+    if (!hasPermission(req.session, 'email:read')) {
+      return res.status(403).render('error', { message: 'You do not have access to the mailbox' });
+    }
+    return res.render('mailbox', { canSend: hasPermission(req.session, 'email:write') });
+  });
   router.get('/search', (req, res) => res.render('search', { q: String(req.query.q || '').slice(0, 200) }));
   // ---- Settings: one dedicated page per section (models/settings-sections.js) ----
   const section = (key) => SETTINGS_SECTIONS.find((sec) => sec.key === key);
@@ -135,10 +141,15 @@ function createPagesRouter(config) {
     ssoProviders: SSO_PROVIDERS,
   }));
   settingsPage('smtp', 'settings-smtp', () => ({ smtpFields: SMTP_FIELDS, userSmtpFields: USER_SMTP_FIELDS }));
+  // Meeting clients: Tenant Administrators only (the integrations API enforces tenant:admin as well).
+  settingsPage('meeting-clients', 'settings-meeting-clients', () => ({
+    meetingClients: MEETING_CLIENTS,
+    meetingAccessFields: MEETING_ACCESS_FIELDS,
+  }));
   settingsPage('configuration-data', 'settings-config-data', () => ({ osApi: OS_OPTIONS_API }));
   // Audit log: Tenant Administrators only (the audit APIs enforce tenant:admin as well).
   settingsPage('audit', 'settings-audit', () => ({
-    auditEndpoints: '/api/v1/identity/audit,/api/v1/system/audit,/api/v1/procurement/audit',
+    auditEndpoints: '/api/v1/identity/audit,/api/v1/system/audit,/api/v1/procurement/audit,/api/v1/operations/audit',
   }));
   settingsPage('advanced', 'settings-advanced', () => ({}));
 

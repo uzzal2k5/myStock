@@ -184,6 +184,85 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/system/integrations:
+    get:
+      tags:
+      - system
+      summary: List Integrations
+      operationId: list_integrations_api_v1_system_integrations_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationsResponse'
+  /api/v1/system/integrations/{key}/test:
+    post:
+      tags:
+      - system
+      summary: Test Integration
+      operationId: test_integration_api_v1_system_integrations__key__test_post
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z_]{1,30}$
+          title: Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntegrationValues'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationTestResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/system/integrations/{key}:
+    put:
+      tags:
+      - system
+      summary: Save Integration
+      operationId: save_integration_api_v1_system_integrations__key__put
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z_]{1,30}$
+          title: Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntegrationValues'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationSaveResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/system/me/smtp:
     get:
       tags:
@@ -324,6 +403,21 @@ components:
           - type: string
           - type: 'null'
           title: Actor Email
+        source_ip:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Ip
+        user_agent:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User Agent
+        correlation_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Correlation Id
         created_at:
           type: string
           format: date-time
@@ -374,6 +468,111 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    IntegrationSaveResponse:
+      properties:
+        integration:
+          $ref: '#/components/schemas/IntegrationStatusResponse'
+        test:
+          anyOf:
+          - $ref: '#/components/schemas/IntegrationTestResult'
+          - type: 'null'
+      type: object
+      required:
+      - integration
+      title: IntegrationSaveResponse
+    IntegrationStatusResponse:
+      properties:
+        key:
+          type: string
+          title: Key
+        title:
+          type: string
+          title: Title
+        summary:
+          type: string
+          title: Summary
+        enabled:
+          type: boolean
+          title: Enabled
+        configured:
+          type: boolean
+          title: Configured
+        values:
+          additionalProperties:
+            type: string
+          type: object
+          title: Values
+      type: object
+      required:
+      - key
+      - title
+      - summary
+      - enabled
+      - configured
+      - values
+      title: IntegrationStatusResponse
+    IntegrationTestResult:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+        summary:
+          type: string
+          title: Summary
+        steps:
+          items:
+            $ref: '#/components/schemas/IntegrationTestStep'
+          type: array
+          title: Steps
+      type: object
+      required:
+      - ok
+      - summary
+      - steps
+      title: IntegrationTestResult
+    IntegrationTestStep:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - ok
+      - message
+      title: IntegrationTestStep
+    IntegrationValues:
+      properties:
+        values:
+          additionalProperties:
+            type: string
+          type: object
+          maxProperties: 30
+          title: Values
+      additionalProperties: false
+      type: object
+      title: IntegrationValues
+      description: A meeting client form. Blank (or masked) secrets keep the stored
+        value; other blank values clear it.
+    IntegrationsResponse:
+      properties:
+        directory_method:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Directory Method
+        items:
+          items:
+            $ref: '#/components/schemas/IntegrationStatusResponse'
+          type: array
+          title: Items
+      type: object
+      required:
+      - directory_method
+      - items
+      title: IntegrationsResponse
     MySmtpResponse:
       properties:
         allowed:

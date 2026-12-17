@@ -6,6 +6,8 @@ const { Readable } = require('node:stream');
 const DROP_REQUEST_HEADERS = new Set([
   'host', 'connection', 'cookie', 'authorization', 'x-tenant-id', 'x-internal-token',
   'x-platform-admin-key', 'x-csrf-token', 'content-length', 'transfer-encoding', 'keep-alive', 'upgrade',
+  // Set by the BFF itself below, so a browser cannot choose the IP address that the audit log records.
+  'x-forwarded-for', 'x-real-ip', 'forwarded',
 ]);
 const FORWARD_RESPONSE_HEADERS = [
   'content-type', 'content-disposition', 'cache-control', 'x-correlation-id', 'retry-after',
@@ -31,6 +33,7 @@ function createApiProxy(config) {
     }
     headers.authorization = `Bearer ${req.session.auth.accessToken}`;
     headers['x-tenant-id'] = req.session.auth.tenantId;
+    if (req.ip) headers['x-forwarded-for'] = req.ip;
     if (req.correlationId) headers['x-correlation-id'] = req.correlationId;
 
     const hasBody = !['GET', 'HEAD'].includes(req.method);
