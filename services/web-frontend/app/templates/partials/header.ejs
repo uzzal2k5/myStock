@@ -5,46 +5,147 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="<%= csrfToken %>">
   <meta name="theme-color" content="<%= theme === 'light' ? '#f4f6fb' : '#070b16' %>">
+  <meta name="application-name" content="myStock">
+  <meta name="apple-mobile-web-app-title" content="myStock">
   <title><%= typeof title !== 'undefined' ? title + ' · ' : '' %>myStock</title>
-  <link rel="icon" type="image/svg+xml" href="<%= asset('img/logo.svg') %>">
+  <link rel="icon" type="image/svg+xml" href="<%= asset('img/favicon.svg') %>">
+  <link rel="icon" type="image/png" sizes="32x32" href="<%= asset('img/favicon-32.png') %>">
+  <link rel="icon" type="image/png" sizes="16x16" href="<%= asset('img/favicon-16.png') %>">
+  <link rel="apple-touch-icon" sizes="180x180" href="<%= asset('img/apple-touch-icon.png') %>">
+  <link rel="manifest" href="<%= asset('site.webmanifest') %>">
   <link rel="stylesheet" href="<%= asset('css/app.css') %>">
   <script src="<%= asset('js/app.js') %>" defer></script>
+  <% if (auth) { %><script src="<%= asset('js/chrome.js') %>" defer></script><% } %>
   <% if (typeof scripts !== 'undefined') { for (const s of scripts) { %><script src="<%= s %>" defer></script>
   <% } } %>
 </head>
 <body class="<%= auth ? '' : 'bare-body' %>">
 <div class="backdrop" aria-hidden="true"></div>
 <% if (auth) { %>
+<%
+  const isActive = (key) => typeof active !== 'undefined' && active === key;
+  const roleLabel = auth.tenantRole === 'tenant_admin' ? 'Tenant Administrator' : (auth.role || 'Tenant User');
+  const displayName = auth.fullName || auth.email || 'Signed in';
+  const initials = (displayName.match(/[A-Za-z0-9]/g) ? displayName.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0)).join('') : '?').toUpperCase();
+  const METHOD = { local: 'Local (portal password)', ad: 'Microsoft Active Directory', ldap: 'LDAP', sso: 'Single sign-on' };
+%>
 <header class="topbar">
-  <a class="brand" href="/" aria-label="myStock home">
+  <button type="button" class="brand" data-about-open aria-haspopup="dialog" aria-controls="about-dialog" title="About myStock">
     <img src="<%= asset('img/logo.svg') %>" alt="" width="28" height="28"><span>my<b>Stock</b></span>
-  </a>
+  </button>
   <form class="search" action="/search" method="get" role="search">
     <input type="search" name="q" placeholder="Search assets, emails, tasks…" aria-label="Search">
   </form>
-  <span class="who" title="Tenant ID: <%= auth.tenant %>"><span class="avatar" aria-hidden="true"><%= (auth.email || '?').charAt(0).toUpperCase() %></span><%= auth.email %> · <%= auth.tenantRole === 'tenant_admin' ? 'Tenant Administrator' : (auth.role || 'Tenant User') %><% if (auth.tenant) { %> · <span class="tenant-chip"><%= auth.tenantName || auth.tenant %></span><% } %></span>
-  <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch between dark and light mode" title="Switch between dark and light mode"><span class="when-dark" aria-hidden="true">☀</span><span class="when-light" aria-hidden="true">☾</span></button>
-  <form action="/logout" method="post">
-    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <button type="submit" class="link">Sign out</button>
-  </form>
+  <div class="top-actions" data-poll-seconds="<%= notificationPollSeconds %>">
+    <% if (auth.tenant) { %><span class="tenant-chip" title="Tenant ID: <%= auth.tenant %>"><%= auth.tenantName || auth.tenant %></span><% } %>
+    <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch between dark and light mode" title="Switch between dark and light mode"><span class="when-dark" aria-hidden="true">☀</span><span class="when-light" aria-hidden="true">☾</span></button>
+
+    <div class="menu-wrap" data-menu="notifications">
+      <button type="button" class="top-icon" data-menu-button aria-expanded="false" aria-controls="notif-panel" aria-label="Notifications" title="Notifications">
+        <%- icon('bell') %><span class="count-badge" data-notif-badge hidden></span>
+      </button>
+      <section class="menu-panel notif-panel" id="notif-panel" data-menu-panel role="dialog" aria-label="Notifications" hidden>
+        <div class="menu-head">
+          <h2>Notifications <span class="muted small" data-notif-summary></span></h2>
+          <button type="button" class="link small" data-notif-read-all><%- icon('checks') %> Mark all read</button>
+        </div>
+        <div class="seg" role="tablist" aria-label="Show">
+          <button type="button" role="tab" aria-selected="true" data-notif-filter="all">All</button>
+          <button type="button" role="tab" aria-selected="false" data-notif-filter="unread">Unread</button>
+        </div>
+        <ul class="notif-list" data-notif-list aria-live="polite"></ul>
+        <p class="notif-empty muted small" data-notif-empty hidden>You're all caught up.</p>
+        <p class="error small" role="alert" data-notif-error hidden></p>
+        <div class="menu-foot">
+          <button type="button" class="link small" data-notif-more hidden>Show more</button>
+          <button type="button" class="link small" data-notif-clear title="Hide notifications you have already read">Clear read</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="menu-wrap" data-menu="profile">
+      <button type="button" class="profile-btn" data-menu-button aria-expanded="false" aria-controls="profile-panel" title="Your profile">
+        <span class="avatar" aria-hidden="true"><%= initials %></span>
+        <span class="profile-name"><%= displayName %></span>
+        <span class="chev" aria-hidden="true"><%- icon('chevron') %></span>
+      </button>
+      <section class="menu-panel profile-panel" id="profile-panel" data-menu-panel role="dialog" aria-label="Your profile" hidden data-profile-api="/api/v1/identity/me">
+        <div class="profile-card">
+          <span class="avatar lg" aria-hidden="true"><%= initials %></span>
+          <div>
+            <strong data-me="full_name"><%= auth.fullName || '—' %></strong>
+            <span class="muted small" data-me="email"><%= auth.email %></span>
+          </div>
+        </div>
+        <dl class="facts profile-facts">
+          <dt>Full name</dt><dd data-me="full_name"><%= auth.fullName || '—' %></dd>
+          <dt>Username</dt><dd data-me="username"><%= (auth.email || '').split('@')[0] %></dd>
+          <dt>Email address</dt><dd data-me="email"><%= auth.email %></dd>
+          <dt>Assigned role</dt><dd data-me="role_label"><%= roleLabel %></dd>
+          <dt>Authentication</dt><dd data-me="auth_label"><%= METHOD[auth.authProvider] || METHOD.local %></dd>
+          <dt>Organisation</dt><dd><%= auth.tenantName || auth.tenant %> <span class="muted small">(<%= auth.tenant %>)</span></dd>
+        </dl>
+        <nav class="menu-links" aria-label="Profile">
+          <a href="/settings/smtp"><%- icon('mail') %> My mail settings</a>
+          <a href="/settings"><%- icon('settings') %> Settings</a>
+        </nav>
+        <form action="/logout" method="post" class="menu-signout">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="danger wide"><%- icon('logout') %> Sign out</button>
+        </form>
+      </section>
+    </div>
+  </div>
 </header>
-<nav class="sidebar">
-  <a href="/" class="<%= typeof active !== 'undefined' && active === 'dashboard' ? 'active' : '' %>">Dashboard</a>
+<nav class="sidebar" aria-label="Main">
+  <a href="/" class="<%= isActive('dashboard') ? 'active' : '' %>"><%- icon('dashboard', 'ico nav-ico') %><span>Dashboard</span></a>
   <% for (const [key, mod] of Object.entries(modules)) { if (can(mod.permission)) { %>
-    <a href="/modules/<%= key %>" class="<%= typeof active !== 'undefined' && active === key ? 'active' : '' %>"><%= mod.title %></a>
+    <a href="/modules/<%= key %>" class="<%= isActive(key) ? 'active' : '' %>"><%- icon(mod.icon || 'box', 'ico nav-ico') %><span><%= mod.title %></span></a>
   <% } } %>
-  <% if (can('email:read')) { %><a href="/mailbox" class="<%= typeof active !== 'undefined' && active === 'mailbox' ? 'active' : '' %>">Mailbox</a><% } %>
-  <% if (can('users:read')) { %><a href="/users" class="<%= typeof active !== 'undefined' && active === 'users' ? 'active' : '' %>">Users &amp; roles</a><% } %>
+  <% if (can('email:read')) { %><a href="/mailbox" class="<%= isActive('mailbox') ? 'active' : '' %>"><%- icon('mail', 'ico nav-ico') %><span>Mailbox</span></a><% } %>
+  <% if (can('users:read')) { %><a href="/users" class="<%= isActive('users') ? 'active' : '' %>"><%- icon('users', 'ico nav-ico') %><span>Users &amp; roles</span></a><% } %>
   <% const onSettings = typeof active !== 'undefined' && String(active).startsWith('settings'); %>
-  <a href="/settings" class="nav-parent<%= onSettings ? ' open' : '' %><%= onSettings && active === 'settings' ? ' active' : '' %>">Settings</a>
-  <div class="subnav" aria-label="Settings">
-    <% for (const sec of settingsSections) { if (sec.key !== 'general' && (!sec.permission || can(sec.permission))) { %>
-      <a href="<%= sec.path %>" class="<%= typeof active !== 'undefined' && active === 'settings:' + sec.key ? 'active' : '' %>"><%= sec.title %></a>
+  <button type="button" class="nav-parent<%= onSettings ? ' current' : '' %>" data-nav-toggle="settings" aria-expanded="<%= onSettings ? 'true' : 'false' %>" aria-controls="settings-subnav">
+    <%- icon('settings', 'ico nav-ico') %><span>Settings</span><span class="chev" aria-hidden="true"><%- icon('chevron') %></span>
+  </button>
+  <div class="subnav" id="settings-subnav" role="group" aria-label="Settings" <%= onSettings ? '' : 'hidden' %>>
+    <% for (const sec of settingsSections) { if (!sec.permission || can(sec.permission)) {
+         const key = sec.key === 'general' ? 'settings' : 'settings:' + sec.key; %>
+      <a href="<%= sec.path %>" class="<%= isActive(key) ? 'active' : '' %>"<%- isActive(key) ? ' aria-current="page"' : '' %>><%- icon(sec.icon || 'sliders', 'ico nav-ico') %><span><%= sec.title %></span></a>
     <% } } %>
   </div>
 </nav>
+
+<dialog class="vault-dialog about-dialog" id="about-dialog" aria-labelledby="about-title">
+  <button type="button" class="icon-btn about-close" data-about-close aria-label="Close"><%- icon('close') %></button>
+  <div class="about-head">
+    <img src="<%= asset('img/logo.svg') %>" alt="" width="52" height="52">
+    <div>
+      <h2 id="about-title" class="wordmark">my<b>Stock</b></h2>
+      <p class="muted small">Multi-tenant IT inventory and operations platform</p>
+    </div>
+  </div>
+  <p>myStock keeps every server, laptop, licence, domain, certificate and credential your organisation runs in one place, and the work around them: purchasing, tasks, meetings and mail.</p>
+  <h3>Purpose</h3>
+  <p class="muted">Give IT teams one live, trustworthy view of what they own, who uses it and what expires next, while keeping each client organisation's data strictly separate.</p>
+  <h3>Features</h3>
+  <ul class="about-features">
+    <li><%- icon('server') %><span><b>Infrastructure</b> Virtual machines with EDR, antivirus, SIEM and mount points.</span></li>
+    <li><%- icon('laptop') %><span><b>Hardware</b> Laptops, servers and network gear with warranty dates.</span></li>
+    <li><%- icon('key') %><span><b>Licences</b> Seats, costs and renewals, with keys encrypted.</span></li>
+    <li><%- icon('globe') %><span><b>Domains &amp; SSL</b> Expiry tracking with email and in-app alerts.</span></li>
+    <li><%- icon('vault') %><span><b>Vault Service</b> Encrypted credentials, every reveal audited.</span></li>
+    <li><%- icon('cart') %><span><b>Procurement</b> PR/PO tracking with items, history and exports.</span></li>
+    <li><%- icon('tasks') %><span><b>Tasks &amp; meetings</b> Assignments, history and online meeting links.</span></li>
+    <li><%- icon('shield') %><span><b>Security</b> Tenant isolation, role-based access, AD/LDAP/SSO and a full audit log.</span></li>
+  </ul>
+  <div class="dialog-actions">
+    <span class="muted small">Developed by <%= developer.name %></span>
+    <button type="button" class="primary" data-about-close>Close</button>
+  </div>
+</dialog>
 <% } else { %>
 <div class="login-theme"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch between dark and light mode" title="Switch between dark and light mode"><span class="when-dark" aria-hidden="true">☀</span><span class="when-light" aria-hidden="true">☾</span></button></div>
 <% } %>
 <main class="<%= auth ? 'content' : 'content bare' %>">
+<div class="page-body">

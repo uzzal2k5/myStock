@@ -182,6 +182,9 @@ services:
       OPERATIONS_SERVICE_URL: http://operations-service:8005
       COMMUNICATION_SERVICE_URL: http://communication-service:8006
       SYSTEM_SERVICE_URL: http://system-search-gateway:8007
+      # Footer "Developed by PipaOps" link (https or mailto); empty shows the name without a link.
+      PIPAOPS_CONTACT_URL: ${PIPAOPS_CONTACT_URL:-}
+      NOTIFICATION_POLL_SECONDS: ${NOTIFICATION_POLL_SECONDS:-60}
     ports: ["3000:3000"]
     depends_on: [identity-service]
 

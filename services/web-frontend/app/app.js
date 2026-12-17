@@ -67,6 +67,13 @@ function createApp(config, { sessionStore, identityClient } = {}) {
   const assetVersion = hashDirectory(path.join(__dirname, 'static'));
   app.locals.asset = (file) => `/static/${file}?v=${assetVersion}`;
   app.locals.icon = icon;
+  app.locals.developer = config.developer || { name: 'PipaOps', contactUrl: '' };
+  app.locals.notificationPollSeconds = config.notificationPollSeconds || 60;
+  // Browsers ask for /favicon.ico on their own (bookmarks, old browsers): serve the bundled icon.
+  app.get('/favicon.ico', (req, res) => {
+    res.set('cache-control', 'public, max-age=86400');
+    res.type('image/x-icon').sendFile(path.join(__dirname, 'static', 'img', 'favicon.ico'));
+  });
   app.use('/static', (req, res, next) => {
     res.locals.versioned = req.query.v === assetVersion;
     next();
@@ -92,6 +99,7 @@ function createApp(config, { sessionStore, identityClient } = {}) {
     res.locals.settingsSections = SETTINGS_SECTIONS;
     res.locals.auth = null;
     res.locals.can = () => false;
+    res.locals.year = new Date().getFullYear();
     next();
   });
 

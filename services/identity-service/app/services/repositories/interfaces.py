@@ -31,6 +31,13 @@ class TenantRepository(ABC):
     @abstractmethod
     async def list_by_status(self, status: str) -> list[Tenant]: ...
 
+    @abstractmethod
+    async def get_by_domain(self, domain: str) -> Tenant | None: ...
+
+    @abstractmethod
+    async def save_domain(self, tenant: Tenant) -> None:
+        """Persist custom_domain, domain_status, domain_token and the domain timestamps."""
+
 
 class RoleRepository(ABC):
     @abstractmethod

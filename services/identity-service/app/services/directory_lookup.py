@@ -27,6 +27,16 @@ class DirectoryLookup:
             raise NotFoundError("User not found")
         return user
 
+    async def profile(self, tenant_id: uuid.UUID, user_id: uuid.UUID) -> tuple[User, str | None, Tenant]:
+        """The signed-in user's own profile: the user, their role's name and their tenant."""
+        async with self.uow_factory(tenant_id) as uow:
+            user = await uow.users.get(user_id)
+            tenant = await uow.tenants.get(tenant_id)
+            role = await uow.roles.get(user.role_id) if user and user.role_id else None
+        if user is None or tenant is None:
+            raise NotFoundError("User not found")
+        return user, role.name if role else None, tenant
+
     async def active_users(self, tenant_id: uuid.UUID, q: str | None, limit: int) -> list[User]:
         """Active people in the tenant, for pickers in other services (e.g. PR/PO "raised by")."""
         async with self.uow_factory(tenant_id) as uow:

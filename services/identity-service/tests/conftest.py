@@ -98,6 +98,16 @@ class FakeSettingsWriter:
                     conf["enabled"] = "false"
 
 
+class FakeDns:
+    """TXT records the tenant domain verification looks up."""
+
+    def __init__(self):
+        self.txt: dict[str, list[str]] = {}
+
+    async def txt_records(self, name):
+        return list(self.txt.get(name, []))
+
+
 @pytest.fixture(scope="session")
 async def database():
     db = await create_test_database("identity", str(MIGRATIONS))
@@ -119,14 +129,16 @@ async def env(database):
     )
     directory, oidc, config = FakeDirectory(), FakeOidc(), FakeConfig()
     writer = FakeSettingsWriter(config)
+    dns = FakeDns()
     app = create_app(settings, redis=redis, overrides={
-        "directory": directory, "oidc": oidc, "config": config, "settings_writer": writer,
+        "directory": directory, "oidc": oidc, "config": config, "settings_writer": writer, "dns": dns,
         "hasher": PasswordHasher(rounds=4)})
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://identity") as client:
             yield type("Env", (), {"client": client, "app": app, "redis": redis, "directory": directory,
-                                   "oidc": oidc, "config": config, "writer": writer, "db": database})
+                                   "oidc": oidc, "config": config, "writer": writer, "db": database,
+                                   "dns": dns})
 
 
 @pytest.fixture

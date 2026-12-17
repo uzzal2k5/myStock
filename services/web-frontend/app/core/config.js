@@ -11,6 +11,19 @@ const SERVICES = {
   system: 'SYSTEM_SERVICE_URL',
 };
 
+// Footer "Developed by PipaOps" link. Only http(s) and mailto addresses are accepted; anything else
+// (or nothing) leaves the name as plain text.
+function contactUrl(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  try {
+    const url = new URL(value);
+    return ['https:', 'http:', 'mailto:'].includes(url.protocol) ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
 function loadConfig(env = process.env) {
   const missing = [];
   const services = {};
@@ -31,8 +44,13 @@ function loadConfig(env = process.env) {
     sessionMaxAgeMs: Number(env.SESSION_MAX_AGE_SECONDS || 8 * 3600) * 1000,
     dashboardPollSeconds: Number(env.DASHBOARD_POLL_SECONDS || 30),
     upstreamTimeoutMs: Number(env.UPSTREAM_TIMEOUT_MS || 30000),
+    notificationPollSeconds: Math.max(15, Number(env.NOTIFICATION_POLL_SECONDS || 60)),
+    developer: {
+      name: (env.DEVELOPER_NAME || 'PipaOps').trim().slice(0, 60),
+      contactUrl: contactUrl(env.PIPAOPS_CONTACT_URL),
+    },
     services,
   };
 }
 
-module.exports = { loadConfig, SERVICES };
+module.exports = { loadConfig, SERVICES, contactUrl };

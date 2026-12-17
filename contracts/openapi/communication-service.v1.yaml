@@ -221,6 +221,169 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AlertRunResponse'
+  /api/v1/communications/notifications:
+    get:
+      tags:
+      - communications
+      summary: List Notifications
+      operationId: list_notifications_api_v1_communications_notifications_get
+      parameters:
+      - name: unread_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Unread Only
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/communications/notifications/unread-count:
+    get:
+      tags:
+      - communications
+      summary: Unread Count
+      operationId: unread_count_api_v1_communications_notifications_unread_count_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCountResponse'
+  /api/v1/communications/notifications/read:
+    post:
+      tags:
+      - communications
+      summary: Mark Read
+      operationId: mark_read_api_v1_communications_notifications_read_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationIdsRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationChangeResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/communications/notifications/unread:
+    post:
+      tags:
+      - communications
+      summary: Mark Unread
+      operationId: mark_unread_api_v1_communications_notifications_unread_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationIdsRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationChangeResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/communications/notifications/dismiss:
+    post:
+      tags:
+      - communications
+      summary: Dismiss
+      operationId: dismiss_api_v1_communications_notifications_dismiss_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationIdsRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationChangeResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/communications/notifications/{notification_id}:
+    delete:
+      tags:
+      - communications
+      summary: Dismiss One
+      operationId: dismiss_one_api_v1_communications_notifications__notification_id__delete
+      parameters:
+      - name: notification_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notification Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationChangeResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
     AlertRunResponse:
@@ -515,6 +678,120 @@ components:
       - meetings
       - alerts
       title: LinkedModule
+    NotificationChangeResponse:
+      properties:
+        changed:
+          type: integer
+          title: Changed
+        unread:
+          type: integer
+          title: Unread
+      type: object
+      required:
+      - changed
+      - unread
+      title: NotificationChangeResponse
+    NotificationIdsRequest:
+      properties:
+        ids:
+          anyOf:
+          - items:
+              type: string
+              format: uuid
+            type: array
+            maxItems: 200
+          - type: 'null'
+          title: Ids
+        read_only:
+          type: boolean
+          title: Read Only
+          description: 'Dismiss only: hide only notifications already read'
+          default: false
+      type: object
+      title: NotificationIdsRequest
+      description: Notifications to change; omit ids (or send null) for all of the
+        caller's visible notifications.
+    NotificationPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/NotificationResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        unread:
+          type: integer
+          title: Unread
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - unread
+      - page
+      - limit
+      - pages
+      title: NotificationPage
+    NotificationResponse:
+      properties:
+        notification_id:
+          type: string
+          format: uuid
+          title: Notification Id
+        category:
+          type: string
+          title: Category
+        severity:
+          type: string
+          title: Severity
+        title:
+          type: string
+          title: Title
+        body:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Body
+        link:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Link
+        is_read:
+          type: boolean
+          title: Is Read
+        read_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Read At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - notification_id
+      - category
+      - severity
+      - title
+      - body
+      - link
+      - is_read
+      - read_at
+      - created_at
+      title: NotificationResponse
     SyncInboxResponse:
       properties:
         fetched:
@@ -536,6 +813,15 @@ components:
       - duplicates
       - synced_at
       title: SyncInboxResponse
+    UnreadCountResponse:
+      properties:
+        unread:
+          type: integer
+          title: Unread
+      type: object
+      required:
+      - unread
+      title: UnreadCountResponse
     ValidationError:
       properties:
         loc:

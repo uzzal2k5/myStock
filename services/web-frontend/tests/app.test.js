@@ -29,6 +29,10 @@ before(async () => {
         res.writeHead(status, { 'content-type': 'application/json', ...headers });
         return res.end(JSON.stringify(data));
       };
+      if (req.url.startsWith('/api/v1/identity/auth/domain-tenant')) {
+        const domain = new URL(req.url, 'http://x').searchParams.get('domain');
+        return domain === 'inventory.acme.example' ? json(200, { tenant: 'acme-corp' }) : json(404, { detail: 'No' });
+      }
       if (req.url.startsWith('/api/v1/identity/auth/methods')) {
         const tenant = new URL(req.url, 'http://x').searchParams.get('tenant');
         if (tenant === 'sso-corp') return json(200, { method: 'sso', label: 'Okta', sso_provider: 'okta' });
@@ -76,8 +80,8 @@ before(async () => {
         return res.end(JSON.stringify({
           access_token: fakeJwt(perms), refresh_token: 'r'.repeat(40), token_type: 'bearer', expires_in: 900,
           user: { user_id: USER, tenant_id: TENANT, tenant: 'acme-corp', tenant_name: 'Acme Corp', email,
-                  role: admin ? 'Tenant Administrator' : 'Tenant User',
-                  tenant_role: admin ? 'tenant_admin' : 'tenant_user' },
+                  role: admin ? 'Tenant Administrator' : 'Tenant User', full_name: admin ? 'Sarah Jenkins' : null,
+                  auth_provider: admin ? 'local' : 'ldap', tenant_role: admin ? 'tenant_admin' : 'tenant_user' },
         }));
       }
       res.writeHead(200, { 'content-type': 'application/json', 'set-cookie': 'leak=1' });
@@ -85,7 +89,7 @@ before(async () => {
     });
   });
   upstreamUrl = `http://127.0.0.1:${upstream.address().port}`;
-  const env = { SESSION_SECRET: 'x'.repeat(40), COOKIE_SECURE: 'false' };
+  const env = { SESSION_SECRET: 'x'.repeat(40), COOKIE_SECURE: 'false', PIPAOPS_CONTACT_URL: 'https://pipaops.example.test/contact' };
   for (const key of ['IDENTITY', 'INVENTORY', 'VAULT', 'PROCUREMENT', 'OPERATIONS', 'COMMUNICATION', 'SYSTEM']) {
     env[`${key}_SERVICE_URL`] = upstreamUrl;
   }
@@ -369,7 +373,7 @@ test('sign-in takes the plain-text Tenant ID and sends it to the identity servic
     assert.equal(r.status, 400, bad);
   }
   const home = await (await agent.req('/')).text();
-  assert.match(home, /class="tenant-chip">Acme Corp</);
+  assert.match(home, /class="tenant-chip" title="Tenant ID: acme-corp">Acme Corp</);
 });
 
 test('settings pages: sign-in, SMTP, audit each on their own page, admin-only where needed', async () => {
@@ -414,7 +418,7 @@ test('settings pages: sign-in, SMTP, audit each on their own page, admin-only wh
   for (const shown of ['id="audit-dialog"', 'data-ad="changes"', 'Source IP', '<option value="operations">Tasks</option>']) {
     assert.ok(audit.includes(shown), shown);
   }
-  assert.match(audit, /<a href="\/settings\/audit" class="active">Audit log<\/a>/);
+  assert.match(audit, /<a href="\/settings\/audit" class="active" aria-current="page"><svg[^]*?<span>Audit log<\/span><\/a>/);
   assert.equal((await admin.req('/static/js/tenant-admin.js')).status, 200);
 });
 
@@ -506,7 +510,7 @@ test('single sign-on round trip through the identity provider', async () => {
   assert.equal(done.status, 302);
   assert.equal(done.headers.get('location'), '/');
   const home = await (await agent.req('/')).text();
-  assert.match(home, /class="tenant-chip">SSO Corp</);
+  assert.match(home, /class="tenant-chip" title="Tenant ID: sso-corp">SSO Corp</);
 });
 
 
@@ -530,7 +534,7 @@ test('meeting clients page is for Tenant Administrators only', async () => {
   const res = await admin.req('/settings/meeting-clients');
   assert.equal(res.status, 200);
   const html = await res.text();
-  assert.match(html, /<a href="\/settings\/meeting-clients" class="active">Meeting clients<\/a>/);
+  assert.match(html, /<a href="\/settings\/meeting-clients" class="active" aria-current="page"><svg[^]*?<span>Meeting clients<\/span><\/a>/);
   assert.match(html, /id="meeting-clients" data-endpoint="\/api\/v1\/system\/integrations"/);
   for (const key of ['teams', 'google_meet', 'zoom', 'slack', 'calendar']) {
     assert.ok(html.includes(`<details class="signin-panel" data-integration="${key}" name="meeting-client">`), key);
@@ -568,7 +572,7 @@ test('mailbox uses the standard layout and its permissions', async () => {
   const html = await (await writer.req('/mailbox')).text();
   assert.match(html, /id="mailbox" class="split collapsed" data-split/);
   assert.match(html, /Compose new email/);
-  assert.match(html, /<a href="\/mailbox" class="active">Mailbox<\/a>/);
+  assert.match(html, /<a href="\/mailbox" class="active"><svg[^]*?<span>Mailbox<\/span><\/a>/);
   assert.match(html, /id="mail-dialog"/);
   const reader = new Agent();
   await reader.login('correct-horse', 'mail-ro@acme.com');
@@ -604,4 +608,106 @@ test('the proxy sends one client IP (from the trusted hop), never the browser-su
   seen.length = 0;
   await agent.req('/api/v1/inventory/vms');
   assert.match(seen.at(-1).headers['x-forwarded-for'], /127\.0\.0\.1/);
+});
+
+test('every signed-in page has the chrome: About, bell, profile panel, collapsible Settings and the footer', async () => {
+  const admin = new Agent();
+  await admin.login('correct-horse', 'admin@acme.com');
+  const html = await (await admin.req('/modules/vms')).text();
+  // MyStock opens the About dialog
+  assert.match(html, /<button type="button" class="brand" data-about-open aria-haspopup="dialog" aria-controls="about-dialog"/);
+  assert.match(html, /<dialog class="vault-dialog about-dialog" id="about-dialog"/);
+  assert.match(html, /data-about-close>Close<\/button>/);
+  // notification bell with its unread badge and panel
+  assert.match(html, /aria-controls="notif-panel" aria-label="Notifications"/);
+  assert.match(html, /class="count-badge" data-notif-badge hidden/);
+  assert.match(html, /data-notif-read-all/);
+  assert.match(html, /data-poll-seconds="60"/);
+  // profile: name, details and Sign out
+  assert.match(html, /<span class="profile-name">Sarah Jenkins<\/span>/);
+  for (const shown of ['<dt>Full name</dt>', '<dt>Username</dt><dd data-me="username">admin</dd>',
+    '<dt>Email address</dt><dd data-me="email">admin@acme.com</dd>', '<dd data-me="role_label">Tenant Administrator</dd>',
+    '<dd data-me="auth_label">Local (portal password)</dd>', 'data-profile-api="/api/v1/identity/me"']) {
+    assert.ok(html.includes(shown), shown);
+  }
+  assert.match(html, /<form action="\/logout" method="post" class="menu-signout">/);
+  // Settings collapses (closed away from Settings, open on a Settings page) and lists General first, with icons
+  assert.match(html, /class="nav-parent" data-nav-toggle="settings" aria-expanded="false" aria-controls="settings-subnav"/);
+  assert.match(html, /id="settings-subnav" role="group" aria-label="Settings" hidden>/);
+  assert.match(html, /<a href="\/modules\/vms" class="active"><svg class="ico nav-ico"/);
+  const settings = await (await admin.req('/settings')).text();
+  assert.match(settings, /class="nav-parent current" data-nav-toggle="settings" aria-expanded="true"/);
+  assert.match(settings, /<a href="\/settings" class="active" aria-current="page"><svg[^]*?<span>General<\/span>/);
+  // footer with the developer link from configuration
+  const year = new Date().getFullYear();
+  assert.ok(html.includes(`© ${year} myStock. All rights reserved.`));
+  assert.match(html, /<a href="https:\/\/pipaops\.example\.test\/contact" target="_blank" rel="noopener noreferrer"[^>]*>PipaOps/);
+  assert.match(html, /src="\/static\/js\/chrome\.js\?v=[0-9a-f]{12}"/);
+  // the sign-in page has the footer but none of the signed-in chrome
+  const login = await (await new Agent().req('/login')).text();
+  assert.match(login, /class="app-footer"/);
+  assert.doesNotMatch(login, /data-notif-badge|chrome\.js|about-dialog/);
+  // a directory user sees their sign-in method
+  const user = new Agent();
+  await user.login();
+  assert.match(await (await user.req('/')).text(), /<dd data-me="auth_label">LDAP<\/dd>/);
+});
+
+test('favicon: SVG, PNGs, ICO and the web manifest are served', async () => {
+  const agent = new Agent();
+  const login = await (await agent.req('/login')).text();
+  for (const re of [/rel="icon" type="image\/svg\+xml" href="\/static\/img\/favicon\.svg\?v=/, /rel="apple-touch-icon" sizes="180x180"/,
+    /rel="manifest" href="\/static\/site\.webmanifest\?v=/]) assert.match(login, re);
+  const ico = await agent.req('/favicon.ico');
+  assert.equal(ico.status, 200);
+  assert.equal(ico.headers.get('content-type'), 'image/x-icon');
+  for (const file of ['img/favicon.svg', 'img/favicon-32.png', 'img/favicon-16.png', 'img/apple-touch-icon.png', 'img/icon-192.png', 'img/icon-512.png']) {
+    assert.equal((await agent.req(`/static/${file}`)).status, 200, file);
+  }
+  const manifest = await (await agent.req('/static/site.webmanifest')).json();
+  assert.equal(manifest.name, 'myStock');
+});
+
+test('developer contact link only accepts http(s) and mailto addresses', () => {
+  const { contactUrl } = require('../app/core/config');
+  assert.equal(contactUrl('https://pipaops.example.test/contact'), 'https://pipaops.example.test/contact');
+  assert.equal(contactUrl('mailto:hello@pipaops.example.test'), 'mailto:hello@pipaops.example.test');
+  for (const bad of ['javascript:alert(1)', 'not a url', '', undefined]) assert.equal(contactUrl(bad), '', String(bad));
+  const env = { SESSION_SECRET: 'x'.repeat(40) };
+  for (const key of ['IDENTITY', 'INVENTORY', 'VAULT', 'PROCUREMENT', 'OPERATIONS', 'COMMUNICATION', 'SYSTEM']) env[`${key}_SERVICE_URL`] = 'http://svc';
+  assert.deepEqual(loadConfig(env).developer, { name: 'PipaOps', contactUrl: '' });
+  assert.equal(loadConfig({ ...env, NOTIFICATION_POLL_SECONDS: '1' }).notificationPollSeconds, 15);
+});
+
+test('Personalize Tenant Domain: everyone can view it, only Tenant Administrators get the controls', async () => {
+  const admin = new Agent();
+  await admin.login('correct-horse', 'admin@acme.com');
+  const html = await (await admin.req('/settings/domain')).text();
+  assert.match(html, /id="tenant-domain" data-endpoint="\/api\/v1\/identity\/tenant\/domain" data-admin="true"/);
+  for (const shown of ['id="domain-form"', 'id="domain-confirm"', 'data-dom-remove', 'data-dom-verify', 'name="confirm" required']) {
+    assert.ok(html.includes(shown), shown);
+  }
+  assert.match(html, /<a href="\/settings\/domain" class="active" aria-current="page"><svg[^]*?<span>Personalize Tenant Domain<\/span>/);
+  assert.match(html, /src="\/static\/js\/tenant-domain\.js\?v=[0-9a-f]{12}"/);
+
+  const user = new Agent();
+  await user.login();
+  const page = await (await user.req('/settings/domain')).text();
+  assert.match(page, /data-admin="false"/);
+  assert.match(page, /Only Tenant Administrators can change the portal domain/);
+  assert.doesNotMatch(page, /id="domain-form"|id="domain-confirm"/);
+});
+
+test('the sign-in page fills in the Tenant ID on a verified personal domain', async () => {
+  const get = (host) => new Promise((resolve, reject) => {
+    const r = http.get({ host: '127.0.0.1', port: server.address().port, path: '/login', headers: { host } }, (res) => {
+      let body = '';
+      res.on('data', (c) => { body += c; });
+      res.on('end', () => resolve(body));
+    });
+    r.on('error', reject);
+  });
+  assert.match(await get('inventory.acme.example'), /name="tenant" required value="acme-corp"/);
+  assert.match(await get('other.example'), /name="tenant" required value=""/);
+  assert.match(await get('localhost'), /name="tenant" required value=""/);
 });

@@ -34,6 +34,8 @@ function storeTokens(session, tokenResponse) {
     tenantRole: tokenResponse.user.tenant_role || claims.tenant_role || 'tenant_user',
     userId: tokenResponse.user.user_id,
     email: tokenResponse.user.email,
+    fullName: tokenResponse.user.full_name || '',
+    authProvider: tokenResponse.user.auth_provider || 'local',
     role: tokenResponse.user.role,
     permissions: Array.isArray(claims.permissions) ? claims.permissions : [],
   };

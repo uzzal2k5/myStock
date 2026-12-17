@@ -36,6 +36,12 @@ class Tenant:
     tenant_id: uuid.UUID = field(default_factory=uuid.uuid4)
     status: str = "active"
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    # Personalised portal domain (models/tenant_domain.py); status none | pending | verified.
+    custom_domain: str | None = None
+    domain_status: str = "none"
+    domain_token: str | None = None
+    domain_updated_at: datetime | None = None
+    domain_verified_at: datetime | None = None
 
     def __post_init__(self) -> None:
         self.slug = validate_slug(self.slug)

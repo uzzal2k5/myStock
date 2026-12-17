@@ -12,19 +12,32 @@ from redis.asyncio import Redis
 from app.models.email_enums import EmailCategory, LinkedModule
 from app.services.ports import DirectoryClient, InventoryClient, TenantSettings
 from app.services.mailbox import Mailbox
+from app.services.notification_center import NotificationCenter
+from app.models.notification import NotificationCategory, Severity
 
 logger = logging.getLogger(__name__)
 
 
 class TaskAssignmentNotifier:
-    def __init__(self, mailbox: Mailbox, directory: DirectoryClient):
+    def __init__(self, mailbox: Mailbox, directory: DirectoryClient, center: NotificationCenter | None = None):
         self.mailbox = mailbox
         self.directory = directory
+        self.center = center
 
     async def handle(self, tenant_id: uuid.UUID, payload: dict[str, Any]) -> bool:
         assignee = payload.get("assigned_to")
         if not assignee:
             return False
+        if self.center is not None:
+            # In-app first: the bell works even when the person has no mailbox or SMTP is down.
+            title = str(payload.get("title") or "Task")
+            priority = payload.get("priority")
+            await self.center.notify(
+                tenant_id, [uuid.UUID(assignee)], f"Task assigned: {title}"[:250],
+                body=f"Priority {priority}. Due {payload.get('due_date') or 'no due date'}." if priority else None,
+                category=NotificationCategory.TASK.value,
+                severity=Severity.WARNING.value if priority in ("high", "critical") else Severity.INFO.value,
+                link="/modules/tasks")
         email = await self.directory.user_email(tenant_id, uuid.UUID(assignee))
         if not email:
             logger.warning("task_assignee_without_email", extra={"task_id": payload.get("task_id")})
@@ -55,7 +68,9 @@ class ExpirationAlertWorker:
     """Sequence Flow 2: scan each tenant, update the expiring counter, send a deduplicated digest."""
 
     def __init__(self, mailbox: Mailbox, directory: DirectoryClient, inventory: InventoryClient,
-                 settings: TenantSettings, redis: Redis, dedup_seconds: int = 86400):
+                 settings: TenantSettings, redis: Redis, dedup_seconds: int = 86400,
+                 center: NotificationCenter | None = None):
+        self.center = center
         self.mailbox = mailbox
         self.directory = directory
         self.inventory = inventory
@@ -92,4 +107,22 @@ class ExpirationAlertWorker:
         except Exception:
             await self.redis.delete(lock)  # allow a retry on the next run
             raise
+        await self._notify_in_app(tenant_id, recipients, items, days)
         return True
+
+    async def _notify_in_app(self, tenant_id: uuid.UUID, recipients: list[str], items: list[dict], days: int) -> None:
+        """The alert recipients who have a myStock account also see the digest in their notification bell."""
+        if self.center is None:
+            return
+        try:
+            wanted = {r.lower() for r in recipients}
+            users = [uuid.UUID(u["user_id"]) for u in await self.directory.active_users(tenant_id)
+                     if str(u.get("email", "")).lower() in wanted]
+            soonest = min(int(i.get("days_remaining", days)) for i in items)
+            await self.center.notify(
+                tenant_id, users, f"{len(items)} item(s) expire within {days} days",
+                body=", ".join(str(i["title"]) for i in items[:5]) + (" …" if len(items) > 5 else ""),
+                category=NotificationCategory.EXPIRY.value,
+                severity=Severity.CRITICAL.value if soonest <= 7 else Severity.WARNING.value, link="/")
+        except Exception:  # the email already went out; a missing bell entry must not fail the run
+            logger.exception("expiry_in_app_notification_failed", extra={"tenant": str(tenant_id)})

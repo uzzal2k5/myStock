@@ -16,6 +16,7 @@ from tenant_auth import TenantAuth, TokenService
 from tenant_db import Database
 
 from app.core.dependencies import Container
+from app.services.clients.dns_resolver import DnsTxtResolver
 from app.routes.identity_routes import internal_router, router
 from app.services.password_hasher import PasswordHasher
 from app.services.session_service import SessionService
@@ -53,6 +54,7 @@ def create_app(settings: Settings | None = None, *, redis: Redis | None = None, 
             settings_reader=IdentitySettingsReader(config),
             settings_writer=overrides.get("settings_writer") or HttpSettingsWriter(
                 settings.system_service_url, settings.internal_service_token),
+            dns=overrides.get("dns") or DnsTxtResolver(),
         )
         app.state.db, app.state.redis = db, r
         yield

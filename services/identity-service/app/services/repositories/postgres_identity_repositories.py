@@ -25,7 +25,9 @@ from app.models.db.identity_models import AdminAuditModel, RoleModel, TenantMode
 
 def _tenant(m: TenantModel) -> Tenant:
     return Tenant(name=m.name, slug=m.slug, tenant_id=m.tenant_id, status=m.status,
-                  created_at=m.created_at)
+                  created_at=m.created_at, custom_domain=m.custom_domain, domain_status=m.domain_status or "none",
+                  domain_token=m.domain_token, domain_updated_at=m.domain_updated_at,
+                  domain_verified_at=m.domain_verified_at)
 
 
 def _role(m: RoleModel) -> Role:
@@ -67,6 +69,16 @@ class PostgresTenantRepository(TenantRepository):
     async def list_by_status(self, status: str) -> list[Tenant]:
         rows = await self.s.scalars(select(TenantModel).where(TenantModel.status == status))
         return [_tenant(m) for m in rows]
+
+    async def get_by_domain(self, domain: str) -> Tenant | None:
+        m = await self.s.scalar(select(TenantModel).where(TenantModel.custom_domain == domain))
+        return _tenant(m) if m else None
+
+    async def save_domain(self, tenant: Tenant) -> None:
+        m = await self.s.get(TenantModel, tenant.tenant_id)
+        m.custom_domain, m.domain_status, m.domain_token = tenant.custom_domain, tenant.domain_status, tenant.domain_token
+        m.domain_updated_at, m.domain_verified_at = tenant.domain_updated_at, tenant.domain_verified_at
+        await self.s.flush()
 
 
 class PostgresRoleRepository(RoleRepository):

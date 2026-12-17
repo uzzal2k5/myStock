@@ -10,12 +10,13 @@ from tenant_auth import TokenService
 from tenant_db import Database
 
 from app.services.password_hasher import PasswordHasher
-from app.services.ports import DirectoryAuthenticator, IdentityEventPublisher, OidcClient
+from app.services.ports import DirectoryAuthenticator, DomainTxtResolver, IdentityEventPublisher, OidcClient
 from app.services.session_service import SessionService
 from app.services.authenticate_user import LoginUser, RefreshSession
 from app.services.directory_lookup import DirectoryLookup
 from app.services.manage_roles import RoleAdministration
 from app.services.manage_tenant import TenantAdministration
+from app.services.tenant_domain import TenantDomainAdministration
 from app.services.sign_in_config import SettingsWriter, SignInConfiguration
 from app.services.manage_users import UserAdministration
 from app.services.onboard_tenant import OnboardTenant
@@ -36,6 +37,7 @@ class Container:
     oidc: OidcClient
     settings_reader: IdentitySettingsReader
     settings_writer: SettingsWriter
+    dns: DomainTxtResolver
 
 
 def container(request: Request) -> Container:
@@ -83,6 +85,11 @@ def lookup_uc(request: Request) -> DirectoryLookup:
 
 def tenant_admin_uc(request: Request) -> TenantAdministration:
     return TenantAdministration(uow_factory(container(request).db))
+
+
+def tenant_domain_uc(request: Request) -> TenantDomainAdministration:
+    c = container(request)
+    return TenantDomainAdministration(uow_factory(c.db), c.dns)
 
 
 def sign_in_config_uc(request: Request) -> SignInConfiguration:
