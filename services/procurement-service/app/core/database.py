@@ -6,7 +6,10 @@ from contextlib import AsyncExitStack
 from tenant_db import Database
 
 from app.services.repositories.interfaces import ProcurementUnitOfWork
-from app.services.repositories.postgres_procurement_repository import PostgresProcurementRepository
+from app.services.repositories.postgres_procurement_repository import (
+    PostgresAuditRepository,
+    PostgresRequisitionRepository,
+)
 
 
 class SqlProcurementUnitOfWork(ProcurementUnitOfWork):
@@ -16,7 +19,8 @@ class SqlProcurementUnitOfWork(ProcurementUnitOfWork):
 
     async def __aenter__(self) -> "SqlProcurementUnitOfWork":
         s = await self._stack.enter_async_context(self.db.tenant_session(self.tenant_id))
-        self.records = PostgresProcurementRepository(s, self.tenant_id)
+        self.requisitions = PostgresRequisitionRepository(s, self.tenant_id)
+        self.audit = PostgresAuditRepository(s, self.tenant_id)
         return self
 
     async def __aexit__(self, *exc: object) -> None:

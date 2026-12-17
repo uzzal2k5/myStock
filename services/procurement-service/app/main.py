@@ -18,6 +18,7 @@ from tenant_db import Database
 from app.core.dependencies import Container
 from app.routes.procurement_routes import router
 from app.core.settings import Settings, get_settings
+from app.services.clients.identity_client import HttpPeopleDirectory
 from app.services.clients.inventory_client import HttpInventoryGateway
 from app.services.clients.quote_storage import DynamicPathQuoteStorage
 from app.services.messaging.procurement_effects import RedisProcurementEffects
@@ -41,6 +42,8 @@ def create_app(settings: Settings | None = None, *, redis: Redis | None = None, 
             db=db,
             inventory=overrides.get("inventory") or HttpInventoryGateway(settings.inventory_service_url,
                                                                          settings.internal_service_token),
+            people=overrides.get("people") or HttpPeopleDirectory(settings.identity_service_url,
+                                                                  settings.internal_service_token),
             storage=DynamicPathQuoteStorage(config),
             effects=RedisProcurementEffects(r, EventPublisher(r, settings.service_name)),
             max_upload_bytes=settings.max_upload_bytes)

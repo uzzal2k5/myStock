@@ -63,6 +63,26 @@ function createPagesRouter(config) {
     });
   });
 
+  // Procurement has its own screen: status tracking, collapsible "new PR/PO" panel, records list,
+  // details dialog with items, history and Excel/PDF exports.
+  router.get('/modules/procurement', (req, res) => {
+    const mod = MODULES.procurement;
+    if (!hasPermission(req.session, mod.permission)) {
+      return res.status(403).render('error', { message: 'You do not have access to this module' });
+    }
+    const canReview = hasPermission(req.session, 'procurement:review');
+    const canApprove = hasPermission(req.session, 'procurement:approve');
+    return res.render('procurement', {
+      mod,
+      api: apiBase(mod),
+      canWrite: hasPermission(req.session, 'procurement:write'),
+      canReview,
+      canApprove,
+      canAssign: canReview || canApprove || hasPermission(req.session, 'tenant:admin'),
+      me: { id: req.session.auth.userId, email: req.session.auth.email },
+    });
+  });
+
   router.get('/modules/:module', (req, res) => {
     const mod = MODULES[req.params.module];
     if (!mod) return res.status(404).render('error', { message: 'Module not found' });

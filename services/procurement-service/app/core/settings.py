@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     settings_encryption_key: str = Field(..., description="Fernet key(s) for secret tenant settings")
     system_service_url: str = Field(..., description="Base URL of the System & Search Gateway")
     inventory_service_url: str = Field(..., description="Base URL of the Core Inventory Service")
+    identity_service_url: str = Field(..., description="Base URL of the Identity Service (user directory)")
     max_upload_bytes: int = 20 * 1024 * 1024
     otel_exporter_otlp_endpoint: str | None = None
 

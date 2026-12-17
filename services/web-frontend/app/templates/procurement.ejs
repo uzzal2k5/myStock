@@ -1,0 +1,220 @@
+<%- include('partials/header', { title: mod.title, active: 'procurement', scripts: [asset('js/procurement.js')] }) %>
+<%
+  // Stroke icons cloned by procurement.js (CSP allows no inline script/style; inline SVG markup is fine).
+  const icons = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    chevron: '<path d="M9 6l6 6-6 6"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+    download: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+    check: '<path d="M5 12l5 5L20 7"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/>',
+    file: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/>',
+  };
+  const svg = (name) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icons[name]}</svg>`;
+  const today = new Date().toISOString().slice(0, 10);
+%>
+<% for (const name of Object.keys(icons)) { %><template id="icon-<%= name %>"><%- svg(name) %></template><% } %>
+
+<div class="vault-head">
+  <h1>Procurement (PR/PO)</h1>
+  <p class="muted small">Purchase requisitions and the purchase order raised for each one. A PO always belongs to an approved PR, and every change is recorded in the audit trail.</p>
+</div>
+
+<!-- 1. Status tracking (collapsible) -->
+<details class="card proc-track" id="proc-track" open>
+  <summary><span class="chev"><%- svg('chevron') %></span><h2>PR/PO status tracking</h2><span class="muted small" id="track-total"></span></summary>
+  <div class="track-body">
+    <div class="track-row">
+      <span class="track-label">Purchase requisitions</span>
+      <ol class="pipeline" id="track-pr" aria-label="PR statuses"></ol>
+    </div>
+    <div class="track-row">
+      <span class="track-label">Purchase orders</span>
+      <ol class="pipeline" id="track-po" aria-label="PO statuses"></ol>
+    </div>
+    <p class="muted small track-hint">Click a status to filter the records list.</p>
+  </div>
+</details>
+
+<div id="proc" class="proc-layout<%= canWrite ? ' collapsed' : ' list-only' %>" data-api="/api/v1/procurement"
+     data-can-write="<%= canWrite %>" data-can-review="<%= canReview %>" data-can-approve="<%= canApprove %>"
+     data-can-assign="<%= canAssign %>" data-me-id="<%= me.id %>" data-me-email="<%= me.email %>">
+  <% if (canWrite) { %>
+  <!-- 7. Add new PR/PO: collapsible left panel, collapsed by default -->
+  <section class="card proc-add" aria-labelledby="proc-add-title">
+    <button type="button" class="proc-add-toggle" id="proc-add-toggle" aria-expanded="false" aria-controls="proc-add-body" title="Add new PR/PO">
+      <%- svg('plus') %><span id="proc-add-title">Add new PR/PO</span><span class="chev"><%- svg('chevron') %></span>
+    </button>
+    <div id="proc-add-body" class="proc-add-body" hidden>
+      <div class="seg proc-tabs" role="tablist">
+        <button type="button" role="tab" class="on" data-add-tab="pr" aria-selected="true">New PR</button>
+        <button type="button" role="tab" data-add-tab="po" aria-selected="false">New PO for a PR</button>
+      </div>
+
+      <form id="pr-create" class="vault-form" autocomplete="off" novalidate data-add-pane="pr">
+        <label>Subject name <span class="req">*</span><input name="subject" required maxlength="255" placeholder="e.g. Laptops for new hires"></label>
+        <div class="two">
+          <label>PR number <span class="req">*</span><input name="pr_number" required maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9 ._\/\-]*" placeholder="PR-2026-001" spellcheck="false"></label>
+          <label>PR raising date <span class="req">*</span><input name="pr_date" type="date" required value="<%= today %>" min="2000-01-01"></label>
+        </div>
+        <label>PR raised by<select name="raised_by_id" data-people <%= canAssign ? '' : 'disabled' %>><option value=""><%= me.email %> (me)</option></select></label>
+        <label>Proposed vendor<input name="vendor_name" maxlength="255" placeholder="Optional"></label>
+        <fieldset class="item-rows">
+          <legend>Items</legend>
+          <div data-item-rows></div>
+          <button type="button" class="link" data-add-item-row><%- svg('plus') %> Add item</button>
+        </fieldset>
+        <label>Remarks<textarea name="remarks" rows="2" maxlength="4000" placeholder="Optional"></textarea></label>
+        <label class="inline check"><input type="checkbox" name="submit"> Submit for approval now</label>
+        <div class="vault-actions">
+          <button type="submit" class="primary">Save PR</button>
+          <button type="reset" class="link">Clear</button>
+          <span class="muted small" role="status" data-status></span>
+        </div>
+        <p class="error" role="alert" hidden data-error></p>
+      </form>
+
+      <form id="po-create" class="vault-form" autocomplete="off" novalidate data-add-pane="po" hidden>
+        <label>Purchase requisition <span class="req">*</span>
+          <select name="pr_id" required data-approved-prs><option value="">Select an approved PR…</option></select>
+        </label>
+        <p class="muted small" data-pr-hint>Only approved PRs without a PO are listed.</p>
+        <div class="two">
+          <label>PO number <span class="req">*</span><input name="po_number" required maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9 ._\/\-]*" placeholder="PO-2026-001" spellcheck="false"></label>
+          <label>PO raising date <span class="req">*</span><input name="po_date" type="date" required value="<%= today %>" min="2000-01-01"></label>
+        </div>
+        <label>Vendor name <span class="req">*</span><input name="vendor_name" required maxlength="255"></label>
+        <label>PO raised by<select name="raised_by_id" data-people <%= canAssign ? '' : 'disabled' %>><option value=""><%= me.email %> (me)</option></select></label>
+        <label>Remarks<textarea name="remarks" rows="2" maxlength="4000" placeholder="Optional"></textarea></label>
+        <div class="vault-actions">
+          <button type="submit" class="primary">Save PO</button>
+          <button type="reset" class="link">Clear</button>
+          <span class="muted small" role="status" data-status></span>
+        </div>
+        <p class="error" role="alert" hidden data-error></p>
+      </form>
+    </div>
+  </section>
+  <% } %>
+
+  <!-- 8. Records list -->
+  <section class="card proc-list" aria-labelledby="proc-list-title">
+    <div class="vault-list-head">
+      <h2 id="proc-list-title">PR/PO records <span class="count" id="proc-count"></span></h2>
+      <div class="proc-tools">
+        <label class="vault-search"><span class="sr-only">Search records</span><%- svg('search') %>
+          <input type="search" id="proc-q" placeholder="Search subject, PR/PO no., vendor…" maxlength="100">
+        </label>
+        <label class="sr-only" for="f-pr">PR status</label>
+        <select id="f-pr" class="mini"><option value="">All PR statuses</option></select>
+        <label class="sr-only" for="f-po">PO status</label>
+        <select id="f-po" class="mini"><option value="">All PO statuses</option><option value="none">No PO yet</option></select>
+        <details class="menu" id="export-menu">
+          <summary class="btn-like"><%- svg('download') %> Export</summary>
+          <div class="menu-pop" role="menu">
+            <a role="menuitem" data-export="summary" data-format="xlsx">Summary · Excel (.xlsx)</a>
+            <a role="menuitem" data-export="summary" data-format="pdf">Summary · PDF</a>
+            <a role="menuitem" data-export="detailed" data-format="xlsx">Detailed with items · Excel (.xlsx)</a>
+            <a role="menuitem" data-export="detailed" data-format="pdf">Detailed with items · PDF</a>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div class="proc-cols" aria-hidden="true"><span>Subject name</span><span>PR number</span><span>PR raising date</span><span>PO number</span><span>PO status</span><span></span></div>
+    <ul id="proc-items" class="vault-items"></ul>
+    <p class="muted vault-empty" id="proc-empty" hidden>No PR/PO records match.</p>
+    <div class="vault-pager">
+      <button type="button" class="link" data-action="prev">‹ Prev</button>
+      <span id="page-info" class="muted small"></span>
+      <button type="button" class="link" data-action="next">Next ›</button>
+    </div>
+    <p class="error" id="module-error" role="alert" hidden></p>
+  </section>
+</div>
+
+<div class="toast" id="proc-toast" role="status" aria-live="polite" hidden></div>
+
+<!-- 3.2 Details: summary, PR + PO, items, history -->
+<dialog id="proc-detail" class="vault-dialog wide" aria-labelledby="pd-title">
+  <div class="vd-head">
+    <div class="pd-title-wrap"><h2 id="pd-title"></h2><span class="status-pill" id="pd-overall"></span></div>
+    <div class="pd-head-actions">
+      <a class="btn-like small" id="pd-pdf" download><%- svg('download') %> PDF</a>
+      <a class="btn-like small" id="pd-xlsx" download><%- svg('download') %> Excel</a>
+      <form method="dialog"><button type="submit" class="icon-btn" aria-label="Close" title="Close"><%- svg('close') %></button></form>
+    </div>
+  </div>
+  <ol class="stepper" id="pd-stepper" aria-label="Procurement progress"></ol>
+
+  <div class="seg pd-tabs" role="tablist">
+    <button type="button" role="tab" class="on" data-tab="info" aria-selected="true">Details</button>
+    <button type="button" role="tab" data-tab="items" aria-selected="false">Items <span id="pd-item-count"></span></button>
+    <button type="button" role="tab" data-tab="history" aria-selected="false">History</button>
+  </div>
+
+  <div data-pane="info">
+    <div class="pd-grid">
+      <section class="pd-block" id="pd-pr">
+        <div class="pd-block-head"><h3>Purchase requisition</h3><span class="status-pill" data-pr-status></span>
+          <% if (canWrite) { %><button type="button" class="link" id="pd-edit-pr"><%- svg('edit') %> Update</button><% } %></div>
+        <dl class="vd-fields" data-view="pr"></dl>
+        <% if (canWrite) { %><form class="vault-form pd-form" id="pd-pr-form" novalidate hidden></form><% } %>
+        <div class="status-actions" data-actions="pr"></div>
+      </section>
+      <section class="pd-block" id="pd-po">
+        <div class="pd-block-head"><h3>Purchase order</h3><span class="status-pill" data-po-status></span>
+          <% if (canWrite) { %><button type="button" class="link" id="pd-edit-po"><%- svg('edit') %> Update</button><% } %></div>
+        <dl class="vd-fields" data-view="po"></dl>
+        <p class="muted small" data-no-po hidden></p>
+        <% if (canWrite) { %>
+        <button type="button" class="primary small" id="pd-raise-po" hidden><%- svg('plus') %> Raise PO for this PR</button>
+        <form class="vault-form pd-form" id="pd-po-form" novalidate hidden></form>
+        <% } %>
+        <div class="status-actions" data-actions="po"></div>
+      </section>
+    </div>
+    <div class="pd-quotes">
+      <h3>Vendor quotes</h3>
+      <ul id="pd-quotes"></ul>
+      <% if (canWrite) { %>
+      <label class="btn-like small file-pick"><%- svg('file') %> Attach quote (PDF, PNG, JPEG)<input type="file" id="pd-quote-file" accept="application/pdf,image/png,image/jpeg"></label>
+      <% } %>
+    </div>
+  </div>
+
+  <div data-pane="items" hidden>
+    <div class="items-table-wrap">
+      <table class="items-table">
+        <thead><tr><th>#</th><th>Description</th><th>Category</th><th class="num">Qty</th><th class="num">Received</th><th class="num">Unit price</th><th>Status</th><th></th></tr></thead>
+        <tbody id="pd-items"></tbody>
+      </table>
+    </div>
+    <p class="muted small" id="pd-items-total"></p>
+    <% if (canWrite) { %>
+    <form class="vault-form pd-form item-form" id="pd-item-form" novalidate hidden></form>
+    <button type="button" class="link" id="pd-add-item"><%- svg('plus') %> Add item</button>
+    <% } %>
+  </div>
+
+  <div data-pane="history" hidden>
+    <ol class="history" id="pd-history"></ol>
+  </div>
+  <p class="error" id="pd-error" role="alert" hidden></p>
+</dialog>
+
+<!-- Reason asked for rejections and cancellations (stored in the audit trail). -->
+<dialog id="proc-reason" class="vault-dialog narrow" aria-labelledby="pr-reason-title">
+  <form id="reason-form" novalidate>
+    <h2 id="pr-reason-title">Reason</h2>
+    <p class="muted small" id="reason-text"></p>
+    <label>Reason <span class="req">*</span><input name="note" required minlength="3" maxlength="1000"></label>
+    <p class="error" role="alert" hidden data-error></p>
+    <div class="vault-actions">
+      <button type="submit" class="primary">Confirm</button>
+      <button type="button" class="link" id="reason-cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+<%- include('partials/footer') %>

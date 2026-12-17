@@ -341,7 +341,13 @@
       if (!data.results.length) list.append(el('li', 'No results'));
       for (const r of data.results) {
         const li = el('li');
-        li.append(el('strong', r.title), el('span', ` · ${r.module}`), el('p', r.highlight, { class: 'muted' }));
+        const title = el('strong', r.title);
+        if (r.module === 'procurement_records' && r.record_id) {
+          const a = el('a', null, { href: `/modules/procurement?open=${encodeURIComponent(r.record_id)}` });
+          a.append(title);
+          li.append(a);
+        } else li.append(title);
+        li.append(el('span', ` · ${r.module}`), el('p', r.highlight, { class: 'muted' }));
         list.append(li);
       }
     } catch (err) { list.append(el('li', err.message)); }
