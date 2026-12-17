@@ -48,6 +48,21 @@ function createPagesRouter(config) {
     });
   });
 
+  // Vault Service has its own two-column screen (add form + saved credentials, details dialog).
+  router.get('/modules/credentials', (req, res) => {
+    const mod = MODULES.credentials;
+    if (!hasPermission(req.session, mod.permission)) {
+      return res.status(403).render('error', { message: 'You do not have access to this module' });
+    }
+    return res.render('vault', {
+      mod,
+      api: apiBase(mod),
+      canWrite: hasPermission(req.session, 'vault:write'),
+      canReveal: hasPermission(req.session, 'vault:reveal'),
+      canDelete: hasPermission(req.session, 'vault:delete'),
+    });
+  });
+
   router.get('/modules/:module', (req, res) => {
     const mod = MODULES[req.params.module];
     if (!mod) return res.status(404).render('error', { message: 'Module not found' });
