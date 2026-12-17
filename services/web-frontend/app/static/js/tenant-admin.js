@@ -2,7 +2,8 @@
 
 // Settings (organisation, AD/LDAP/SSO, SMTP, my SMTP, audit log) and Users & roles.
 // Values are always written with textContent / .value, never innerHTML.
-(function () {
+// Runs on every visit to the page, also after partial navigation (nav.js); `scope` ends with the page.
+window.myStock.page(function (scope) {
   const { api, el } = window.myStock;
 
   function status(root, text) {
@@ -795,12 +796,12 @@
     load();
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  (() => {
     for (const form of document.querySelectorAll('.config-form')) initConfigForm(form);
     initSignIn();
     initTenantCard();
     initMySmtp();
     initAudit();
     initUsers();
-  });
-}());
+  })();
+});

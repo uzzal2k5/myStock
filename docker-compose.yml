@@ -141,6 +141,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://communication_svc:${COMMUNICATION_DB_PASSWORD}@citus:5432/communication_db
       IDENTITY_SERVICE_URL: http://identity-service:8001
       INVENTORY_SERVICE_URL: http://inventory-service:8002
+      PIPAOPS_INQUIRY_EMAIL: ${PIPAOPS_INQUIRY_EMAIL:-}
     volumes: [saas_storage:/var/lib/saas_storage]
     ports: ["8006:8006"]
 
@@ -182,8 +183,15 @@ services:
       OPERATIONS_SERVICE_URL: http://operations-service:8005
       COMMUNICATION_SERVICE_URL: http://communication-service:8006
       SYSTEM_SERVICE_URL: http://system-search-gateway:8007
-      # Footer "Developed by PipaOps" link (https or mailto); empty shows the name without a link.
+      # Login page footer "Developed by PipaOps" link (https or mailto); empty shows the name without a link.
       PIPAOPS_CONTACT_URL: ${PIPAOPS_CONTACT_URL:-}
+      # PipaOps Contact page details: official values only; any left empty is hidden on the page.
+      PIPAOPS_WEBSITE_URL: ${PIPAOPS_WEBSITE_URL:-}
+      PIPAOPS_PHONE: ${PIPAOPS_PHONE:-}
+      PIPAOPS_EMAIL: ${PIPAOPS_EMAIL:-}
+      PIPAOPS_WHATSAPP: ${PIPAOPS_WHATSAPP:-}
+      PIPAOPS_ADDRESS: ${PIPAOPS_ADDRESS:-}
+      PIPAOPS_MAP_URL: ${PIPAOPS_MAP_URL:-}
       NOTIFICATION_POLL_SECONDS: ${NOTIFICATION_POLL_SECONDS:-60}
     ports: ["3000:3000"]
     depends_on: [identity-service]

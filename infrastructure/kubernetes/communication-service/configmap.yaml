@@ -12,3 +12,6 @@ data:
   INVENTORY_SERVICE_URL: "http://inventory-service:8002"
   ALERT_INTERVAL_SECONDS: "3600"
   ALERT_DEDUP_SECONDS: "86400"
+  # PipaOps Contact page inquiries are always stored; also emailed here when set.
+  PIPAOPS_INQUIRY_EMAIL: ""
+  INQUIRY_HOURLY_LIMIT: "5"

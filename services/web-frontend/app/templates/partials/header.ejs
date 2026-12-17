@@ -1,5 +1,14 @@
+<%#
+  Page chrome. For partial navigation (nav.js sends X-myStock-Nav: partial) a signed-in page renders only its
+  .page-body, carrying the title, active menu key and page scripts; header, sidebar and footer stay in place.
+%>
+<% const pageScripts = typeof scripts !== 'undefined' ? scripts : []; %>
+<% if (partial && auth) { %>
+<div class="page-body" data-partial data-asset-version="<%= assetVersion %>" data-title="<%= typeof title !== 'undefined' ? title + ' · ' : '' %>myStock"
+     data-active="<%= typeof active !== 'undefined' ? active : '' %>" data-scripts="<%= JSON.stringify(pageScripts) %>" tabindex="-1">
+<% } else { %>
 <!DOCTYPE html>
-<html lang="en" data-theme="<%= theme %>">
+<html lang="en" data-theme="<%= theme %>" data-asset-version="<%= assetVersion %>">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,9 +24,10 @@
   <link rel="manifest" href="<%= asset('site.webmanifest') %>">
   <link rel="stylesheet" href="<%= asset('css/app.css') %>">
   <script src="<%= asset('js/app.js') %>" defer></script>
-  <% if (auth) { %><script src="<%= asset('js/chrome.js') %>" defer></script><% } %>
-  <% if (typeof scripts !== 'undefined') { for (const s of scripts) { %><script src="<%= s %>" defer></script>
-  <% } } %>
+  <% if (auth) { %><script src="<%= asset('js/chrome.js') %>" defer></script>
+  <script src="<%= asset('js/nav.js') %>" defer></script><% } %>
+  <% for (const s of pageScripts) { %><script src="<%= s %>" defer data-page-script></script>
+  <% } %>
 </head>
 <body class="<%= auth ? '' : 'bare-body' %>">
 <div class="backdrop" aria-hidden="true"></div>
@@ -98,12 +108,12 @@
   </div>
 </header>
 <nav class="sidebar" aria-label="Main">
-  <a href="/" class="<%= isActive('dashboard') ? 'active' : '' %>"><%- icon('dashboard', 'ico nav-ico') %><span>Dashboard</span></a>
+  <a href="/" data-nav-key="dashboard" class="<%= isActive('dashboard') ? 'active' : '' %>"><%- icon('dashboard', 'ico nav-ico') %><span>Dashboard</span></a>
   <% for (const [key, mod] of Object.entries(modules)) { if (can(mod.permission)) { %>
-    <a href="/modules/<%= key %>" class="<%= isActive(key) ? 'active' : '' %>"><%- icon(mod.icon || 'box', 'ico nav-ico') %><span><%= mod.title %></span></a>
+    <a href="/modules/<%= key %>" data-nav-key="<%= key %>" class="<%= isActive(key) ? 'active' : '' %>"><%- icon(mod.icon || 'box', 'ico nav-ico') %><span><%= mod.title %></span></a>
   <% } } %>
-  <% if (can('email:read')) { %><a href="/mailbox" class="<%= isActive('mailbox') ? 'active' : '' %>"><%- icon('mail', 'ico nav-ico') %><span>Mailbox</span></a><% } %>
-  <% if (can('users:read')) { %><a href="/users" class="<%= isActive('users') ? 'active' : '' %>"><%- icon('users', 'ico nav-ico') %><span>Users &amp; roles</span></a><% } %>
+  <% if (can('email:read')) { %><a href="/mailbox" data-nav-key="mailbox" class="<%= isActive('mailbox') ? 'active' : '' %>"><%- icon('mail', 'ico nav-ico') %><span>Mailbox</span></a><% } %>
+  <% if (can('users:read')) { %><a href="/users" data-nav-key="users" class="<%= isActive('users') ? 'active' : '' %>"><%- icon('users', 'ico nav-ico') %><span>Users &amp; roles</span></a><% } %>
   <% const onSettings = typeof active !== 'undefined' && String(active).startsWith('settings'); %>
   <button type="button" class="nav-parent<%= onSettings ? ' current' : '' %>" data-nav-toggle="settings" aria-expanded="<%= onSettings ? 'true' : 'false' %>" aria-controls="settings-subnav">
     <%- icon('settings', 'ico nav-ico') %><span>Settings</span><span class="chev" aria-hidden="true"><%- icon('chevron') %></span>
@@ -111,7 +121,7 @@
   <div class="subnav" id="settings-subnav" role="group" aria-label="Settings" <%= onSettings ? '' : 'hidden' %>>
     <% for (const sec of settingsSections) { if (!sec.permission || can(sec.permission)) {
          const key = sec.key === 'general' ? 'settings' : 'settings:' + sec.key; %>
-      <a href="<%= sec.path %>" class="<%= isActive(key) ? 'active' : '' %>"<%- isActive(key) ? ' aria-current="page"' : '' %>><%- icon(sec.icon || 'sliders', 'ico nav-ico') %><span><%= sec.title %></span></a>
+      <a href="<%= sec.path %>" data-nav-key="<%= key %>" class="<%= isActive(key) ? 'active' : '' %>"<%- isActive(key) ? ' aria-current="page"' : '' %>><%- icon(sec.icon || 'sliders', 'ico nav-ico') %><span><%= sec.title %></span></a>
     <% } } %>
   </div>
 </nav>
@@ -147,5 +157,8 @@
 <% } else { %>
 <div class="login-theme"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch between dark and light mode" title="Switch between dark and light mode"><span class="when-dark" aria-hidden="true">☀</span><span class="when-light" aria-hidden="true">☾</span></button></div>
 <% } %>
-<main class="<%= auth ? 'content' : 'content bare' %>">
-<div class="page-body">
+<main class="<%= auth ? 'content' : 'content bare' %>" id="main">
+<div class="nav-progress" data-nav-progress aria-hidden="true"></div>
+<p class="sr-only" role="status" aria-live="polite" data-nav-status></p>
+<div class="page-body" tabindex="-1">
+<% } %>

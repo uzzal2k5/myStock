@@ -2,12 +2,14 @@ from fastapi import APIRouter, Depends
 from tenant_auth import require_authenticated, require_permission
 
 from app.routes import email_controllers as c
+from app.routes import inquiry_controllers as i
 from app.routes import notification_controllers as n
 from app.schemas.email_dtos import (
     AlertRunResponse,
     EmailPage,
     EmailResponse,
     EmailSendResponse,
+    InquiryResponse,
     NotificationChangeResponse,
     NotificationPage,
     SyncInboxResponse,
@@ -49,5 +51,9 @@ router.add_api_route("/notifications/dismiss", n.dismiss, methods=["POST"], resp
                      dependencies=own)
 router.add_api_route("/notifications/{notification_id}", n.dismiss_one, methods=["DELETE"],
                      response_model=NotificationChangeResponse, dependencies=own)
+
+# PipaOps Contact page: every signed-in user can send an inquiry (rate limited per user).
+router.add_api_route("/vendor-inquiries", i.submit_inquiry, methods=["POST"], status_code=201,
+                     response_model=InquiryResponse, dependencies=own)
 
 PUBLIC_PATHS: set[str] = set()

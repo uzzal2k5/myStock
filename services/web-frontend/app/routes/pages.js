@@ -8,6 +8,7 @@ const {
 } = require('../models/tenant-config');
 const { hasPermission } = require('../core/session-auth');
 const { SETTINGS_SECTIONS } = require('../models/settings-sections');
+const PIPAOPS = require('../models/pipaops');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -111,6 +112,16 @@ function createPagesRouter(config) {
       return res.status(403).render('error', { message: 'You do not have access to the mailbox' });
     }
     return res.render('mailbox', { canSend: hasPermission(req.session, 'email:write') });
+  });
+  // PipaOps Contact page (footer link on every signed-in page). Contact details come from configuration
+  // and are hidden when not set; the inquiry form is prefilled from the signed-in person.
+  router.get('/pipaops', (req, res) => {
+    const { auth } = req.session;
+    res.render('pipaops', {
+      ...PIPAOPS,
+      contact: (config.developer && config.developer.contact) || {},
+      prefill: { full_name: auth.fullName || '', email: auth.email || '', organization: auth.tenantName || '' },
+    });
   });
   router.get('/search', (req, res) => res.render('search', { q: String(req.query.q || '').slice(0, 200) }));
   // ---- Settings: one dedicated page per section (models/settings-sections.js) ----

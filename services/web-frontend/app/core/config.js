@@ -24,6 +24,39 @@ function contactUrl(raw) {
   }
 }
 
+// WhatsApp click-to-chat and map search are public link formats, not environment values.
+const WHATSAPP_CHAT_BASE = 'https://wa.me/'; // hardcoding: allow (WhatsApp's public click-to-chat link format)
+const MAP_SEARCH_BASE = 'https://www.google.com/maps/search/?api=1&query='; // hardcoding: allow (public map search link format)
+
+const clean = (raw, max) => String(raw || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+
+function webUrl(raw) {
+  const url = contactUrl(raw);
+  return url.startsWith('http') ? url : '';
+}
+
+// PipaOps contact details for the in-app Contact page. Only official details belong here: each one is
+// optional, and the page hides whatever is not set (nothing is ever filled in with a placeholder).
+function developerContact(env) {
+  const phone = clean(env.PIPAOPS_PHONE, 40);
+  const phoneDigits = phone.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
+  const email = clean(env.PIPAOPS_EMAIL, 254);
+  const whatsapp = clean(env.PIPAOPS_WHATSAPP, 40);
+  const whatsappDigits = whatsapp.replace(/\D/g, '');
+  const address = clean(env.PIPAOPS_ADDRESS, 300);
+  const mapUrl = webUrl(env.PIPAOPS_MAP_URL);
+  return {
+    phone: /^\+?\d{6,15}$/.test(phoneDigits) ? { label: phone, href: `tel:${phoneDigits}` } : null,
+    email: /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i.test(email) ? { label: email, href: `mailto:${email}` } : null,
+    whatsapp: /^\d{6,15}$/.test(whatsappDigits) ? { label: whatsapp, href: `${WHATSAPP_CHAT_BASE}${whatsappDigits}` } : null,
+    address: address ? { label: address, href: mapUrl || `${MAP_SEARCH_BASE}${encodeURIComponent(address)}` } : null,
+    website: (() => {
+      const url = webUrl(env.PIPAOPS_WEBSITE_URL) || webUrl(env.PIPAOPS_CONTACT_URL);
+      return url ? { label: new URL(url).host, href: url } : null;
+    })(),
+  };
+}
+
 function loadConfig(env = process.env) {
   const missing = [];
   const services = {};
@@ -48,9 +81,10 @@ function loadConfig(env = process.env) {
     developer: {
       name: (env.DEVELOPER_NAME || 'PipaOps').trim().slice(0, 60),
       contactUrl: contactUrl(env.PIPAOPS_CONTACT_URL),
+      contact: developerContact(env),
     },
     services,
   };
 }
 
-module.exports = { loadConfig, SERVICES, contactUrl };
+module.exports = { loadConfig, SERVICES, contactUrl, developerContact };

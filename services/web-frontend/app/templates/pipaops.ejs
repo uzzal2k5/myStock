@@ -1,0 +1,154 @@
+<%- include('partials/header', { title: `Contact ${developer.name}`, active: 'pipaops', scripts: [asset('js/pipaops.js')] }) %>
+<%
+  // Contact details: official values from configuration only. Anything not configured is left out.
+  const CONTACT_ROWS = [
+    ['phone', 'phone', 'Mobile', 'Call'],
+    ['email', 'mail', 'Email', 'Write an email'],
+    ['whatsapp', 'chat', 'WhatsApp', 'Chat on WhatsApp'],
+    ['address', 'pin', 'Office', 'Open in maps'],
+    ['website', 'globe', 'Website', 'Visit website'],
+  ].filter(([key]) => contact[key]);
+  const external = (key) => key === 'whatsapp' || key === 'address' || key === 'website';
+%>
+<div class="pipa" id="pipaops" data-api="<%= INQUIRY_API %>" data-actions="<%= JSON.stringify(ACTIONS) %>">
+
+<section class="pipa-hero" aria-labelledby="pipa-title">
+  <div class="pipa-intro">
+    <p class="eyebrow">Developer &amp; service provider of myStock</p>
+    <h1 id="pipa-title" class="pipa-name"><span class="grad"><%= developer.name %></span></h1>
+    <p class="pipa-tagline"><%= TAGLINE %></p>
+    <p class="muted pipa-lead"><%= developer.name %> builds and runs the platforms that keep IT teams in control: infrastructure, automation,
+      cloud, enterprise software and security, delivered as projects, managed services or ready-to-use SaaS such as myStock.</p>
+    <div class="pipa-ctas">
+      <a href="#inquiry" class="button primary" data-inquiry-action="demo"><%- icon('rocket') %> Request a demo</a>
+      <a href="#inquiry" class="button ghost" data-inquiry-action="sales"><%- icon('headset') %> Contact sales</a>
+    </div>
+  </div>
+
+  <aside class="card pipa-contact" aria-labelledby="pipa-contact-title">
+    <h2 id="pipa-contact-title">Get in touch</h2>
+    <% if (CONTACT_ROWS.length) { %>
+    <ul class="contact-list">
+      <% for (const [key, ico, label, action] of CONTACT_ROWS) { const item = contact[key]; %>
+      <li>
+        <a class="contact-item" href="<%= item.href %>"<% if (external(key)) { %> target="_blank" rel="noopener noreferrer"<% } %>
+           title="<%= action %><%= external(key) ? ' (opens in a new tab)' : '' %>" data-contact="<%= key %>">
+          <span class="contact-ico contact-<%= key %>"><%- icon(ico) %></span>
+          <span class="contact-text"><span class="muted small"><%= label %></span><strong><%= item.label %></strong></span>
+          <span class="contact-go" aria-hidden="true"><%- icon(external(key) ? 'external' : 'chevron') %></span>
+        </a>
+      </li>
+      <% } %>
+    </ul>
+    <% } else { %>
+    <p class="muted small contact-none"><%- icon('info') %><span>The <%= developer.name %> team's phone, email and office details have not been added to this installation yet. You can still reach the team with the inquiry form below.</span></p>
+    <% } %>
+    <a href="#inquiry" class="link small pipa-to-form" data-inquiry-action="support"><%- icon('message') %> Send an inquiry</a>
+  </aside>
+</section>
+
+<section class="pipa-section" aria-labelledby="pipa-services-title">
+  <div class="section-head">
+    <h2 id="pipa-services-title">What we do</h2>
+    <p class="muted small">End-to-end IT services, from the data centre to the applications your teams use every day.</p>
+  </div>
+  <ul class="service-grid">
+    <% for (const s of SERVICES) { %>
+    <li class="service-card">
+      <span class="service-ico"><%- icon(s.icon) %></span>
+      <h3><%= s.title %></h3>
+      <p class="muted small"><%= s.text %></p>
+      <a href="#inquiry" class="link small" data-inquiry-service="<%= s.key %>">Ask about this <%- icon('chevron') %></a>
+    </li>
+    <% } %>
+  </ul>
+</section>
+
+<section class="card pipa-saas" aria-labelledby="pipa-saas-title">
+  <div class="saas-main">
+    <p class="eyebrow">SaaS from <%= developer.name %></p>
+    <h2 id="pipa-saas-title"><span class="wordmark">my<b>Stock</b></span> as a service</h2>
+    <p class="muted"><%= SAAS.summary %></p>
+    <ul class="saas-features">
+      <% for (const f of SAAS.features) { %><li><%- icon(f.icon) %><span><%= f.text %></span></li><% } %>
+    </ul>
+    <div class="pipa-ctas">
+      <a href="#inquiry" class="button primary" data-inquiry-action="purchase"><%- icon('cart') %> Purchase SaaS</a>
+      <a href="#inquiry" class="button ghost" data-inquiry-action="demo"><%- icon('rocket') %> Request a demo</a>
+      <a href="#inquiry" class="button ghost" data-inquiry-action="sales"><%- icon('headset') %> Contact sales</a>
+    </div>
+  </div>
+  <ul class="saas-benefits">
+    <% for (const b of SAAS.benefits) { %>
+    <li><span class="service-ico"><%- icon(b.icon) %></span><strong><%= b.title %></strong><span class="muted small"><%= b.text %></span></li>
+    <% } %>
+  </ul>
+</section>
+
+<section class="card pipa-inquiry" id="inquiry" aria-labelledby="pipa-inquiry-title" tabindex="-1">
+  <div class="inquiry-side">
+    <p class="eyebrow">Contact &amp; inquiry</p>
+    <h2 id="pipa-inquiry-title">Tell us what you need</h2>
+    <p class="muted small">Service questions, pricing, licensing, a demo or help with implementation: send the details and the
+      <%= developer.name %> team will reply to the email address you give.</p>
+    <ul class="inquiry-steps muted small">
+      <li><%- icon('check') %><span>Your inquiry is saved straight away.</span></li>
+      <li><%- icon('mail') %><span>The team replies by email<% if (contact.phone) { %> or phone<% } %>.</span></li>
+      <li><%- icon('lock') %><span>Your details are used only to answer this inquiry.</span></li>
+    </ul>
+  </div>
+
+  <form class="inquiry-form" id="inquiry-form" novalidate>
+    <div class="form-grid">
+      <label>Full name <span class="req" aria-hidden="true">*</span>
+        <input name="full_name" required minlength="2" maxlength="120" autocomplete="name" value="<%= prefill.full_name %>">
+        <span class="field-error" data-error-for="full_name"></span>
+      </label>
+      <label>Organisation name <span class="req" aria-hidden="true">*</span>
+        <input name="organization" required minlength="2" maxlength="160" autocomplete="organization" value="<%= prefill.organization %>">
+        <span class="field-error" data-error-for="organization"></span>
+      </label>
+      <label>Email address <span class="req" aria-hidden="true">*</span>
+        <input name="email" type="email" required maxlength="254" autocomplete="email" value="<%= prefill.email %>">
+        <span class="field-error" data-error-for="email"></span>
+      </label>
+      <label>Mobile number
+        <input name="mobile" type="tel" maxlength="40" autocomplete="tel" inputmode="tel" placeholder="Include the country code, for example +44">
+        <span class="field-error" data-error-for="mobile"></span>
+      </label>
+      <label>Service of interest <span class="req" aria-hidden="true">*</span>
+        <select name="service" required>
+          <option value="">Choose a service</option>
+          <% for (const [value, text] of INQUIRY_OPTIONS) { %><option value="<%= value %>"><%= text %></option><% } %>
+        </select>
+        <span class="field-error" data-error-for="service"></span>
+      </label>
+      <label>Inquiry subject <span class="req" aria-hidden="true">*</span>
+        <input name="subject" required minlength="3" maxlength="200" autocomplete="off" list="inquiry-subjects">
+        <datalist id="inquiry-subjects">
+          <% for (const a of Object.values(ACTIONS)) { %><option value="<%= a.subject %>"></option><% } %>
+        </datalist>
+        <span class="field-error" data-error-for="subject"></span>
+      </label>
+      <label class="wide">Message <span class="req" aria-hidden="true">*</span>
+        <textarea name="message" required minlength="10" maxlength="5000" rows="6" placeholder="What would you like to achieve? Include team size, timelines or anything else that helps."></textarea>
+        <span class="counter muted small" data-counter>0 / 5000</span>
+        <span class="field-error" data-error-for="message"></span>
+      </label>
+    </div>
+    <p class="error" role="alert" hidden data-inquiry-error></p>
+    <div class="inquiry-actions">
+      <span class="muted small"><span class="req">*</span> Required</span>
+      <button type="submit" class="primary" data-inquiry-submit><%- icon('send') %> Submit inquiry</button>
+    </div>
+  </form>
+
+  <div class="inquiry-done" data-inquiry-done hidden role="status" tabindex="-1">
+    <span class="done-ico"><%- icon('check') %></span>
+    <h3>Thank you, your inquiry has been sent</h3>
+    <p class="muted" data-inquiry-done-text></p>
+    <button type="button" data-inquiry-again><%- icon('plus') %> Send another inquiry</button>
+  </div>
+</section>
+</div>
+<%- include('partials/footer') %>

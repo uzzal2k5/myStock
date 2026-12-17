@@ -25,8 +25,22 @@ Backend-for-frontend (Node.js, Express, EJS) for myStock.
   (behaviour in `static/js/chrome.js`): the myStock brand opens an About dialog, the bell shows
   the caller's notifications (`/api/v1/communications/notifications`, unread count polled every
   `NOTIFICATION_POLL_SECONDS`, default 60), the profile panel shows `/api/v1/identity/me` with Sign out,
-  Settings collapses in the sidebar, and the footer links "Developed by PipaOps" to
-  `PIPAOPS_CONTACT_URL` (https or mailto; plain text when unset). Menu icons live in `models/icons.js`.
+  Settings collapses in the sidebar, and the footer's "Developed by PipaOps" opens the in-app
+  PipaOps Contact page (`/pipaops`; the sign-in page links `PIPAOPS_CONTACT_URL` instead). Menu icons
+  live in `models/icons.js`.
+* Partial navigation (`static/js/nav.js`): clicks on in-app links and the header search fetch the page
+  with `X-myStock-Nav: partial`; the server renders only `.page-body` (title, active menu key and page
+  scripts as data attributes) and the script swaps it in with the History API. Header, sidebar, footer,
+  open menus and the bell's polling stay as they are; a skeleton shows in the content area if a page
+  takes longer than 140 ms. Page scripts register with `myStock.page((scope) => …)` instead of
+  `DOMContentLoaded`: they run again on every visit, and must pass `scope.signal` to document/window
+  listeners and use `scope.every()` for intervals so nothing keeps running after the page is left.
+  A new deploy (asset hash), a sign-in redirect or a network error falls back to a normal page load.
+* PipaOps Contact page (`/pipaops`): marketing copy in `models/pipaops.js`; contact details come only
+  from `PIPAOPS_PHONE`, `PIPAOPS_EMAIL`, `PIPAOPS_WHATSAPP`, `PIPAOPS_ADDRESS` (+ optional
+  `PIPAOPS_MAP_URL`) and `PIPAOPS_WEBSITE_URL`; each is validated and hidden when unset or malformed.
+  The inquiry form posts to the communication service (`POST /api/v1/communications/vendor-inquiries`),
+  which stores every inquiry and also emails it to `PIPAOPS_INQUIRY_EMAIL` through the tenant's SMTP.
 * Settings → Personalize Tenant Domain (`/settings/domain`): Tenant Administrators save a portal domain,
   confirm it by typing it again, publish a DNS TXT record and verify it; a verified domain pre-fills
   the Tenant ID on the sign-in page.
