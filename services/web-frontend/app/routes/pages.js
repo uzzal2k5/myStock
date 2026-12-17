@@ -3,7 +3,7 @@
 const express = require('express');
 const { MODULES, apiBase, SECURITY_AGENT_STATUSES, OS_OPTIONS_API } = require('../models/modules');
 const {
-  SIGNIN_METHODS, DIRECTORY_FIELDS, GROUP_FIELDS, PROVISION_FIELDS, SSO_FIELDS, SSO_PROVIDERS, SMTP_FIELDS, USER_SMTP_FIELDS,
+  SIGNIN_METHODS, DIRECTORY_FIELDS, GROUP_FIELDS, SSO_FIELDS, SSO_PROVIDERS, SMTP_FIELDS, USER_SMTP_FIELDS,
 } = require('../models/tenant-config');
 const { hasPermission } = require('../core/session-auth');
 
@@ -76,7 +76,6 @@ function createPagesRouter(config) {
       signInMethods: SIGNIN_METHODS,
       directoryFields: DIRECTORY_FIELDS,
       groupFields: GROUP_FIELDS,
-      provisionFields: PROVISION_FIELDS,
       ssoFields: SSO_FIELDS,
       ssoProviders: SSO_PROVIDERS,
       smtpFields: SMTP_FIELDS,

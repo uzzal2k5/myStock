@@ -32,11 +32,6 @@ const GROUP_FIELDS = [
     help: 'Optional. Also finds nested groups (Active Directory) and groups that list members instead of memberOf.' },
 ];
 
-const PROVISION_FIELDS = [
-  { key: 'jit_provision', label: 'Create users on first sign-in (without group mapping)', type: 'checkbox' },
-  { key: 'default_role_id', label: 'Role for new users', type: 'role' },
-];
-
 const SSO_FIELDS = [
   { key: 'display_name', label: 'Button label', placeholder: 'Microsoft Entra ID',
     help: 'Shown on the sign-in page as "Sign in with …".' },
@@ -89,5 +84,5 @@ const SMTP_FIELDS = [
 const USER_SMTP_FIELDS = SMTP_FIELDS.filter((f) => !['reply_to', 'allow_user_override'].includes(f.key));
 
 module.exports = {
-  SIGNIN_METHODS, DIRECTORY_FIELDS, GROUP_FIELDS, PROVISION_FIELDS, SSO_FIELDS, SSO_PROVIDERS, SMTP_FIELDS, USER_SMTP_FIELDS,
+  SIGNIN_METHODS, DIRECTORY_FIELDS, GROUP_FIELDS, SSO_FIELDS, SSO_PROVIDERS, SMTP_FIELDS, USER_SMTP_FIELDS,
 };

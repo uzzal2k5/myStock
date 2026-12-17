@@ -349,6 +349,8 @@ test('sign-in configuration panels start collapsed', async () => {
   const html = await (await admin.req('/settings')).text();
   assert.equal((html.match(/<details class="signin-panel"/g) || []).length, 3);
   assert.doesNotMatch(html, /<details class="signin-panel"[^>]*\bopen\b/);
+  // no "create users on first sign-in" option in any panel
+  assert.doesNotMatch(html, /name="jit_provision"|name="default_role_id"|<h4>New users<\/h4>/);
 });
 
 test('login page adapts to the tenant\'s sign-in method', async () => {
