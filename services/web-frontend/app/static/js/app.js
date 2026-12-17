@@ -47,6 +47,45 @@
     return String(value);
   }
 
+  // ---- OS picker: tenant list + "Other" free text ----
+  const OTHER = '__other__';
+  let osListPromise = null;
+  function osList(url) {
+    if (!osListPromise) osListPromise = api(url).then((d) => d.items).catch(() => []);
+    return osListPromise;
+  }
+
+  function setOsValue(picker, value) {
+    const select = picker.querySelector('select');
+    const other = picker.querySelector('[data-os-other]');
+    const known = [...select.options].some((o) => o.value === value && o.value !== OTHER);
+    if (!value) { select.value = ''; other.value = ''; other.hidden = true; return; }
+    if (known) { select.value = value; other.value = ''; other.hidden = true; return; }
+    select.value = OTHER; other.value = value; other.hidden = false;
+  }
+
+  function osValue(picker) {
+    const select = picker.querySelector('select');
+    return select.value === OTHER ? picker.querySelector('[data-os-other]').value.trim() : select.value;
+  }
+
+  async function initOsPicker(picker) {
+    const select = picker.querySelector('select');
+    const other = picker.querySelector('[data-os-other]');
+    const names = await osList(picker.dataset.osApi);
+    for (const name of names) select.append(el('option', name, { value: name }));
+    select.append(el('option', 'Other…', { value: OTHER }));
+    select.addEventListener('change', () => {
+      other.hidden = select.value !== OTHER;
+      if (!other.hidden) other.focus();
+    });
+    setOsValue(picker, picker.dataset.value || '');
+  }
+
+  function initOsPickers() {
+    return Promise.all([...document.querySelectorAll('[data-os-picker]')].map(initOsPicker));
+  }
+
   // ---- Generic module list + create ----
   function initModule() {
     const root = document.getElementById('module');
@@ -54,6 +93,7 @@
     const columns = JSON.parse(root.dataset.columns);
     const idField = root.dataset.idField;
     const canReveal = root.dataset.canReveal === 'true';
+    const detailBase = root.dataset.detailBase;
     let page = 1;
     let pages = 1;
 
@@ -67,8 +107,19 @@
         body.replaceChildren();
         for (const item of data.items) {
           const tr = el('tr');
-          for (const c of columns) tr.append(el('td', fmt(item[c])));
+          columns.forEach((c, i) => {
+            if (detailBase && i === 0) {
+              const td = el('td');
+              td.append(el('a', fmt(item[c]), { href: detailBase + encodeURIComponent(item[idField]) }));
+              tr.append(td);
+            } else {
+              tr.append(el('td', c.endsWith('status') ? fmt(item[c]).replace(/_/g, ' ') : fmt(item[c])));
+            }
+          });
           const actions = el('td');
+          if (detailBase) {
+            actions.append(el('a', 'Details ›', { href: detailBase + encodeURIComponent(item[idField]), class: 'row-link' }));
+          }
           if (canReveal) {
             const btn = el('button', 'Reveal', { type: 'button' });
             btn.addEventListener('click', () => reveal(item[idField], tr));
@@ -110,7 +161,7 @@
           for (const input of form.querySelectorAll('[name]')) {
             const type = input.dataset.type;
             if (type === 'checkbox') { payload[input.name] = input.checked; continue; }
-            const value = input.value.trim();
+            const value = type === 'os-select' ? osValue(input.closest('[data-os-picker]')) : input.value.trim();
             if (value === '') continue;
             if (type === 'number') payload[input.name] = Number(value);
             else if (type === 'json') payload[input.name] = JSON.parse(value);
@@ -119,6 +170,7 @@
           }
           await api(form.dataset.api, { method: 'POST', json: payload });
           form.reset();
+          for (const picker of form.querySelectorAll('[data-os-picker]')) setOsValue(picker, '');
           load();
         } catch (err) {
           showError('create-error', err.message);
@@ -126,6 +178,122 @@
       });
     }
     load();
+  }
+
+  // ---- VM detail: general, security posture, mount points ----
+  async function initVmDetail() {
+    const form = document.getElementById('vm-detail');
+    if (!form) return;
+    const canWrite = form.dataset.canWrite === 'true';
+    const mountBody = form.querySelector('#mounts tbody');
+    const emptyNote = document.getElementById('mounts-empty');
+    const status = document.getElementById('vm-status');
+    const picker = form.querySelector('[data-os-picker]');
+    const TEXT = ['hostname', 'ip_address', 'host_node', 'edr_product', 'av_product', 'siem_platform'];
+    const NUM = ['vcpu', 'ram_gb', 'storage_gb'];
+    const SELECT = ['status', 'edr_status', 'av_status'];
+
+    function refreshEmpty() { emptyNote.hidden = mountBody.children.length > 0; }
+
+    function addMountRow(m = {}) {
+      const tr = el('tr');
+      const cell = (input) => { const td = el('td'); td.append(input); return td; };
+      const path = el('input', null, { 'data-k': 'path', maxlength: '1024', placeholder: '/data or D:\\', 'aria-label': 'Mount path', required: '' });
+      path.value = m.path || '';
+      const size = el('input', null, { 'data-k': 'size_gb', type: 'number', min: '0', 'aria-label': 'Size in GB' });
+      size.value = m.size_gb ?? '';
+      const fs = el('input', null, { 'data-k': 'filesystem', maxlength: '50', placeholder: 'xfs, ext4, NTFS…', 'aria-label': 'Filesystem' });
+      fs.value = m.filesystem || '';
+      tr.append(cell(path), cell(size), cell(fs));
+      const actions = el('td');
+      if (canWrite) {
+        const rm = el('button', 'Remove', { type: 'button', class: 'link danger' });
+        rm.addEventListener('click', () => { tr.remove(); refreshEmpty(); });
+        actions.append(rm);
+      }
+      tr.append(actions);
+      mountBody.append(tr);
+      refreshEmpty();
+      return path;
+    }
+
+    function fill(vm) {
+      document.getElementById('vm-title').textContent = vm.hostname;
+      document.title = `${vm.hostname} · myStock`;
+      for (const k of [...TEXT, ...NUM, ...SELECT]) form.elements[k].value = vm[k] ?? '';
+      form.elements.siem_integrated.checked = Boolean(vm.siem_integrated);
+      setOsValue(picker, vm.os_name || '');
+      mountBody.replaceChildren();
+      for (const m of vm.mount_points || []) addMountRow(m);
+      refreshEmpty();
+    }
+
+    function payload() {
+      const out = {};
+      for (const k of TEXT) out[k] = form.elements[k].value.trim() || null;
+      out.hostname = form.elements.hostname.value.trim();
+      for (const k of NUM) { const v = form.elements[k].value; out[k] = v === '' ? null : Number(v); }
+      for (const k of SELECT) out[k] = form.elements[k].value || null;
+      out.os_name = osValue(picker) || null;
+      out.siem_integrated = form.elements.siem_integrated.checked;
+      out.mount_points = [...mountBody.children].map((tr) => {
+        const get = (k) => tr.querySelector(`[data-k="${k}"]`).value.trim();
+        return { path: get('path'), size_gb: get('size_gb') === '' ? null : Number(get('size_gb')), filesystem: get('filesystem') || null };
+      });
+      return out;
+    }
+
+    const addBtn = document.getElementById('add-mount');
+    if (addBtn) addBtn.addEventListener('click', () => addMountRow().focus());
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      showError('vm-error');
+      status.textContent = 'Saving…';
+      try {
+        fill(await api(form.dataset.api, { method: 'PATCH', json: payload() }));
+        status.textContent = `Saved ${new Date().toLocaleTimeString()}`;
+      } catch (err) {
+        status.textContent = '';
+        showError('vm-error', err.message);
+      }
+    });
+
+    try {
+      const [vm] = await Promise.all([api(form.dataset.api), initOsPicker(picker)]);
+      fill(vm);
+      form.hidden = false;
+    } catch (err) {
+      showError('vm-error', err.message);
+    }
+  }
+
+  // ---- Settings: VM operating systems list ----
+  function initVmOsSettings() {
+    const card = document.getElementById('vm-os-settings');
+    if (!card) return;
+    const form = document.getElementById('vm-os-form');
+    const box = form.elements.items;
+    const source = document.getElementById('vm-os-source');
+    const status = document.getElementById('vm-os-status');
+    function show(data) {
+      box.value = data.items.join('\n');
+      source.textContent = data.is_default ? 'Showing the built-in defaults; saving makes this list your own.' : '';
+    }
+    async function save(items) {
+      showError('vm-os-error');
+      try {
+        show(await api(card.dataset.endpoint, { method: 'PUT', json: { items } }));
+        if (status) status.textContent = `Saved ${new Date().toLocaleTimeString()}`;
+      } catch (err) { showError('vm-os-error', err.message); }
+    }
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      save(box.value.split('\n').map((l) => l.trim()).filter(Boolean));
+    });
+    const reset = document.getElementById('vm-os-reset');
+    if (reset) reset.addEventListener('click', () => save([]));
+    api(card.dataset.endpoint).then(show).catch((err) => showError('vm-os-error', err.message));
   }
 
   // ---- Mailbox ----
@@ -227,7 +395,10 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     initThemeToggle();
+    if (!document.getElementById('vm-detail')) initOsPickers();
     initModule();
+    initVmDetail();
+    initVmOsSettings();
     initMailbox();
     initSearch();
     initSettings();

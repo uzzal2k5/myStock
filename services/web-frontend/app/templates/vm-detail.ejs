@@ -1,0 +1,67 @@
+<%- include('partials/header', { title: 'Virtual machine', active: 'vms' }) %>
+<p class="crumbs"><a href="/modules/vms">Virtual Machines</a> ›</p>
+<h1 id="vm-title">Virtual machine</h1>
+<p class="error" id="vm-error" role="alert" hidden></p>
+<form id="vm-detail" class="vm-detail" data-api="<%= api %>/<%= vmId %>" data-can-write="<%= canWrite %>" hidden>
+  <fieldset <%= canWrite ? '' : 'disabled' %>>
+  <section class="card">
+    <h2>General</h2>
+    <div class="form-grid">
+      <label>Hostname *<input name="hostname" required maxlength="255" autocomplete="off"></label>
+      <label>IP address<input name="ip_address" autocomplete="off"></label>
+      <label>OS name<%- include('partials/os-picker', { name: 'os_name', osApi, value: '' }) %></label>
+      <label>Status
+        <select name="status"><% for (const s of statuses) { %><option value="<%= s %>"><%= s %></option><% } %></select>
+      </label>
+      <label>vCPU<input name="vcpu" type="number" min="1" data-type="number"></label>
+      <label>RAM (GB)<input name="ram_gb" type="number" min="0" data-type="number"></label>
+      <label>Storage (GB)<input name="storage_gb" type="number" min="0" data-type="number"></label>
+      <label>Host node<input name="host_node" maxlength="255" autocomplete="off"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Security</h2>
+    <div class="security-grid">
+      <div class="sec-block">
+        <h3>EDR</h3>
+        <label>Product<input name="edr_product" maxlength="255" placeholder="e.g. CrowdStrike Falcon" autocomplete="off"></label>
+        <label>Status
+          <select name="edr_status"><option value="">Not recorded</option>
+            <% for (const s of agentStatuses) { %><option value="<%= s %>"><%= s.replace(/_/g, ' ') %></option><% } %></select>
+        </label>
+      </div>
+      <div class="sec-block">
+        <h3>Antivirus</h3>
+        <label>Product<input name="av_product" maxlength="255" placeholder="e.g. Microsoft Defender" autocomplete="off"></label>
+        <label>Status
+          <select name="av_status"><option value="">Not recorded</option>
+            <% for (const s of agentStatuses) { %><option value="<%= s %>"><%= s.replace(/_/g, ' ') %></option><% } %></select>
+        </label>
+      </div>
+      <div class="sec-block">
+        <h3>SIEM integration</h3>
+        <label class="inline"><input name="siem_integrated" type="checkbox" data-type="checkbox"> Sends logs to a SIEM</label>
+        <label>Platform<input name="siem_platform" maxlength="255" placeholder="e.g. Splunk, Microsoft Sentinel" autocomplete="off"></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Mount points</h2>
+      <% if (canWrite) { %><button type="button" id="add-mount">+ Add mount point</button><% } %></div>
+    <table class="grid mounts" id="mounts">
+      <thead><tr><th>Path</th><th>Size (GB)</th><th>Filesystem</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="muted" id="mounts-empty">No mount points recorded.</p>
+  </section>
+  </fieldset>
+  <% if (canWrite) { %>
+  <div class="save-bar">
+    <button type="submit" class="primary">Save changes</button>
+    <span id="vm-status" class="muted" role="status"></span>
+  </div>
+  <% } %>
+</form>
+<%- include('partials/footer') %>

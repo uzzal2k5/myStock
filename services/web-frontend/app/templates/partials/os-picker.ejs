@@ -1,0 +1,7 @@
+<%# OS dropdown filled from the tenant's list; "Other" reveals a free-text box. %>
+<span class="os-picker" data-os-picker data-os-api="<%= osApi %>" data-value="<%= value || '' %>">
+  <select name="<%= name %>" data-type="os-select" aria-label="Operating system">
+    <option value="">—</option>
+  </select>
+  <input type="text" data-os-other maxlength="255" placeholder="Type the OS name" autocomplete="off" hidden aria-label="Other operating system">
+</span>

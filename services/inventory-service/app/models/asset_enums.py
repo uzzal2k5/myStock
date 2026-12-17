@@ -44,3 +44,11 @@ class BillingCycle(StrEnum):
 class RecordType(StrEnum):
     DOMAIN = "domain"
     SSL_TLS = "ssl_tls"
+
+
+class SecurityAgentStatus(StrEnum):
+    """State of an endpoint security agent (EDR / antivirus) on a VM."""
+
+    ACTIVE = "active"
+    INACTIVE = "inactive"
+    NOT_INSTALLED = "not_installed"
