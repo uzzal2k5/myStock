@@ -32,12 +32,11 @@ KNOWN_CATEGORIES = {
             "from_address, from_name, reply_to, allow_user_override (true|false)",
     "imap": "Tenant Administrators only. host, port, username, password*, security (ssl|starttls|none), mailbox",
     "auth_ad": "Tenant Administrators only. enabled, server_uri, bind_dn_template or bind_dn + bind_password* + "
-               "user_search_base + user_search_filter, username_source, connect_timeout, jit_provision, "
-               "default_role_id, allowed_group_cn, admin_group_cn, group_role_map, group_search_base",
+               "user_search_base + user_search_filter, username_source, connect_timeout, "
+               "allowed_group_cn, admin_group_cn, group_role_map, group_search_base",
     "auth_ldap": "Tenant Administrators only. Same keys as auth_ad",
     "auth_sso": "Tenant Administrators only. enabled, provider, display_name, authorization_endpoint, "
-                "token_endpoint, userinfo_endpoint, client_id, client_secret*, redirect_uri, scopes, jit_provision, "
-                "default_role_id",
+                "token_endpoint, userinfo_endpoint, client_id, client_secret*, redirect_uri, scopes",
     "alerts": "expiry_warning_days, notification_emails",
     "urls": "External URLs used by the tenant (portal_url, ...)",
 }
@@ -170,7 +169,7 @@ _DIRECTORY = {
     "enabled": Field(_bool), "server_uri": Field(_url("ldap", "ldaps")), "bind_dn_template": Field(_dn_template),
     "bind_dn": Field(_text(512)), "bind_password": Field(_text(1024), True), "user_search_base": Field(_text(512)),
     "user_search_filter": Field(_search_filter), "username_source": Field(_one_of("local_part", "email")),
-    "connect_timeout": Field(_int_range(1, 60)), "jit_provision": Field(_bool), "default_role_id": Field(_uuid),
+    "connect_timeout": Field(_int_range(1, 60)),
     # Group-based authorization: members of allowed_group_cn may sign in, members of admin_group_cn
     # become Tenant Administrators, group_role_map assigns roles to Tenant Users.
     "allowed_group_cn": Field(_group_cn), "admin_group_cn": Field(_group_cn),
@@ -181,7 +180,6 @@ _SSO_PROVIDER = {
     "token_endpoint": Field(_url("https", "http")), "userinfo_endpoint": Field(_url("https", "http")),
     "client_id": Field(_text(512)), "client_secret": Field(_text(2048), True),
     "redirect_uri": Field(_url("https", "http")), "scopes": Field(_text(512)),
-    "jit_provision": Field(_bool), "default_role_id": Field(_uuid),
 }
 # Keys a user may set in their own SMTP override.
 USER_SMTP_KEYS = ("host", "port", "username", "password", "security", "from_address", "from_name")

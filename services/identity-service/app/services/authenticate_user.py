@@ -60,23 +60,21 @@ async def record_failure(uow_factory: Callable[[uuid.UUID], IdentityUnitOfWork],
 
 async def link_external_user(uow_factory: Callable[[uuid.UUID], IdentityUnitOfWork], sessions: SessionService,
                              tenant: Tenant, provider: AuthProvider, email: str, user: User | None,
-                             decision: GroupDecision | None, jit: tuple[bool, uuid.UUID | None]) -> User | None:
+                             decision: GroupDecision | None) -> User | None:
     """Create, convert or re-sync the platform account of someone the directory/IdP accepted.
 
-    Returns None when the person has no account and may not get one."""
+    Only directory group rules create accounts; without them a person needs an account that a
+    Tenant Administrator created. Returns None when the person has no account and may not get one."""
     tid = tenant.tenant_id
     changes: dict = {}
     async with uow_factory(tid) as uow:
         if user is None:
-            if decision is not None:
-                role_id = decision.role_id
-                if role_id is None and decision.tenant_role is TenantRole.USER:
-                    fallback = await uow.roles.get_by_name(TENANT_USER_ROLE)
-                    role_id = fallback.role_id if fallback else None
-            else:
-                enabled, role_id = jit
-                if not enabled or role_id is None:
-                    return None
+            if decision is None:
+                return None
+            role_id = decision.role_id
+            if role_id is None and decision.tenant_role is TenantRole.USER:
+                fallback = await uow.roles.get_by_name(TENANT_USER_ROLE)
+                role_id = fallback.role_id if fallback else None
             if role_id is not None and await uow.roles.get(role_id) is None:
                 return None
             user = User(tenant_id=tid, email=email, auth_provider=provider, role_id=role_id,
@@ -184,9 +182,8 @@ class LoginUser:
                 if not decision.allowed:
                     raise await fail("not_in_allowed_group",
                                      "Your directory account is not in a group allowed to use myStock")
-            jit = await self.directory_settings.jit_settings(tenant_id, provider_enum.value)
             user = await link_external_user(self.uow_factory, self.sessions, tenant, provider_enum, email, user,
-                                            decision, jit)
+                                            decision)
             if user is None:
                 raise await fail("no_account")
 

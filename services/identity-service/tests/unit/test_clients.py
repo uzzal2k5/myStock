@@ -91,8 +91,8 @@ def test_real_bind_failure_returns_none():
 
 
 async def test_settings_reader():
-    reader = IdentitySettingsReader(Config({"auth_ad": {"jit_provision": "true", "default_role_id": "nope"}}))
-    assert await reader.jit_settings(uuid.uuid4(), "ad") == (True, None)
+    reader = IdentitySettingsReader(Config({"auth_ad": {"enabled": "true", "server_uri": "ldaps://x"}}))
+    assert (await reader.method_settings(uuid.uuid4(), "ad"))["server_uri"] == "ldaps://x"
 
 
 class FakeLdapConnection:

@@ -97,7 +97,10 @@ services/web-frontend/app/
   members of the administrator group become Tenant Administrators; the group-to-role
   mapping gives Tenant Users their role. Groups come from `memberOf` and, with a group
   search base, from group membership searches (nested groups in AD). Access is re-synced on
-  every sign-in and older tokens are revoked when it changes.
+  every sign-in and older tokens are revoked when it changes. Members of the configured
+  groups get a myStock account on their first sign-in; anyone else (and every SSO user)
+  needs an account a Tenant Administrator created first. There is no separate
+  "create users on first sign-in" option.
 * **Local sign-in and break-glass**: once a method is enabled, regular users can no longer
   sign in or refresh with a portal password; their portal account moves to the directory
   or SSO on first external sign-in. Local Tenant Administrators always keep password
@@ -219,4 +222,5 @@ where you can create databases; Redis is faked.
   "Tenant Administrator" and "Tenant User". Run `make local-account` once after migrating
   to update `LOCAL_TENANT_ID` in `.env`. System migration `003` keeps one SSO provider per
   tenant (the enabled one, as plain `auth_sso` keys plus `provider`) and leaves at most one
-  sign-in method enabled (AD, then LDAP, then SSO).
+  sign-in method enabled (AD, then LDAP, then SSO). Migration `004` removes the old
+  `jit_provision` / `default_role_id` sign-in settings.

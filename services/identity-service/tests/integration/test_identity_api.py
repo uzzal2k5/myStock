@@ -155,7 +155,7 @@ async def test_refresh_rotates_tokens(client):
     assert again.status_code == 401
 
 
-async def test_directory_login_and_jit_provisioning(client, env):
+async def test_directory_login_needs_an_account_or_group_rules(client, env):
     tenant = await onboard(client)
     headers = await admin_headers(client, tenant)
     await client.post(f"{API}/users", headers=headers, json={"email": "j.doe@acme.com", "auth_provider": "ad"})
@@ -166,7 +166,7 @@ async def test_directory_login_and_jit_provisioning(client, env):
     # LDAP is not the enabled method
     assert (await login(client, tenant["tenant_id"], "j.doe@acme.com", "CorpDirectoryPassword!99",
                         "ldap")).status_code == 401
-    # unknown directory user without JIT -> 401, with JIT -> provisioned
+    # unknown directory user with no group rules -> 401 (no automatic account), with group rules -> created
     env.directory.accounts["new.hire@acme.com"] = "DirPass!2026x"
     env.config.set(tenant["tenant_id"], "auth_ad", {})
     env.config.set(tenant["tenant_id"], "auth_ldap", {"enabled": "true"})
@@ -174,10 +174,14 @@ async def test_directory_login_and_jit_provisioning(client, env):
     # an AD account can't sign in through LDAP
     assert (await login(client, tenant["tenant_id"], "j.doe@acme.com", "CorpDirectoryPassword!99",
                         "ldap")).status_code == 401
+    # the removed "create users on first sign-in" setting no longer does anything
     roles = (await client.get(f"{API}/roles", headers=headers)).json()["items"]
     ro = next(r for r in roles if r["name"] == "Tenant User")
     env.config.set(tenant["tenant_id"], "auth_ldap",
                    {"enabled": "true", "jit_provision": "true", "default_role_id": ro["role_id"]})
+    assert (await login(client, tenant["tenant_id"], "new.hire@acme.com", "DirPass!2026x", "ldap")).status_code == 401
+    env.config.set(tenant["tenant_id"], "auth_ldap", {"enabled": "true", "allowed_group_cn": "staff"})
+    env.directory.groups["new.hire@acme.com"] = {"staff"}
     resp = await login(client, tenant["tenant_id"], "new.hire@acme.com", "DirPass!2026x", "ldap")
     assert resp.status_code == 200 and resp.json()["user"]["role"] == "Tenant User"
 
