@@ -8,6 +8,9 @@ from cryptography.fernet import Fernet
 from tenant_auth.testing import TEST_JWT_SECRET
 from tenant_db.testing import create_test_database, drop_test_database
 
+from common_errors import UpstreamServiceError
+
+from app.models.sign_in import ConnectionTest, DirectoryIdentity
 from app.services.password_hasher import PasswordHasher
 from app.core.settings import Settings
 from app.main import create_app
@@ -19,18 +22,31 @@ ADMIN_PASSWORD = "Str0ng!AdminPassword#2026"
 
 
 class FakeDirectory:
-    """Stands in for AD/LDAP: accepts any (email, password) pair registered here."""
+    """Stands in for AD/LDAP: accepts any (email, password) pair registered here, with groups."""
 
     def __init__(self):
         self.accounts: dict[str, str] = {}
+        self.groups: dict[str, set[str]] = {}
+        self.test_ok = True
+        self.tested: list[dict] = []
 
     async def authenticate(self, tenant_id, provider, email, password):
-        return bool(password) and self.accounts.get(email) == password
+        if not password or self.accounts.get(email) != password:
+            return None
+        return DirectoryIdentity(f"cn={email}", frozenset(g.lower() for g in self.groups.get(email, ())))
+
+    def test(self, values, provider, test_email=None, test_password=None):
+        self.tested.append(dict(values))
+        report = ConnectionTest()
+        report.add(True, "Connected to the directory")
+        report.add(self.test_ok, "Service account bind" if self.test_ok else "Service account bind failed")
+        return report
 
 
 class FakeOidc:
     def __init__(self):
         self.email = "sso.user@acme.com"
+        self.test_ok = True
 
     async def authorization_url(self, tenant_id, provider, state, code_challenge):
         return f"https://idp.acme.com/authorize?state={state}&code_challenge={code_challenge}"
@@ -39,13 +55,47 @@ class FakeOidc:
         assert code_verifier
         return self.email
 
+    async def test(self, conf):
+        report = ConnectionTest()
+        report.add(self.test_ok, "Identity provider answered" if self.test_ok else "Client credentials rejected")
+        return report
+
 
 class FakeConfig:
+    """Tenant settings as the System gateway would serve them (per tenant, decrypted)."""
+
     def __init__(self):
-        self.values: dict[str, dict[str, str]] = {}
+        self.values: dict[str, dict[str, dict[str, str]]] = {}
+        self.fail = False
+
+    def set(self, tenant_id, category, values):
+        self.values.setdefault(str(tenant_id), {})[category] = dict(values)
 
     async def get_category(self, tenant_id, category):
-        return self.values.get(category, {})
+        if self.fail:
+            raise UpstreamServiceError("settings unavailable")
+        return dict(self.values.get(str(tenant_id), {}).get(category, {}))
+
+
+class FakeSettingsWriter:
+    """Applies sign-in saves like the gateway: blank secrets are kept, one method stays enabled."""
+
+    def __init__(self, config: FakeConfig):
+        self.config = config
+        self.saves: list[tuple] = []
+
+    async def save_signin(self, tenant_id, category, values, remove, actor_id, actor_email):
+        self.saves.append((str(tenant_id), category, dict(values)))
+        tenant = self.config.values.setdefault(str(tenant_id), {})
+        current = tenant.setdefault(category, {})
+        for key, value in values.items():
+            if value == "" and key in ("bind_password", "client_secret"):
+                continue
+            current[key] = value
+        if values.get("enabled") == "true":
+            for other, conf in tenant.items():
+                if other != category and other.startswith("auth_"):
+                    conf["enabled"] = "false"
 
 
 @pytest.fixture(scope="session")
@@ -68,13 +118,15 @@ async def env(database):
         system_service_url="http://system-service.test",
     )
     directory, oidc, config = FakeDirectory(), FakeOidc(), FakeConfig()
+    writer = FakeSettingsWriter(config)
     app = create_app(settings, redis=redis, overrides={
-        "directory": directory, "oidc": oidc, "config": config, "hasher": PasswordHasher(rounds=4)})
+        "directory": directory, "oidc": oidc, "config": config, "settings_writer": writer,
+        "hasher": PasswordHasher(rounds=4)})
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://identity") as client:
             yield type("Env", (), {"client": client, "app": app, "redis": redis, "directory": directory,
-                                   "oidc": oidc, "config": config, "db": database})
+                                   "oidc": oidc, "config": config, "writer": writer, "db": database})
 
 
 @pytest.fixture

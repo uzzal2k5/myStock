@@ -6,7 +6,7 @@ import math
 import uuid
 
 from common_errors import BadRequestError
-from fastapi import Depends, Header, Query
+from fastapi import Depends, Header, Path, Query, Request
 from fastapi.responses import RedirectResponse
 from tenant_auth import AuthContext, get_auth_context, internal_tenant_id
 from tenant_db import PageParams
@@ -16,12 +16,23 @@ from app.services.directory_lookup import DirectoryLookup
 from app.models.audit_entry import Actor, AdminAuditEntry
 from app.services.manage_roles import RoleAdministration
 from app.services.manage_tenant import TenantAdministration
+from app.models.sign_in import METHOD_LABEL, ConnectionTest
+from app.services.clients.settings_reader import IdentitySettingsReader
+from app.services.sign_in_config import SignInConfiguration
 from app.services.manage_users import CreateUserCommand, UpdateUserCommand, UserAdministration
 from app.services.onboard_tenant import OnboardTenant, OnboardTenantCommand
 from app.services.sso_login import CompleteSsoLogin, StartSsoLogin
 from app.models.role import Role
 from app.models.user import User
 from app.schemas.identity_dtos import (
+    PublicSignInMethod,
+    SignInMethodResponse,
+    SignInSaveRequest,
+    SignInSaveResponse,
+    SignInStatusResponse,
+    SignInTestRequest,
+    SignInTestResponse,
+    TestStepResponse,
     AuditEntryResponse,
     AuditPage,
     TenantProfile,
@@ -51,6 +62,8 @@ from app.core.dependencies import (
     refresh_uc,
     roles_uc,
     sso_complete_uc,
+    settings_reader_dep,
+    sign_in_config_uc,
     sso_start_uc,
     tenant_admin_uc,
     users_uc,
@@ -76,7 +89,8 @@ def _token_dto(result: LoginResult) -> TokenResponse:
         user=LoginUserDto(user_id=result.user.user_id, tenant_id=result.user.tenant_id, tenant=result.tenant.slug,
                           tenant_name=result.tenant.name, email=result.user.email,
                           role=result.role.name if result.role else None,
-                          tenant_role=result.user.tenant_role.value),
+                          tenant_role=result.user.tenant_role.value,
+                          auth_provider=result.user.auth_provider.value),
     )
 
 
@@ -101,12 +115,39 @@ async def onboard_tenant(body: TenantCreateRequest, uc: OnboardTenant = Depends(
 
 
 # ---- authentication ----------------------------------------------------------------------------
-async def login(body: LoginRequest, x_tenant_id: str | None = Header(None, alias="X-Tenant-ID", max_length=63),
+def _client_ip(request: Request) -> str | None:
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return (forwarded or (request.client.host if request.client else ""))[:64] or None
+
+
+async def login(body: LoginRequest, request: Request,
+                x_tenant_id: str | None = Header(None, alias="X-Tenant-ID", max_length=63),
                 uc: LoginUser = Depends(login_uc)) -> TokenResponse:
     tenant_ref = body.tenant or x_tenant_id
     if not tenant_ref:
         raise BadRequestError("Tenant ID is required")
-    return _token_dto(await uc.execute(tenant_ref, body.email, body.password, body.provider))
+    return _token_dto(await uc.execute(tenant_ref, body.email, body.password, body.provider, _client_ip(request)))
+
+
+async def sign_in_methods(tenant: str = Query(..., min_length=1, max_length=63),
+                          reader: IdentitySettingsReader = Depends(settings_reader_dep),
+                          uc: TenantAdministration = Depends(tenant_admin_uc)) -> PublicSignInMethod:
+    """Public: which sign-in the login page should offer. Unknown tenants look like local-only ones."""
+    local = PublicSignInMethod(method="local", label="Portal password")
+    found = await uc.find(tenant)
+    if found is None:
+        return local
+    try:
+        active = await reader.active_method(found.tenant_id)
+    except Exception:
+        return local
+    if active is None:
+        return local
+    if active == "sso":
+        conf = await reader.method_settings(found.tenant_id, "sso")
+        return PublicSignInMethod(method="sso", label=conf.get("display_name") or METHOD_LABEL["sso"],
+                                  sso_provider=conf.get("provider"))
+    return PublicSignInMethod(method=active, label=METHOD_LABEL[active])
 
 
 async def refresh(body: RefreshRequest, uc: RefreshSession = Depends(refresh_uc)) -> TokenResponse:
@@ -187,7 +228,7 @@ async def rename_tenant(body: TenantRenameRequest, ctx: AuthContext = Depends(ge
     return TenantProfile(tenant_id=t.tenant_id, tenant=t.slug, name=t.name, status=t.status, created_at=t.created_at)
 
 
-async def list_audit(target_type: str | None = Query(None, pattern="^(user|role|tenant)$"),
+async def list_audit(target_type: str | None = Query(None, pattern="^(user|role|tenant|auth|signin)$"),
                      action: str | None = Query(None, max_length=100, pattern=r"^[a-z_.]+$"),
                      page: PageParams = Depends(), ctx: AuthContext = Depends(get_auth_context),
                      uc: TenantAdministration = Depends(tenant_admin_uc)) -> AuditPage:
@@ -208,3 +249,47 @@ async def internal_get_user(user_id: uuid.UUID, tenant_id: uuid.UUID = Depends(i
     u = await uc.user(tenant_id, user_id)
     return InternalUser(user_id=u.user_id, tenant_id=u.tenant_id, email=u.email, full_name=u.full_name,
                         is_active=u.is_active)
+
+
+
+# ---- sign-in configuration (Tenant Administrator) ------------------------------------------------
+def _test_dto(report: ConnectionTest) -> SignInTestResponse:
+    return SignInTestResponse(ok=report.ok, summary=report.summary,
+                              steps=[TestStepResponse(ok=s.ok, message=s.message) for s in report.steps])
+
+
+async def _status(uc: SignInConfiguration, tenant_id) -> SignInStatusResponse:
+    methods = await uc.status(tenant_id)
+    return SignInStatusResponse(
+        active_method=next((m.method for m in methods if m.enabled), None),
+        methods=[SignInMethodResponse(method=m.method, label=m.label, enabled=m.enabled, configured=m.configured,
+                                      values=m.values) for m in methods])
+
+
+async def get_sign_in(ctx: AuthContext = Depends(get_auth_context),
+                      uc: SignInConfiguration = Depends(sign_in_config_uc)) -> SignInStatusResponse:
+    return await _status(uc, ctx.tenant_id)
+
+
+async def test_sign_in(body: SignInTestRequest, method: str = Path(pattern="^(ad|ldap|sso)$"),
+                       ctx: AuthContext = Depends(get_auth_context),
+                       uc: SignInConfiguration = Depends(sign_in_config_uc)) -> SignInTestResponse:
+    report = await uc.test(ctx.tenant_id, method, body.values, _actor(ctx),
+                           str(body.test_email) if body.test_email else None, body.test_password)
+    return _test_dto(report)
+
+
+async def save_sign_in(body: SignInSaveRequest, method: str = Path(pattern="^(ad|ldap|sso)$"),
+                       ctx: AuthContext = Depends(get_auth_context),
+                       uc: SignInConfiguration = Depends(sign_in_config_uc)) -> SignInSaveResponse:
+    report = await uc.save(ctx.tenant_id, method, body.values, body.enabled, _actor(ctx))
+    status = await _status(uc, ctx.tenant_id)
+    label = METHOD_LABEL[method]
+    if body.enabled:
+        message = (f"{label} is saved and enabled. Regular users now sign in with it; local Tenant "
+                   "Administrators can still use their password.")
+    else:
+        message = f"{label} is saved and disabled."
+        if status.active_method is None:
+            message += " Everyone signs in with portal passwords."
+    return SignInSaveResponse(**status.model_dump(), message=message, test=_test_dto(report) if report else None)

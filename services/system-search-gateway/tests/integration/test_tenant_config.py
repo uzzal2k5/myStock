@@ -19,6 +19,15 @@ LDAP_FORM = {
 }
 
 
+def _internal(tid):
+    return {"X-Internal-Token": INTERNAL, "X-Tenant-ID": str(tid)}
+
+
+async def _save_signin(client, tid, category, values, remove=None):
+    return await client.put(f"/internal/v1/settings/{category}", headers=_internal(tid), json={
+        "values": values, "remove": remove or [], "actor_id": str(uuid.uuid4()), "actor_email": "admin@acme.com"})
+
+
 async def _user(env, tid, admin=False, user_id=None):
     return await make_auth_headers(env.tokens, env.redis, tenant_id=tid, user_id=user_id,
                                    permissions=None if admin else ALL_BUT_ADMIN, tenant_admin=admin)
@@ -26,8 +35,13 @@ async def _user(env, tid, admin=False, user_id=None):
 
 async def test_admin_saves_directory_form_and_secret_is_encrypted(client, env, tenant):
     h, tid = tenant["headers"], tenant["tenant_id"]
-    resp = await client.put(f"{API}/settings/auth_ad", headers=h, json={"values": LDAP_FORM})
+    # sign-in methods are not writable through the public settings API (they go through identity's test)
+    assert (await client.put(f"{API}/settings/auth_ad", headers=h, json={"values": LDAP_FORM})).status_code == 403
+    assert (await client.put(f"{API}/settings/auth_ad/server_uri", headers=h,
+                             json={"config_value": "ldaps://x.acme.com"})).status_code == 403
+    resp = await _save_signin(client, tid, "auth_ad", LDAP_FORM)
     assert resp.status_code == 200, resp.text
+    resp = await client.get(f"{API}/settings?category=auth_ad", headers=h)
     items = {i["config_key"]: i for i in resp.json()["items"]}
     assert items["bind_password"]["is_secret"] and items["bind_password"]["config_value"] == "********"
     assert items["server_uri"]["config_value"] == "ldaps://dc01.acme.local:636"
@@ -45,13 +59,12 @@ async def test_admin_saves_directory_form_and_secret_is_encrypted(client, env, t
     assert "Svc#Bind" not in audit_text
 
     # re-save with an empty secret keeps the stored one; empty plain value removes the key
-    resp = await client.put(f"{API}/settings/auth_ad", headers=h,
-                            json={"values": {"bind_password": "", "jit_provision": "", "connect_timeout": "8"}})
-    items = {i["config_key"]: i for i in resp.json()["items"]}
-    assert "bind_password" in items and "jit_provision" not in items and items["connect_timeout"]["config_value"] == "8"
-    bad = await client.put(f"{API}/settings/auth_ad", headers=h, json={"values": {"connect_timeout": "900"}})
-    assert bad.status_code == 400
-    assert (await client.put(f"{API}/settings/auth_ad", headers=h, json={})).status_code == 400
+    resp = await _save_signin(client, tid, "auth_ad", {"bind_password": "", "jit_provision": "", "connect_timeout": "8"})
+    items = resp.json()["settings"]
+    assert "bind_password" in items and "jit_provision" not in items and items["connect_timeout"]["value"] == "8"
+    assert (await _save_signin(client, tid, "auth_ad", {"connect_timeout": "900"})).status_code == 400
+    assert (await _save_signin(client, tid, "auth_ad", {})).status_code == 400
+    assert (await _save_signin(client, tid, "smtp", {"host": "x.com"})).status_code == 400
 
     # the consumer (identity service) decrypts it through DynamicConfigManager
     internal = await client.get("/internal/v1/settings/auth_ad", headers={"X-Internal-Token": INTERNAL,
@@ -92,9 +105,11 @@ async def test_tenant_user_cannot_see_or_change_admin_categories(client, env, te
 
 async def test_other_tenant_admin_cannot_reach_config(client, env, tenant):
     h = tenant["headers"]
-    await client.put(f"{API}/settings/auth_sso", headers=h, json={"values": {
-        "azure.enabled": "true", "azure.client_id": "abc", "azure.client_secret": "s3cr3t",
-        "azure.authorization_endpoint": "https://login.microsoftonline.com/t/oauth2/v2.0/authorize"}})
+    resp = await _save_signin(client, tenant["tenant_id"], "auth_sso", {
+        "provider": "azure", "client_id": "abc", "client_secret": "s3cr3t",
+        "authorization_endpoint": "https://login.microsoftonline.com/t/oauth2/v2.0/authorize"})
+    assert resp.status_code == 200, resp.text
+    assert (await client.get(f"{API}/settings?category=auth_sso", headers=h)).json()["total"] == 4
     other = await _user(env, uuid.uuid4(), admin=True)
     assert (await client.get(f"{API}/settings?category=auth_sso", headers=other)).json()["total"] == 0
     assert (await client.get(f"{API}/audit", headers=other)).json()["total"] == 0
@@ -152,3 +167,46 @@ async def test_personal_smtp_override(client, env, tenant):
     assert (await client.delete(f"{API}/me/smtp", headers=me)).status_code == 204
     assert (await client.get(f"{API}/me/smtp", headers=me)).json()["configured"] is False
     assert (await client.get(f"{API}/audit", headers=h)).json()["items"][0]["action"] == "user_smtp.deleted"
+
+
+SSO_FORM = {
+    "provider": "azure", "client_id": "app-id", "client_secret": "s3cr3t",
+    "authorization_endpoint": "https://login.microsoftonline.com/t/oauth2/v2.0/authorize",
+    "token_endpoint": "https://login.microsoftonline.com/t/oauth2/v2.0/token",
+    "userinfo_endpoint": "https://graph.microsoft.com/oidc/userinfo",
+    "redirect_uri": "https://mystock.acme.com/login/sso/callback",
+}
+
+
+async def test_only_one_sign_in_method_is_active(client, env, tenant):
+    h, tid = tenant["headers"], tenant["tenant_id"]
+    # required fields are checked before a method can be enabled
+    bad = await _save_signin(client, tid, "auth_sso", {"enabled": "true", "provider": "azure"})
+    assert bad.status_code == 400 and "client_id" in bad.json()["detail"]
+    assert (await client.get(f"{API}/settings?category=auth_sso", headers=h)).json()["total"] == 0  # rolled back
+    groups_without_service_account = await _save_signin(client, tid, "auth_ldap", {
+        "enabled": "true", "server_uri": "ldaps://ldap.acme.com",
+        "bind_dn_template": "uid={username},dc=acme", "allowed_group_cn": "Portal"})
+    assert groups_without_service_account.status_code == 400
+
+    assert (await _save_signin(client, tid, "auth_ad", {**LDAP_FORM, "enabled": "true",
+                                                         "allowed_group_cn": "IT-Portal-Users"})).status_code == 200
+    assert (await _save_signin(client, tid, "auth_sso", {**SSO_FORM, "enabled": "true"})).status_code == 200
+
+    async def enabled(cat):
+        items = (await client.get(f"{API}/settings?category={cat}", headers=h)).json()["items"]
+        return next((i["config_value"] for i in items if i["config_key"] == "enabled"), None)
+
+    assert await enabled("auth_sso") == "true" and await enabled("auth_ad") == "false"
+    log = (await client.get(f"{API}/audit", headers=h)).json()["items"]
+    assert log[0]["action"] in ("signin.updated", "signin.disabled")
+    off = next(e for e in log if e["action"] == "signin.disabled")
+    assert off["category"] == "auth_ad" and "only one sign-in method" in off["changes"]["reason"]
+    # another tenant is untouched
+    other = uuid.uuid4()
+    assert (await _save_signin(client, other, "auth_ldap", {"server_uri": "ldaps://x.other.com",
+                                                             "bind_dn_template": "uid={username},dc=o",
+                                                             "enabled": "true"})).status_code == 200
+    assert await enabled("auth_sso") == "true"
+    group_map = await _save_signin(client, tid, "auth_ad", {"group_role_map": '[{"group": "Helpdesk"}]'})
+    assert group_map.status_code == 400

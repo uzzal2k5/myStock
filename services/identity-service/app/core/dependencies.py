@@ -16,6 +16,7 @@ from app.services.authenticate_user import LoginUser, RefreshSession
 from app.services.directory_lookup import DirectoryLookup
 from app.services.manage_roles import RoleAdministration
 from app.services.manage_tenant import TenantAdministration
+from app.services.sign_in_config import SettingsWriter, SignInConfiguration
 from app.services.manage_users import UserAdministration
 from app.services.onboard_tenant import OnboardTenant
 from app.services.sso_login import CompleteSsoLogin, StartSsoLogin
@@ -34,6 +35,7 @@ class Container:
     directory: DirectoryAuthenticator
     oidc: OidcClient
     settings_reader: IdentitySettingsReader
+    settings_writer: SettingsWriter
 
 
 def container(request: Request) -> Container:
@@ -52,7 +54,7 @@ def login_uc(request: Request) -> LoginUser:
 
 def refresh_uc(request: Request) -> RefreshSession:
     c = container(request)
-    return RefreshSession(uow_factory(c.db), c.sessions)
+    return RefreshSession(uow_factory(c.db), c.sessions, c.settings_reader)
 
 
 def sso_start_uc(request: Request) -> StartSsoLogin:
@@ -81,3 +83,12 @@ def lookup_uc(request: Request) -> DirectoryLookup:
 
 def tenant_admin_uc(request: Request) -> TenantAdministration:
     return TenantAdministration(uow_factory(container(request).db))
+
+
+def sign_in_config_uc(request: Request) -> SignInConfiguration:
+    c = container(request)
+    return SignInConfiguration(uow_factory(c.db), c.settings_reader, c.settings_writer, c.directory, c.oidc)
+
+
+def settings_reader_dep(request: Request) -> IdentitySettingsReader:
+    return container(request).settings_reader

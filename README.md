@@ -84,6 +84,30 @@ services/web-frontend/app/
   `DynamicConfigManager` with a Redis cache. `scripts/check-hardcoding.py` runs in CI.
   AD, LDAP, SSO and SMTP keys are validated per field (`PUT /api/v1/system/settings/<category>`
   saves a whole form at once; an empty secret keeps the saved one).
+* **Sign-in configuration** (Settings → Sign-in configuration, Tenant Administrators only):
+  Microsoft Active Directory, LDAP and single sign-on (OpenID Connect) each have a panel,
+  collapsed until opened. Only one method can be enabled per tenant: enabling one switches
+  the others off (enforced by the System gateway in one transaction). **Test connection**
+  checks the server or provider (directory reachable, service account bind, search base,
+  permitted/administrator groups found, optional test user and their groups; for OIDC each
+  endpoint answers and the client ID and secret are accepted). Saving with **Enable** ticked
+  runs the same test and refuses to enable a configuration that fails it
+  (`GET /api/v1/identity/sign-in`, `POST /sign-in/{ad|ldap|sso}/test`, `PUT /sign-in/{method}`).
+* **Group-based access (AD/LDAP)**: only members of the permitted group (by CN) may sign in;
+  members of the administrator group become Tenant Administrators; the group-to-role
+  mapping gives Tenant Users their role. Groups come from `memberOf` and, with a group
+  search base, from group membership searches (nested groups in AD). Access is re-synced on
+  every sign-in and older tokens are revoked when it changes.
+* **Local sign-in and break-glass**: once a method is enabled, regular users can no longer
+  sign in or refresh with a portal password; their portal account moves to the directory
+  or SSO on first external sign-in. Local Tenant Administrators always keep password
+  sign-in, the last active local administrator cannot be demoted or deactivated, and if
+  the settings service is unreachable only local administrators get in. The sign-in page
+  asks `GET /login/methods?tenant=` and shows "Sign in with …" for SSO, with the portal
+  password folded away for administrators.
+* **Sign-in audit trail**: configuration saves, tests, blocked enables, automatic
+  switch-offs, failed sign-ins (method, reason, client IP), users created at sign-in and
+  access synced from directory groups all appear in the audit log.
 * **SMTP**: the tenant's global SMTP server sends everything by default. When an
   administrator turns on `smtp.allow_user_override`, each user can save their own server
   under Settings → My SMTP server (`/api/v1/system/me/smtp`); mail they send from the
@@ -186,11 +210,13 @@ where you can create databases; Redis is faked.
 * Services read tenant settings through the System gateway's internal API instead of
   a shared `tenant_settings` table, to keep database-per-service.
 * Login takes the Tenant ID in the body (`{"tenant": "acme-corp", ...}`); the
-  `X-Tenant-ID` header still works. OIDC (Azure AD / Google / any OIDC provider) is
-  implemented; SAML returns 501 for now. AD/LDAP sign-in binds directly with a DN
+  `X-Tenant-ID` header still works. OIDC (Azure AD / Google / Okta / any OIDC provider,
+  one per tenant) is implemented; SAML returns 501 for now. AD/LDAP sign-in binds directly with a DN
   template, or binds a read-only service account, searches for the user and binds as them.
 * Upgrading: identity migration `002` renames `tenants.subdomain` to `slug` (existing
   subdomains become the Tenant IDs), makes holders of the old built-in `Tenant_Admin` role
   Tenant Administrators and everyone else Tenant Users, and renames the built-in roles to
   "Tenant Administrator" and "Tenant User". Run `make local-account` once after migrating
-  to update `LOCAL_TENANT_ID` in `.env`.
+  to update `LOCAL_TENANT_ID` in `.env`. System migration `003` keeps one SSO provider per
+  tenant (the enabled one, as plain `auth_sso` keys plus `provider`) and leaves at most one
+  sign-in method enabled (AD, then LDAP, then SSO).

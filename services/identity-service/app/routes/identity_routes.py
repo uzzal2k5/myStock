@@ -11,6 +11,10 @@ from tenant_auth import (
 
 from app.routes import identity_controllers as c
 from app.schemas.identity_dtos import (
+    PublicSignInMethod,
+    SignInSaveResponse,
+    SignInStatusResponse,
+    SignInTestResponse,
     AuditPage,
     TenantProfile,
     InternalTenant,
@@ -31,6 +35,7 @@ router.add_api_route("/tenants", c.onboard_tenant, methods=["POST"], status_code
 
 # Public authentication endpoints
 router.add_api_route("/auth/login", c.login, methods=["POST"], response_model=TokenResponse)
+router.add_api_route("/auth/methods", c.sign_in_methods, methods=["GET"], response_model=PublicSignInMethod)
 router.add_api_route("/auth/refresh", c.refresh, methods=["POST"], response_model=TokenResponse)
 router.add_api_route("/auth/sso/{provider}/authorize", c.sso_authorize, methods=["GET"], status_code=307)
 router.add_api_route("/auth/sso/{provider}/callback", c.sso_callback, methods=["POST"],
@@ -60,6 +65,14 @@ router.add_api_route("/tenant", c.get_tenant, methods=["GET"], response_model=Te
 router.add_api_route("/tenant", c.rename_tenant, methods=["PATCH"], response_model=TenantProfile,
                      dependencies=[Depends(require_tenant_admin())])
 
+# Sign-in configuration: AD, LDAP or SSO, one active at a time (Tenant Administrator only)
+router.add_api_route("/sign-in", c.get_sign_in, methods=["GET"], response_model=SignInStatusResponse,
+                     dependencies=[Depends(require_tenant_admin())])
+router.add_api_route("/sign-in/{method}/test", c.test_sign_in, methods=["POST"], response_model=SignInTestResponse,
+                     dependencies=[Depends(require_tenant_admin())])
+router.add_api_route("/sign-in/{method}", c.save_sign_in, methods=["PUT"], response_model=SignInSaveResponse,
+                     dependencies=[Depends(require_tenant_admin())])
+
 # Admin audit log (users, roles, tenant profile)
 router.add_api_route("/audit", c.list_audit, methods=["GET"], response_model=AuditPage,
                      dependencies=[Depends(require_tenant_admin())])
@@ -74,6 +87,7 @@ internal_router.add_api_route("/users/{user_id}", c.internal_get_user, methods=[
 PUBLIC_PATHS = {
     "/api/v1/identity/tenants",
     "/api/v1/identity/auth/login",
+    "/api/v1/identity/auth/methods",
     "/api/v1/identity/auth/refresh",
     "/api/v1/identity/auth/sso/{provider}/authorize",
     "/api/v1/identity/auth/sso/{provider}/callback",
