@@ -1,8 +1,18 @@
 from fastapi import APIRouter, Depends
-from tenant_auth import require_permission
+from tenant_auth import require_authenticated, require_permission
 
 from app.routes import email_controllers as c
-from app.schemas.email_dtos import AlertRunResponse, EmailPage, EmailResponse, EmailSendResponse, SyncInboxResponse
+from app.routes import notification_controllers as n
+from app.schemas.email_dtos import (
+    AlertRunResponse,
+    EmailPage,
+    EmailResponse,
+    EmailSendResponse,
+    NotificationChangeResponse,
+    NotificationPage,
+    SyncInboxResponse,
+    UnreadCountResponse,
+)
 
 router = APIRouter(prefix="/api/v1/communications", tags=["communications"])
 
@@ -24,5 +34,20 @@ router.add_api_route("/emails/{email_id}/attachments/{file_id}", c.download_atta
                      dependencies=perm("read"))
 router.add_api_route("/alerts/run", c.run_alerts_for_tenant, methods=["POST"], response_model=AlertRunResponse,
                      dependencies=perm("write", "settings"))
+
+# Notification bell: every signed-in user, always limited to their own notifications.
+own = [Depends(require_authenticated)]
+router.add_api_route("/notifications", n.list_notifications, methods=["GET"], response_model=NotificationPage,
+                     dependencies=own)
+router.add_api_route("/notifications/unread-count", n.unread_count, methods=["GET"],
+                     response_model=UnreadCountResponse, dependencies=own)
+router.add_api_route("/notifications/read", n.mark_read, methods=["POST"], response_model=NotificationChangeResponse,
+                     dependencies=own)
+router.add_api_route("/notifications/unread", n.mark_unread, methods=["POST"],
+                     response_model=NotificationChangeResponse, dependencies=own)
+router.add_api_route("/notifications/dismiss", n.dismiss, methods=["POST"], response_model=NotificationChangeResponse,
+                     dependencies=own)
+router.add_api_route("/notifications/{notification_id}", n.dismiss_one, methods=["DELETE"],
+                     response_model=NotificationChangeResponse, dependencies=own)
 
 PUBLIC_PATHS: set[str] = set()

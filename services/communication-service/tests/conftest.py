@@ -53,6 +53,9 @@ class FakeDirectory:
     async def user_email(self, tenant_id, user_id):
         return self.users.get(user_id)
 
+    async def active_users(self, tenant_id):
+        return [{"user_id": str(uid), "email": email} for uid, email in self.users.items()]
+
 
 class FakeInventory:
     def __init__(self):

@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import uuid
 
-from common_errors import BadRequestError
+from common_errors import BadRequestError, NotFoundError
 from fastapi import Depends, Header, Path, Query, Request
 from fastapi.responses import RedirectResponse
 from tenant_auth import AuthContext, get_auth_context, internal_tenant_id
@@ -24,7 +24,14 @@ from app.services.onboard_tenant import OnboardTenant, OnboardTenantCommand
 from app.services.sso_login import CompleteSsoLogin, StartSsoLogin
 from app.models.role import Role
 from app.models.user import User
+from app.services.tenant_domain import TenantDomainAdministration
+from app.models.tenant_domain import challenge_name, challenge_value
 from app.schemas.identity_dtos import (
+    DomainTenantResponse,
+    MyProfileResponse,
+    TenantDomainRequest,
+    TenantDomainResponse,
+    TenantDomainVerifyResponse,
     PublicSignInMethod,
     SignInMethodResponse,
     SignInSaveRequest,
@@ -66,6 +73,7 @@ from app.core.dependencies import (
     sign_in_config_uc,
     sso_start_uc,
     tenant_admin_uc,
+    tenant_domain_uc,
     users_uc,
 )
 
@@ -90,7 +98,7 @@ def _token_dto(result: LoginResult) -> TokenResponse:
                           tenant_name=result.tenant.name, email=result.user.email,
                           role=result.role.name if result.role else None,
                           tenant_role=result.user.tenant_role.value,
-                          auth_provider=result.user.auth_provider.value),
+                          auth_provider=result.user.auth_provider.value, full_name=result.user.full_name),
     )
 
 
@@ -227,6 +235,56 @@ async def rename_tenant(body: TenantRenameRequest, ctx: AuthContext = Depends(ge
                         uc: TenantAdministration = Depends(tenant_admin_uc)) -> TenantProfile:
     t = await uc.rename(ctx.tenant_id, body.name, _actor(ctx))
     return TenantProfile(tenant_id=t.tenant_id, tenant=t.slug, name=t.name, status=t.status, created_at=t.created_at)
+
+
+def _domain_dto(t, include_secret: bool) -> TenantDomainResponse:
+    show = include_secret and t.custom_domain and t.domain_token and t.domain_status != "verified"
+    return TenantDomainResponse(
+        tenant=t.slug, custom_domain=t.custom_domain, status=t.domain_status, updated_at=t.domain_updated_at,
+        verified_at=t.domain_verified_at,
+        txt_name=challenge_name(t.custom_domain) if show else None,
+        txt_value=challenge_value(t.domain_token) if show else None)
+
+
+async def get_tenant_domain(ctx: AuthContext = Depends(get_auth_context),
+                            uc: TenantDomainAdministration = Depends(tenant_domain_uc)) -> TenantDomainResponse:
+    return _domain_dto(await uc.get(ctx.tenant_id), ctx.is_tenant_admin)
+
+
+async def set_tenant_domain(body: TenantDomainRequest, ctx: AuthContext = Depends(get_auth_context),
+                            uc: TenantDomainAdministration = Depends(tenant_domain_uc)) -> TenantDomainResponse:
+    return _domain_dto(await uc.set_domain(ctx.tenant_id, body.domain, body.confirm, _actor(ctx)), True)
+
+
+async def verify_tenant_domain(ctx: AuthContext = Depends(get_auth_context),
+                               uc: TenantDomainAdministration = Depends(tenant_domain_uc)) -> TenantDomainVerifyResponse:
+    tenant, ok = await uc.verify(ctx.tenant_id, _actor(ctx))
+    message = ("Domain verified." if ok else
+               "The TXT record was not found yet. DNS changes can take up to an hour to appear; try again later.")
+    return TenantDomainVerifyResponse(verified=ok, message=message, domain=_domain_dto(tenant, True))
+
+
+async def remove_tenant_domain(confirm: str = Query(..., min_length=1, max_length=255),
+                               ctx: AuthContext = Depends(get_auth_context),
+                               uc: TenantDomainAdministration = Depends(tenant_domain_uc)) -> TenantDomainResponse:
+    return _domain_dto(await uc.remove(ctx.tenant_id, confirm, _actor(ctx)), True)
+
+
+async def tenant_for_domain(domain: str = Query(..., min_length=1, max_length=255),
+                            uc: TenantDomainAdministration = Depends(tenant_domain_uc)) -> DomainTenantResponse:
+    tenant = await uc.tenant_for_host(domain)
+    if tenant is None:
+        raise NotFoundError("No organisation uses this domain")
+    return DomainTenantResponse(tenant=tenant.slug)
+
+
+async def my_profile(ctx: AuthContext = Depends(get_auth_context),
+                     uc: DirectoryLookup = Depends(lookup_uc)) -> MyProfileResponse:
+    user, role, tenant = await uc.profile(ctx.tenant_id, ctx.user_id)
+    return MyProfileResponse(
+        user_id=user.user_id, email=user.email, full_name=user.full_name, username=user.email.split("@", 1)[0],
+        auth_provider=user.auth_provider.value, tenant_role=user.tenant_role.value, role=role,
+        tenant=tenant.slug, tenant_name=tenant.name, created_at=user.created_at)
 
 
 async def list_audit(target_type: str | None = Query(None, pattern="^(user|role|tenant|auth|signin)$"),

@@ -31,3 +31,9 @@ class IdentityEventPublisher(Protocol):
     async def tenant_onboarded(self, tenant_id: uuid.UUID, admin_user_id: uuid.UUID) -> None: ...
 
     async def user_access_changed(self, tenant_id: uuid.UUID, user_id: uuid.UUID) -> None: ...
+
+
+class DomainTxtResolver(Protocol):
+    async def txt_records(self, name: str) -> list[str]:
+        """TXT strings published at `name`; empty when there are none or the lookup fails."""
+        ...

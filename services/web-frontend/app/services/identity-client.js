@@ -39,6 +39,17 @@ function createIdentityClient(baseUrl, timeoutMs) {
       return data;
     },
 
+    // Tenant ID for a verified personal portal domain (null when the host is not one).
+    async tenantForDomain(host) {
+      const res = await fetch(`${baseUrl}/api/v1/identity/auth/domain-tenant?domain=${encodeURIComponent(host)}`, {
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (res.status === 404) return null;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new UpstreamError(res.status, data);
+      return data.tenant || null;
+    },
+
     // Start OpenID Connect sign-in: the identity service answers with a redirect to the provider.
     async ssoStart(tenant, provider) {
       const url = `${baseUrl}/api/v1/identity/auth/sso/${encodeURIComponent(provider)}/authorize`

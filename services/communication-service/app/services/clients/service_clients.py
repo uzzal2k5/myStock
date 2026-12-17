@@ -45,6 +45,12 @@ class IdentityDirectoryClient(_InternalClient):
         data = resp.json()
         return data["email"] if data.get("is_active") else None
 
+    async def active_users(self, tenant_id: uuid.UUID) -> list[dict[str, Any]]:
+        resp = await self._get("/internal/v1/users", tenant_id, {"limit": 500})
+        if resp.status_code != 200:
+            raise UpstreamServiceError(f"Identity service returned {resp.status_code}")
+        return [{"user_id": u["user_id"], "email": u["email"]} for u in resp.json()]
+
 
 class InventoryExpiryClient(_InternalClient):
     async def expiring(self, tenant_id: uuid.UUID, days: int) -> list[dict[str, Any]]:

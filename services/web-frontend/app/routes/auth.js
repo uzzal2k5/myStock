@@ -6,6 +6,8 @@ const { storeTokens } = require('../core/session-auth');
 // The Tenant ID people type is plain text such as "acme-corp" (older UUIDs still work).
 const TENANT_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
 const PROVIDER_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+// Host names worth asking about: at least two labels, ending in a letter TLD (no IPs or bare hosts).
+const HOST_RE = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/;
 const LOCAL = { method: 'local', label: 'Portal password', sso_provider: null };
 const PROVIDER_LABEL = { local: 'Portal password', ad: 'Microsoft Active Directory', ldap: 'LDAP' };
 
@@ -51,9 +53,22 @@ function createAuthRouter(identityClient) {
     });
   }
 
-  router.get('/login', (req, res) => {
+  // A tenant's verified personal domain (Settings → Personalize Tenant Domain) fills in its Tenant ID.
+  async function tenantForHost(req) {
+    const host = String(req.hostname || '').toLowerCase();
+    if (!HOST_RE.test(host) || typeof identityClient.tenantForDomain !== 'function') return '';
+    try {
+      const tenant = await identityClient.tenantForDomain(host);
+      return TENANT_RE.test(tenant || '') ? tenant : '';
+    } catch {
+      return '';
+    }
+  }
+
+  router.get('/login', async (req, res) => {
     if (req.session.auth) return res.redirect('/');
-    const tenant = String(req.query.tenant || '').trim().slice(0, 63);
+    let tenant = String(req.query.tenant || '').trim().slice(0, 63);
+    if (!tenant) tenant = await tenantForHost(req);
     const error = req.query.error === 'sso' ? 'Single sign-on did not complete. Try again.' : null;
     return renderLogin(res, 200, { error, form: { tenant: TENANT_RE.test(tenant) ? tenant : '' } });
   });

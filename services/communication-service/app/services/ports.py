@@ -27,6 +27,10 @@ class DirectoryClient(Protocol):
 
     async def user_email(self, tenant_id: uuid.UUID, user_id: uuid.UUID) -> str | None: ...
 
+    async def active_users(self, tenant_id: uuid.UUID) -> list[dict[str, Any]]:
+        """Active users of the tenant as {"user_id", "email"} (used to address in-app notifications)."""
+        ...
+
 
 class InventoryClient(Protocol):
     async def expiring(self, tenant_id: uuid.UUID, days: int) -> list[dict[str, Any]]: ...

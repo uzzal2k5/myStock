@@ -1,3 +1,11 @@
+</div>
+<footer class="app-footer">
+  <span>© <%= year %> myStock. All rights reserved.</span>
+  <span class="sep" aria-hidden="true">·</span>
+  <span>Developed by
+    <% if (developer.contactUrl) { %><a href="<%= developer.contactUrl %>" target="_blank" rel="noopener noreferrer" title="Contact <%= developer.name %> (opens in a new tab)"><%= developer.name %><%- icon('external', 'ico ext') %></a><% } else { %><b><%= developer.name %></b><% } %>
+  </span>
+</footer>
 </main>
 </body>
 </html>

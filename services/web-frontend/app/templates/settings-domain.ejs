@@ -1,0 +1,88 @@
+<%- include('partials/header', { title: section.title, active: 'settings:domain', scripts: [asset('js/tenant-domain.js')] }) %>
+<%- include('partials/settings-head', { section }) %>
+
+<div class="settings-two" id="tenant-domain" data-endpoint="/api/v1/identity/tenant/domain" data-admin="<%= isTenantAdmin ? 'true' : 'false' %>">
+<section class="card" aria-labelledby="dom-current-title">
+  <div class="card-head">
+    <h2 id="dom-current-title">Portal address</h2>
+    <span class="status-pill muted" data-dom-status>Loading…</span>
+  </div>
+  <dl class="facts">
+    <dt>Tenant ID</dt><dd><code><%= auth.tenant %></code> <span class="muted small">always works at sign-in</span></dd>
+    <dt>Personal domain</dt><dd><strong data-dom-domain>—</strong></dd>
+    <dt>Last changed</dt><dd data-dom-updated>—</dd>
+    <dt>Verified</dt><dd data-dom-verified>—</dd>
+  </dl>
+
+  <div class="dns-box" data-dom-dns hidden>
+    <h3><%- icon('info') %> Prove you own this domain</h3>
+    <p class="muted small">Add this TXT record at your DNS provider, then choose <b>Check DNS now</b>. Changes can take up to an hour to appear.</p>
+    <dl class="dns-record">
+      <dt>Type</dt><dd><code>TXT</code></dd>
+      <dt>Name</dt><dd><button type="button" class="copy-chip" data-copy data-dom-txt-name title="Copy">—</button></dd>
+      <dt>Value</dt><dd><button type="button" class="copy-chip" data-copy data-dom-txt-value title="Copy">—</button></dd>
+    </dl>
+    <button type="button" class="primary" data-dom-verify><%- icon('refresh') %> Check DNS now</button>
+    <p class="muted small verify-status" role="status" data-dom-verify-status></p>
+  </div>
+  <p class="muted small" data-dom-pending-user hidden>A Tenant Administrator is verifying this domain. Until it is verified, keep using the usual address.</p>
+  <p class="error" role="alert" hidden data-dom-error></p>
+</section>
+
+<section class="card" aria-labelledby="dom-change-title">
+  <h2 id="dom-change-title"><%= isTenantAdmin ? 'Change domain' : 'How it works' %></h2>
+  <% if (isTenantAdmin) { %>
+  <form id="domain-form" novalidate>
+    <label>Domain name
+      <input name="domain" required maxlength="253" autocomplete="off" autocapitalize="none" spellcheck="false"
+        placeholder="inventory.your-company.com" inputmode="url"
+        title="A fully qualified domain name such as inventory.your-company.com, without https:// or a path">
+    </label>
+    <p class="muted small">Only the host name: no <code>https://</code>, path or port. A sub-domain of a domain your organisation owns works best.</p>
+    <p class="error small" role="alert" hidden data-dom-form-error></p>
+    <div class="form-actions">
+      <button type="submit" class="primary">Review change</button>
+      <button type="button" class="danger" data-dom-remove hidden><%- icon('trash') %> Remove domain</button>
+    </div>
+  </form>
+  <% } else { %>
+  <p class="muted"><%- icon('lock') %> Only Tenant Administrators can change the portal domain.</p>
+  <% } %>
+  <ol class="steps-list">
+    <li><b>Save the domain.</b> It starts as <em>pending</em> and nothing changes for anyone yet.</li>
+    <li><b>Add the TXT record</b> shown on the left at your DNS provider and check it here.</li>
+    <li><b>Route the domain to myStock.</b> Whoever runs your myStock installation points the domain at the portal and adds its TLS certificate.</li>
+    <li><b>Done.</b> People opening the verified domain get your Tenant ID filled in on the sign-in page.</li>
+  </ol>
+  <p class="muted small">Every change, check and removal is recorded in the audit log.</p>
+</section>
+</div>
+
+<% if (isTenantAdmin) { %>
+<dialog class="vault-dialog narrow" id="domain-confirm" aria-labelledby="domain-confirm-title">
+  <form method="dialog" data-dom-confirm-form>
+    <h2 id="domain-confirm-title" data-dom-confirm-title>Confirm the new domain</h2>
+    <div data-dom-confirm-change>
+      <dl class="facts small-facts">
+        <dt>From</dt><dd data-dom-from>—</dd>
+        <dt>To</dt><dd><strong data-dom-to>—</strong></dd>
+      </dl>
+      <ul class="muted small warn-list">
+        <li>The domain must be verified again before it is used.</li>
+        <li>A previously verified domain stops pre-filling the sign-in page straight away.</li>
+      </ul>
+    </div>
+    <p class="muted small" data-dom-confirm-remove hidden>The personal domain is removed and stops pre-filling the sign-in page. People can still sign in with the Tenant ID.</p>
+    <label>Type <b data-dom-expected>the domain</b> to confirm
+      <input name="confirm" required autocomplete="off" autocapitalize="none" spellcheck="false">
+    </label>
+    <p class="error small" role="alert" hidden data-dom-confirm-error></p>
+    <div class="dialog-actions">
+      <button type="button" value="cancel" data-dom-cancel>Cancel</button>
+      <button type="submit" class="primary" value="ok" data-dom-confirm-ok>Apply change</button>
+    </div>
+  </form>
+</dialog>
+<% } %>
+<div class="toast" role="status" hidden></div>
+<%- include('partials/footer') %>

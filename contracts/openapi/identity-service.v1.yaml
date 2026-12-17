@@ -93,6 +93,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/auth/domain-tenant:
+    get:
+      tags:
+      - identity
+      summary: Tenant For Domain
+      operationId: tenant_for_domain_api_v1_identity_auth_domain_tenant_get
+      parameters:
+      - name: domain
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+          title: Domain
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomainTenantResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/identity/auth/refresh:
     post:
       tags:
@@ -487,6 +515,96 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/tenant/domain:
+    get:
+      tags:
+      - identity
+      summary: Get Tenant Domain
+      operationId: get_tenant_domain_api_v1_identity_tenant_domain_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDomainResponse'
+    put:
+      tags:
+      - identity
+      summary: Set Tenant Domain
+      operationId: set_tenant_domain_api_v1_identity_tenant_domain_put
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantDomainRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDomainResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - identity
+      summary: Remove Tenant Domain
+      operationId: remove_tenant_domain_api_v1_identity_tenant_domain_delete
+      parameters:
+      - name: confirm
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+          title: Confirm
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDomainResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/tenant/domain/verify:
+    post:
+      tags:
+      - identity
+      summary: Verify Tenant Domain
+      operationId: verify_tenant_domain_api_v1_identity_tenant_domain_verify_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDomainVerifyResponse'
+  /api/v1/identity/me:
+    get:
+      tags:
+      - identity
+      summary: My Profile
+      operationId: my_profile_api_v1_identity_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyProfileResponse'
   /api/v1/identity/sign-in:
     get:
       tags:
@@ -717,6 +835,15 @@ components:
       - limit
       - pages
       title: AuditPage
+    DomainTenantResponse:
+      properties:
+        tenant:
+          type: string
+          title: Tenant
+      type: object
+      required:
+      - tenant
+      title: DomainTenantResponse
     HTTPValidationError:
       properties:
         detail:
@@ -797,6 +924,11 @@ components:
           - sso
           title: Auth Provider
           default: local
+        full_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Full Name
       type: object
       required:
       - user_id
@@ -807,6 +939,60 @@ components:
       - role
       - tenant_role
       title: LoginUser
+    MyProfileResponse:
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        email:
+          type: string
+          title: Email
+        full_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Full Name
+        username:
+          type: string
+          title: Username
+        auth_provider:
+          type: string
+          title: Auth Provider
+        tenant_role:
+          type: string
+          enum:
+          - tenant_admin
+          - tenant_user
+          title: Tenant Role
+        role:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Role
+        tenant:
+          type: string
+          title: Tenant
+        tenant_name:
+          type: string
+          title: Tenant Name
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - user_id
+      - email
+      - full_name
+      - username
+      - auth_provider
+      - tenant_role
+      - role
+      - tenant
+      - tenant_name
+      - created_at
+      title: MyProfileResponse
     PublicSignInMethod:
       properties:
         method:
@@ -1138,6 +1324,86 @@ components:
       - admin_email
       - admin_password
       title: TenantCreateRequest
+    TenantDomainRequest:
+      properties:
+        domain:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Domain
+        confirm:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Confirm
+          description: The same domain typed again
+      additionalProperties: false
+      type: object
+      required:
+      - domain
+      - confirm
+      title: TenantDomainRequest
+    TenantDomainResponse:
+      properties:
+        tenant:
+          type: string
+          title: Tenant
+        custom_domain:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Custom Domain
+        status:
+          type: string
+          enum:
+          - none
+          - pending
+          - verified
+          title: Status
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Updated At
+        verified_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Verified At
+        txt_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Txt Name
+        txt_value:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Txt Value
+      type: object
+      required:
+      - tenant
+      - custom_domain
+      - status
+      title: TenantDomainResponse
+    TenantDomainVerifyResponse:
+      properties:
+        verified:
+          type: boolean
+          title: Verified
+        message:
+          type: string
+          title: Message
+        domain:
+          $ref: '#/components/schemas/TenantDomainResponse'
+      type: object
+      required:
+      - verified
+      - message
+      - domain
+      title: TenantDomainVerifyResponse
     TenantProfile:
       properties:
         tenant_id:
