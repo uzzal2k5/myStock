@@ -16,6 +16,7 @@ from app.services.ports import (
     TenantSettings,
 )
 from app.services.mailbox import Mailbox
+from app.services.notification_center import NotificationCenter
 from app.services.notifications import ExpirationAlertWorker, TaskAssignmentNotifier
 from app.core.database import uow_factory
 
@@ -41,16 +42,23 @@ class Container:
                        max_attachment_bytes=self.max_attachment_bytes, max_attachments=self.max_attachments,
                        imap_fetch_limit=self.imap_fetch_limit, indexer=self.indexer)
 
+    def notification_center(self) -> NotificationCenter:
+        return NotificationCenter(uow_factory(self.db))
+
     def task_notifier(self) -> TaskAssignmentNotifier:
-        return TaskAssignmentNotifier(self.mailbox(), self.directory)
+        return TaskAssignmentNotifier(self.mailbox(), self.directory, self.notification_center())
 
     def alert_worker(self) -> ExpirationAlertWorker:
         return ExpirationAlertWorker(self.mailbox(), self.directory, self.inventory, self.settings, self.redis,
-                                     self.dedup_seconds)
+                                     self.dedup_seconds, center=self.notification_center())
 
 
 def mailbox(request: Request) -> Mailbox:
     return request.app.state.container.mailbox()
+
+
+def notification_center(request: Request) -> NotificationCenter:
+    return request.app.state.container.notification_center()
 
 
 def alert_worker(request: Request) -> ExpirationAlertWorker:

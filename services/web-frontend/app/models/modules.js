@@ -19,7 +19,7 @@ const MEETING_PLATFORMS = ['in_person', 'teams', 'google_meet', 'zoom', 'slack',
 //   optional columns hidden while the add panel is open, so the list keeps a readable width
 const MODULES = {
   vms: {
-    title: 'Virtual Machines', service: 'inventory', path: '/vms', idField: 'vm_id', permission: 'vm:read',
+    icon: 'server', title: 'Virtual Machines', service: 'inventory', path: '/vms', idField: 'vm_id', permission: 'vm:read',
     singular: 'virtual machine', addTitle: 'Add new VM', listTitle: 'Virtual machines',
     description: 'Servers and virtual machines with their resources and security posture. Open a VM to edit EDR, antivirus, SIEM and mount points.',
     search: 'Search hostname, IP, OS…',
@@ -42,7 +42,7 @@ const MODULES = {
     ],
   },
   hardware: {
-    title: 'Hardware & Laptops', service: 'inventory', path: '/hardware', idField: 'hardware_id', permission: 'hardware:read',
+    icon: 'laptop', title: 'Hardware & Laptops', service: 'inventory', path: '/hardware', idField: 'hardware_id', permission: 'hardware:read',
     singular: 'hardware asset', addTitle: 'Add new hardware asset', listTitle: 'Hardware assets',
     description: 'Laptops, desktops, servers and network gear with their warranty dates.',
     search: 'Search asset tag, model, serial…',
@@ -64,7 +64,7 @@ const MODULES = {
     ],
   },
   licenses: {
-    title: 'Licenses & Subscriptions', service: 'inventory', path: '/licenses', idField: 'item_id', permission: 'license:read',
+    icon: 'key', title: 'Licenses & Subscriptions', service: 'inventory', path: '/licenses', idField: 'item_id', permission: 'license:read',
     singular: 'license', addTitle: 'Add new license', listTitle: 'Licenses & subscriptions',
     description: 'Software licenses and subscriptions with seats, cost and renewal dates. License keys are encrypted and never shown again.',
     search: 'Search product, vendor…',
@@ -87,7 +87,7 @@ const MODULES = {
     ],
   },
   'domains-certs': {
-    title: 'Domains & SSL', service: 'inventory', path: '/domains-certs', idField: 'record_id', permission: 'domain:read',
+    icon: 'globe', title: 'Domains & SSL', service: 'inventory', path: '/domains-certs', idField: 'record_id', permission: 'domain:read',
     singular: 'record', addTitle: 'Add new domain / SSL', listTitle: 'Domains & certificates',
     description: 'Domain registrations and SSL/TLS certificates with their expiry dates.',
     search: 'Search domain, registrar or CA…',
@@ -105,7 +105,7 @@ const MODULES = {
     ],
   },
   credentials: {
-    title: 'Vault Service', service: 'vault', path: '/credentials', idField: 'vault_id', permission: 'vault:read',
+    icon: 'vault', title: 'Vault Service', service: 'vault', path: '/credentials', idField: 'vault_id', permission: 'vault:read',
     columns: ['title', 'target_url', 'username', 'password_masked', 'linked_asset_type'],
     reveal: true,
     fields: [
@@ -118,12 +118,12 @@ const MODULES = {
   },
   // Own screen (templates/procurement.ejs); path is the API collection under /api/v1/procurement.
   procurement: {
-    title: 'Procurement (PR/PO)', service: 'procurement', path: '/requisitions', idField: 'pr_id', permission: 'procurement:read',
+    icon: 'cart', title: 'Procurement (PR/PO)', service: 'procurement', path: '/requisitions', idField: 'pr_id', permission: 'procurement:read',
     columns: ['subject', 'pr_number', 'pr_date', 'po_number', 'po_status'],
     fields: [],
   },
   tasks: {
-    title: 'Tasks', service: 'operations', path: '/tasks', idField: 'task_id', permission: 'tasks:read',
+    icon: 'tasks', title: 'Tasks', service: 'operations', path: '/tasks', idField: 'task_id', permission: 'tasks:read',
     singular: 'task', addTitle: 'Add new task', listTitle: 'Tasks',
     description: 'Work items for the team. Assign a task to notify the person, and move it through open, in progress and done. Every status change and comment is kept in the task history.',
     search: 'Search tasks…',
@@ -146,7 +146,7 @@ const MODULES = {
     ],
   },
   meetings: {
-    title: 'Meetings', service: 'operations', path: '/meetings', idField: 'meeting_id', permission: 'meetings:read',
+    icon: 'calendar', title: 'Meetings', service: 'operations', path: '/meetings', idField: 'meeting_id', permission: 'meetings:read',
     singular: 'meeting', addTitle: 'Add new meeting', listTitle: 'Meetings',
     description: 'Meetings with their agenda, location and online meeting link (Teams, Google Meet, Zoom or Slack).',
     search: 'Search meetings…',

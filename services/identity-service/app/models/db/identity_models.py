@@ -19,6 +19,11 @@ class TenantModel(Base):
     slug: Mapped[str] = mapped_column(String(100), unique=True)
     status: Mapped[str] = mapped_column(String(50), default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    custom_domain: Mapped[str | None] = mapped_column(String(253), unique=True)
+    domain_status: Mapped[str] = mapped_column(String(20), default="none")
+    domain_token: Mapped[str | None] = mapped_column(String(64))
+    domain_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    domain_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RoleModel(Base):

@@ -65,6 +65,7 @@ class LoginUser(BaseModel):
     role: str | None
     tenant_role: TenantRoleName
     auth_provider: Provider = "local"
+    full_name: str | None = None
 
 
 class TokenResponse(BaseModel):
@@ -155,6 +156,45 @@ class TenantProfile(BaseModel):
 
 class TenantRenameRequest(StrictModel):
     name: str = Field(min_length=2, max_length=255)
+
+
+class TenantDomainResponse(BaseModel):
+    tenant: str
+    custom_domain: str | None
+    status: Literal["none", "pending", "verified"]
+    updated_at: datetime | None = None
+    verified_at: datetime | None = None
+    # DNS record that proves ownership; shown to Tenant Administrators only.
+    txt_name: str | None = None
+    txt_value: str | None = None
+
+
+class TenantDomainRequest(StrictModel):
+    domain: str = Field(min_length=1, max_length=255)
+    confirm: str = Field(min_length=1, max_length=255, description="The same domain typed again")
+
+
+class TenantDomainVerifyResponse(BaseModel):
+    verified: bool
+    message: str
+    domain: TenantDomainResponse
+
+
+class DomainTenantResponse(BaseModel):
+    tenant: str  # Tenant ID to pre-fill on the sign-in page
+
+
+class MyProfileResponse(BaseModel):
+    user_id: uuid.UUID
+    email: str
+    full_name: str | None
+    username: str
+    auth_provider: str
+    tenant_role: TenantRoleName
+    role: str | None
+    tenant: str
+    tenant_name: str
+    created_at: datetime
 
 
 class AuditEntryResponse(BaseModel):

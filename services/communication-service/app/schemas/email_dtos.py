@@ -73,3 +73,40 @@ class SyncInboxResponse(BaseModel):
 class AlertRunResponse(BaseModel):
     tenants: int
     digests_sent: int
+
+
+class NotificationResponse(BaseModel):
+    notification_id: uuid.UUID
+    category: str
+    severity: str
+    title: str
+    body: str | None
+    link: str | None
+    is_read: bool
+    read_at: datetime | None
+    created_at: datetime
+
+
+class NotificationPage(BaseModel):
+    items: list[NotificationResponse]
+    total: int
+    unread: int
+    page: int
+    limit: int
+    pages: int
+
+
+class UnreadCountResponse(BaseModel):
+    unread: int
+
+
+class NotificationIdsRequest(BaseModel):
+    """Notifications to change; omit ids (or send null) for all of the caller's visible notifications."""
+
+    ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
+    read_only: bool = Field(default=False, description="Dismiss only: hide only notifications already read")
+
+
+class NotificationChangeResponse(BaseModel):
+    changed: int
+    unread: int

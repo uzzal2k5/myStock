@@ -21,6 +21,15 @@ Backend-for-frontend (Node.js, Express, EJS) for myStock.
   SMTP configuration, Configuration data (VM operating systems) and Advanced settings.
 * The dashboard polls `/api/v1/operations/dashboard/summary` every
   `DASHBOARD_POLL_SECONDS` (default 30).
+* Every signed-in page shares the chrome in `templates/partials/header.ejs` / `footer.ejs`
+  (behaviour in `static/js/chrome.js`): the myStock brand opens an About dialog, the bell shows
+  the caller's notifications (`/api/v1/communications/notifications`, unread count polled every
+  `NOTIFICATION_POLL_SECONDS`, default 60), the profile panel shows `/api/v1/identity/me` with Sign out,
+  Settings collapses in the sidebar, and the footer links "Developed by PipaOps" to
+  `PIPAOPS_CONTACT_URL` (https or mailto; plain text when unset). Menu icons live in `models/icons.js`.
+* Settings → Personalize Tenant Domain (`/settings/domain`): Tenant Administrators save a portal domain,
+  confirm it by typing it again, publish a DNS TXT record and verify it; a verified domain pre-fills
+  the Tenant ID on the sign-in page.
 
 ## Layout
 

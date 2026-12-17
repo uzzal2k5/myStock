@@ -141,6 +141,8 @@ function createPagesRouter(config) {
     ssoProviders: SSO_PROVIDERS,
   }));
   settingsPage('smtp', 'settings-smtp', () => ({ smtpFields: SMTP_FIELDS, userSmtpFields: USER_SMTP_FIELDS }));
+  // Personalize Tenant Domain: everyone sees it; only Tenant Administrators change it (identity API enforces it).
+  settingsPage('domain', 'settings-domain', () => ({}));
   // Meeting clients: Tenant Administrators only (the integrations API enforces tenant:admin as well).
   settingsPage('meeting-clients', 'settings-meeting-clients', () => ({
     meetingClients: MEETING_CLIENTS,
