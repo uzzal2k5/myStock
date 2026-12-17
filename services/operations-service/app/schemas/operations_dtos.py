@@ -5,9 +5,16 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
+from typing import Annotated, Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.task_enums import TaskPriority, TaskStatus
+
+
+MeetingPlatform = Literal["in_person", "teams", "google_meet", "zoom", "slack", "other"]
+# Online meeting link: https only, so a stored link cannot run script when someone clicks it.
+JoinUrl = Annotated[str, Field(max_length=2048, pattern=r"^https://[^\s]+$")]
 
 
 class In(BaseModel):
@@ -46,6 +53,49 @@ class TaskUpdate(In):
     priority: TaskPriority | None = None
     status: TaskStatus | None = None
     due_date: datetime | None = None
+    # Not stored on the task: kept with this update in the task's history.
+    comment: str | None = Field(default=None, max_length=4000)
+
+
+class TaskHistoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    history_id: uuid.UUID
+    task_id: uuid.UUID
+    action: str
+    from_status: str | None
+    to_status: str | None
+    comment: str | None
+    changes: dict
+    actor_id: uuid.UUID | None
+    actor_email: str | None
+    created_at: datetime
+
+
+class TaskHistoryList(BaseModel):
+    items: list[TaskHistoryResponse]
+
+
+class TaskAuditEntry(BaseModel):
+    """A task history entry in the shape the audit log screen reads (as the other services' audit APIs)."""
+    audit_id: uuid.UUID
+    action: str
+    target_type: str = "task"
+    target_id: str
+    actor_id: uuid.UUID | None
+    actor_email: str | None
+    details: dict
+    source_ip: str | None
+    user_agent: str | None
+    correlation_id: str | None
+    created_at: datetime
+
+
+class TaskAuditPage(BaseModel):
+    items: list[TaskAuditEntry]
+    total: int
+    page: int
+    limit: int
+    pages: int
 
 
 class TaskResponse(BaseModel):
@@ -103,6 +153,8 @@ class MeetingCreate(In):
     agenda: str | None = Field(default=None, max_length=20_000)
     notes: str | None = Field(default=None, max_length=100_000)
     action_items: list[ActionItemIn] = Field(default_factory=list, max_length=200)
+    platform: MeetingPlatform | None = None
+    join_url: JoinUrl | None = None
 
 
 class MeetingUpdate(In):
@@ -114,6 +166,8 @@ class MeetingUpdate(In):
     agenda: str | None = Field(default=None, max_length=20_000)
     notes: str | None = Field(default=None, max_length=100_000)
     action_items: list[ActionItemIn] | None = Field(default=None, max_length=200)
+    platform: MeetingPlatform | None = None
+    join_url: JoinUrl | None = None
 
 
 class MeetingResponse(BaseModel):
@@ -128,6 +182,8 @@ class MeetingResponse(BaseModel):
     agenda: str | None
     notes: str | None
     action_items: list[ActionItemOut]
+    platform: str | None = None
+    join_url: str | None = None
     created_by: uuid.UUID
     created_at: datetime
     updated_at: datetime

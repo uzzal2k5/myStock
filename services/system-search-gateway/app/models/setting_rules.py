@@ -39,6 +39,16 @@ KNOWN_CATEGORIES = {
                 "token_endpoint, userinfo_endpoint, client_id, client_secret*, redirect_uri, scopes",
     "alerts": "expiry_warning_days, notification_emails",
     "urls": "External URLs used by the tenant (portal_url, ...)",
+    "meeting_teams": "Tenant Administrators only; saved from Settings → Meeting clients. enabled, azure_tenant_id, "
+                     "client_id, client_secret*, default_organizer, user_mapping (email|upn), allowed_group_cn",
+    "meeting_google_meet": "Tenant Administrators only. enabled, service_account_json*, delegated_admin, "
+                           "workspace_domain, user_mapping, allowed_group_cn",
+    "meeting_zoom": "Tenant Administrators only. enabled, account_id, client_id, client_secret*, user_mapping, "
+                    "allowed_group_cn",
+    "meeting_slack": "Tenant Administrators only. enabled, bot_token*, signing_secret*, default_channel, "
+                     "user_mapping, allowed_group_cn",
+    "meeting_calendar": "Tenant Administrators only. enabled, provider (microsoft_365|google_workspace|caldav), "
+                        "caldav_url, username, password*, sync_meetings, user_mapping, allowed_group_cn",
 }
 
 
@@ -189,8 +199,15 @@ CATEGORY_SCHEMAS: dict[str, dict[str, Field]] = {
 }
 
 
+def is_integration_category(category: str) -> bool:
+    """Meeting client integrations (app.models.meeting_integrations), also Tenant Administrators only."""
+    from app.models.meeting_integrations import integration_for_category
+
+    return integration_for_category(category) is not None
+
+
 def is_admin_category(category: str) -> bool:
-    return category in ADMIN_CATEGORIES
+    return category in ADMIN_CATEGORIES or is_integration_category(category)
 
 
 def is_user_category(category: str) -> bool:
@@ -203,6 +220,14 @@ def schema_field(category: str, key: str) -> Field | None:
         if key not in _SSO_PROVIDER:
             raise SettingRuleViolation(f"'{key}' is not an auth_sso setting; use one of: " + ", ".join(_SSO_PROVIDER))
         return _SSO_PROVIDER[key]
+    if is_integration_category(category):
+        from app.models.meeting_integrations import integration_for_category
+
+        integration = integration_for_category(category)
+        if key not in integration.fields:
+            raise SettingRuleViolation(f"'{key}' is not a {integration.title} setting; use one of: "
+                                       + ", ".join(integration.fields))
+        return integration.fields[key]
     if is_user_category(category):
         if key not in USER_SMTP_KEYS:
             raise SettingRuleViolation(f"'{key}' is not a personal SMTP setting")

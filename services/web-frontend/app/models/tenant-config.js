@@ -81,8 +81,60 @@ const SMTP_FIELDS = [
   { key: 'allow_user_override', group: 'Personal SMTP servers', label: 'Let users send their own mail through their own SMTP server', type: 'checkbox' },
 ];
 
+// Settings → Meeting clients. Every integration also has the shared access fields (MEETING_ACCESS_FIELDS)
+// and an Enable switch; saving with Enable ticked runs the connection test first (System gateway).
+const MEETING_ACCESS_FIELDS = [
+  { key: 'user_mapping', label: 'Match portal users to meeting accounts by', type: 'select',
+    options: [['email', 'Email address (from AD/LDAP or the portal)'], ['upn', 'User principal name (UPN, from AD/LDAP)']] },
+  { key: 'allowed_group_cn', label: 'Only members of this AD/LDAP group may use it', placeholder: 'e.g. Meeting-Organisers',
+    help: 'Optional. Needs Active Directory or LDAP sign-in to be enabled. Leave blank for everyone.' },
+];
+const MEETING_CLIENTS = [
+  { key: 'teams', title: 'Microsoft Teams', icon: 'video',
+    summary: 'Create Teams meetings through Microsoft Graph with an Entra ID app registration (application permission OnlineMeetings.ReadWrite.All).',
+    fields: [
+      { key: 'azure_tenant_id', label: 'Directory (tenant) ID', required: true, placeholder: 'GUID or acme.onmicrosoft.com' },
+      { key: 'client_id', label: 'Application (client) ID', required: true },
+      { key: 'client_secret', label: 'Client secret', type: 'password', secret: true, required: true },
+      { key: 'default_organizer', label: 'Default organiser mailbox', type: 'email', placeholder: 'it-meetings@example.com' }, // hardcoding: allow (form placeholder)
+    ] },
+  { key: 'google_meet', title: 'Google Meet', icon: 'video',
+    summary: 'Create Meet links through Google Calendar with a Workspace service account that has domain-wide delegation.',
+    fields: [
+      { key: 'service_account_json', label: 'Service account JSON key', type: 'textarea', secret: true, required: true,
+        help: 'Paste the whole key file. It is encrypted and never shown again.' },
+      { key: 'delegated_admin', label: 'Act as (Workspace user)', type: 'email', required: true, placeholder: 'calendar-admin@example.com' }, // hardcoding: allow (form placeholder)
+      { key: 'workspace_domain', label: 'Workspace domain', placeholder: 'example.com' },
+    ] },
+  { key: 'zoom', title: 'Zoom', icon: 'video',
+    summary: 'Create Zoom meetings with a Server-to-Server OAuth app (scope meeting:write:admin).',
+    fields: [
+      { key: 'account_id', label: 'Account ID', required: true },
+      { key: 'client_id', label: 'Client ID', required: true },
+      { key: 'client_secret', label: 'Client secret', type: 'password', secret: true, required: true },
+    ] },
+  { key: 'slack', title: 'Slack', icon: 'message',
+    summary: 'Post meeting invitations and reminders to Slack with a bot token (scopes chat:write, users:read.email).',
+    fields: [
+      { key: 'bot_token', label: 'Bot token', type: 'password', secret: true, required: true, placeholder: 'xoxb-…' },
+      { key: 'signing_secret', label: 'Signing secret', type: 'password', secret: true },
+      { key: 'default_channel', label: 'Default channel', placeholder: '#it-meetings' },
+    ] },
+  { key: 'calendar', title: 'Calendar', icon: 'calendar',
+    summary: "Keep portal meetings in people's calendars: Microsoft 365 or Google Workspace (through the Teams or Google Meet connection above) or any CalDAV server.",
+    fields: [
+      { key: 'provider', label: 'Calendar service', type: 'select', required: true,
+        options: [['microsoft_365', 'Microsoft 365 (uses the Teams connection)'], ['google_workspace', 'Google Workspace (uses the Google Meet connection)'], ['caldav', 'CalDAV server']] },
+      { key: 'caldav_url', label: 'CalDAV URL', type: 'url', placeholder: 'https://dav.example.com/calendars/', caldav: true }, // hardcoding: allow (form placeholder)
+      { key: 'username', label: 'CalDAV username', caldav: true },
+      { key: 'password', label: 'CalDAV password', type: 'password', secret: true, caldav: true },
+      { key: 'sync_meetings', label: 'Add portal meetings to attendees\' calendars', type: 'checkbox' },
+    ] },
+];
+
 const USER_SMTP_FIELDS = SMTP_FIELDS.filter((f) => !['reply_to', 'allow_user_override'].includes(f.key));
 
 module.exports = {
   SIGNIN_METHODS, DIRECTORY_FIELDS, GROUP_FIELDS, SSO_FIELDS, SSO_PROVIDERS, SMTP_FIELDS, USER_SMTP_FIELDS,
+  MEETING_CLIENTS, MEETING_ACCESS_FIELDS,
 };

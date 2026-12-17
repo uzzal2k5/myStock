@@ -93,8 +93,21 @@
       // SMTP page: show at a glance whether the organisation server is set up.
       const badge = form.closest('.card') && form.closest('.card').querySelector('[data-smtp-badge]');
       if (badge) {
-        badge.textContent = values.host ? `Configured · ${values.host}${values.port ? `:${values.port}` : ''}` : 'Not configured';
+        badge.textContent = values.host ? 'Configured' : 'Not configured';
         badge.className = `badge ${values.host ? 'on' : 'off'}`;
+      }
+      // Collapsed SMTP panel: the key details stay readable in its summary line.
+      const summary = form.closest('.card') && form.closest('.card').querySelector('[data-smtp-summary]');
+      if (summary) {
+        const SECURITY = { starttls: 'STARTTLS', ssl: 'SSL/TLS', none: 'no encryption' };
+        summary.textContent = values.host ? [
+          `${values.host}${values.port ? `:${values.port}` : ''}`,
+          SECURITY[values.security] || '',
+          values.from_address ? `from ${values.from_name ? `${values.from_name} <${values.from_address}>` : values.from_address}` : '',
+          values.username ? `user ${values.username}` : '',
+          secrets.has('password') ? 'password saved' : '',
+          String(values.allow_user_override).toLowerCase() === 'true' ? 'personal SMTP allowed' : '',
+        ].filter(Boolean).join(' · ') : 'No server yet. Open to set one up.';
       }
     }
 
@@ -405,6 +418,10 @@
     'item.added': 'PR/PO item added', 'item.updated': 'PR/PO item changed', 'item.status_changed': 'PR/PO item status changed',
     'quote.uploaded': 'Vendor quote attached', 'po.converted': 'PO items added to inventory',
     'report.exported': 'PR/PO report downloaded', 'record.migrated': 'PR/PO record upgraded',
+    'task.created': 'Task created', 'task.status_changed': 'Task status changed', 'task.updated': 'Task changed',
+    'task.commented': 'Task comment added',
+    'integration.updated': 'Meeting client changed', 'integration.tested': 'Meeting client tested',
+    'integration.enable_blocked': 'Meeting client enable blocked',
   };
   const METHOD_NAMES = { local: 'portal password', ad: 'Active Directory', ldap: 'LDAP', sso: 'SSO' };
   const REASONS = {
@@ -413,7 +430,9 @@
     provider_mismatch: 'account belongs to another sign-in method', not_in_allowed_group: 'not in the permitted group',
     no_account: 'no myStock account', account_disabled: 'account disabled',
   };
-  const CATEGORY_NAMES = { auth_ad: 'Active Directory', auth_ldap: 'LDAP', auth_sso: 'SSO', smtp: 'SMTP', imap: 'IMAP' };
+  const CATEGORY_NAMES = { auth_ad: 'Active Directory', auth_ldap: 'LDAP', auth_sso: 'SSO', smtp: 'SMTP', imap: 'IMAP',
+    meeting_teams: 'Microsoft Teams', meeting_google_meet: 'Google Meet', meeting_zoom: 'Zoom', meeting_slack: 'Slack',
+    meeting_calendar: 'Calendar' };
 
   function describe(e) {
     if (e.category !== undefined) {
@@ -429,6 +448,13 @@
       return [e.target_id, `via ${METHOD_NAMES[d.method] || d.method}`, REASONS[d.reason] || d.reason, d.ip ? `from ${d.ip}` : '']
         .filter(Boolean).join(' · ');
     }
+    if (e.target_type === 'task') {
+      const status = d.from_status && d.to_status ? `status ${d.from_status.replace(/_/g, ' ')} → ${d.to_status.replace(/_/g, ' ')}` : '';
+      const title = d.changes && d.changes.title ? d.changes.title.to : '';
+      const other = Object.keys(d.changes || {}).filter((k) => k !== 'status' && e.action !== 'task.created');
+      return [title, status, other.length ? `changed ${other.join(', ')}` : '', d.comment ? `“${d.comment}”` : '']
+        .filter(Boolean).join(' · ');
+    }
     if (e.target_type === 'signin') {
       const name = { ad: 'Active Directory', ldap: 'LDAP', sso: 'SSO' }[e.target_id] || e.target_id;
       return [name, d.result, d.summary, d.test_user ? `test user ${d.test_user}` : ''].filter(Boolean).join(' · ');
@@ -439,7 +465,33 @@
     return [who, ...changes].filter(Boolean).join(' · ');
   }
 
-  const AREAS = { identity: 'Users & sign-in', system: 'Settings', procurement: 'Procurement' };
+  const AREAS = { identity: 'Users & sign-in', system: 'Settings', procurement: 'Procurement', operations: 'Tasks' };
+  const TARGETS = { user: 'User', role: 'Role', tenant: 'Organisation', signin: 'Sign-in method', pr: 'Purchase requisition',
+    po: 'Purchase order', item: 'PR/PO item', report: 'Report', task: 'Task' };
+  const PAGE_SIZE = 25;
+
+  // {field: {from, to}} from any service's entry (gateway: changes; others: details.changes).
+  function changesOf(e) {
+    const raw = e.category !== undefined ? (e.changes || {}) : ((e.details || {}).changes || {});
+    return Object.entries(raw).filter(([, c]) => c && typeof c === 'object' && ('from' in c || 'to' in c));
+  }
+  // Everything in the entry that is not a before/after pair: reasons, notes, comments, test results…
+  function contextOf(e) {
+    const out = [];
+    if (e.category !== undefined) {
+      for (const [k, c] of Object.entries(e.changes || {})) if (!(c && typeof c === 'object' && ('from' in c || 'to' in c))) out.push([k, c]);
+      return out;
+    }
+    for (const [k, v] of Object.entries(e.details || {})) {
+      if (k === 'changes' && v && typeof v === 'object') {
+        for (const [ck, c] of Object.entries(v)) if (!(c && typeof c === 'object' && ('from' in c || 'to' in c))) out.push([ck, c]);
+      } else out.push([k, v]);
+    }
+    return out;
+  }
+  const show = (v) => (v === null || v === undefined || v === '' ? '—' : (typeof v === 'object' ? JSON.stringify(v) : String(v)));
+  const label = (k) => { const t = String(k).replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
+
   async function initAudit() {
     const card = document.getElementById('audit-log');
     if (!card) return;
@@ -447,21 +499,87 @@
     const q = card.querySelector('[data-audit-q]');
     const source = card.querySelector('[data-audit-source]');
     const count = card.querySelector('[data-audit-count]');
+    const pager = card.querySelector('.list-pager');
+    const dialog = document.getElementById('audit-dialog');
     let entries = [];
+    let shown = [];
+    let page = 1;
+
+    function dl(name, rows) {
+      const node = dialog.querySelector(`[data-ad="${name}"]`);
+      node.replaceChildren();
+      for (const [k, v] of rows) {
+        node.append(el('dt', k));
+        const dd = el('dd');
+        dd.append(el('span', show(v), { class: `vd-value${show(v) === '—' ? ' is-empty' : ''}` }));
+        node.append(dd);
+      }
+    }
+
+    function openEntry(e) {
+      const when = new Date(e.created_at);
+      dialog.querySelector('#ad-title').textContent = `${ACTIONS[e.action] || e.action} · ${when.toLocaleString()}`;
+      dl('who', [['User', e.actor_email || 'system'], ['User ID', e.actor_id]]);
+      const record = e.category !== undefined
+        ? [['Settings category', CATEGORY_NAMES[e.category] || e.category]]
+        : [['Record type', TARGETS[e.target_type] || e.target_type], ['Record', (e.details || {}).email || (e.details || {}).name
+            || (e.details || {}).pr_number || e.target_id], ['Record ID', e.target_id]];
+      dl('what', [['Action', ACTIONS[e.action] || e.action], ['Action code', e.action], ['Module', AREAS[e.area] || e.area], ...record]);
+      dl('source', [['Timestamp', when.toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'long' })], ['UTC', e.created_at],
+        ['Source IP address', e.source_ip || ((e.details || {}).ip) || 'Not recorded (before this was tracked)'],
+        ['Browser / client', e.user_agent], ['Request (correlation) ID', e.correlation_id], ['Audit entry ID', e.audit_id]]);
+      const changes = changesOf(e);
+      const tbody = dialog.querySelector('[data-ad="changes"]');
+      tbody.replaceChildren();
+      for (const [k, c] of changes) {
+        const tr = el('tr');
+        tr.append(el('td', label(k)), el('td', show(c.from), { class: 'diff-from wrap' }), el('td', show(c.to), { class: 'diff-to wrap' }));
+        tbody.append(tr);
+      }
+      dialog.querySelector('[data-ad-changes-block]').hidden = !changes.length;
+      const context = contextOf(e);
+      dl('context', context.map(([k, v]) => [label(k), v]));
+      dialog.querySelector('[data-ad-context-block]').hidden = !context.length;
+      const raw = { ...e };
+      delete raw.text;
+      dialog.querySelector('[data-ad="raw"]').textContent = JSON.stringify(raw, null, 2);
+      dialog.querySelector('[data-ad-copy]').onclick = () => {
+        if (navigator.clipboard) navigator.clipboard.writeText(JSON.stringify(raw, null, 2)).catch(() => {});
+      };
+      dialog.querySelector('[data-ad-filter]').onclick = () => {
+        q.value = e.actor_email || '';
+        dialog.close();
+        page = 1;
+        render();
+      };
+      dialog.showModal();
+    }
+
     function render() {
       const needle = q ? q.value.trim().toLowerCase() : '';
       const area = source ? source.value : '';
-      const shown = entries.filter((e) => (!area || e.area === area) && (!needle || e.text.includes(needle))).slice(0, 300);
+      shown = entries.filter((e) => (!area || e.area === area) && (!needle || e.text.includes(needle)));
+      const pages = Math.max(Math.ceil(shown.length / PAGE_SIZE), 1);
+      page = Math.min(page, pages);
       body.replaceChildren();
-      for (const e of shown) {
+      for (const e of shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)) {
         const tr = el('tr');
+        const more = el('button', 'Details', { type: 'button', class: 'link row-more' });
+        more.addEventListener('click', () => openEntry(e));
+        const act = el('td', null, { class: 'act' });
+        act.append(more);
         tr.append(el('td', new Date(e.created_at).toLocaleString(), { class: 'nowrap' }), el('td', e.actor_email || 'system'),
-          el('td', AREAS[e.area] || e.area, { class: 'nowrap muted' }), el('td', ACTIONS[e.action] || e.action), el('td', describe(e), { class: 'wrap' }));
+          el('td', AREAS[e.area] || e.area, { class: 'nowrap muted col-area' }), el('td', ACTIONS[e.action] || e.action),
+          el('td', describe(e), { class: 'wrap' }), el('td', e.source_ip || (e.details || {}).ip || '—', { class: 'nowrap muted col-ip' }), act);
         body.append(tr);
       }
       if (count) count.textContent = String(shown.length);
-      if (!shown.length) body.append(el('tr')).append(el('td', entries.length ? 'Nothing matches these filters' : 'No changes yet', { colspan: '5', class: 'muted' }));
+      if (!shown.length) body.append(el('tr')).append(el('td', entries.length ? 'Nothing matches these filters' : 'No changes yet', { colspan: '7', class: 'muted' }));
+      pager.querySelector('[data-page-info]').textContent = `Page ${page} of ${pages}`;
+      pager.hidden = pages <= 1;
     }
+    pager.querySelector('[data-action="prev"]').addEventListener('click', () => { if (page > 1) { page -= 1; render(); } });
+    pager.querySelector('[data-action="next"]').addEventListener('click', () => { page += 1; render(); });
     try {
       // A service that is down or not reachable must not hide the other audit sources.
       const urls = card.dataset.endpoints.split(',');
@@ -470,111 +588,206 @@
         const area = (urls[i].match(/\/api\/v1\/([a-z]+)\//) || [])[1] || '';
         return p.items.map((e) => Object.assign({}, e, { area }));
       }).sort((a, b) => b.created_at.localeCompare(a.created_at));
-      for (const e of entries) e.text = [e.actor_email, ACTIONS[e.action] || e.action, describe(e)].join(' ').toLowerCase();
+      for (const e of entries) {
+        e.text = [e.actor_email, ACTIONS[e.action] || e.action, describe(e), e.source_ip].join(' ').toLowerCase();
+      }
       render();
     } catch (err) { error(card, err.message); }
-    if (q) q.addEventListener('input', render);
-    if (source) source.addEventListener('change', render);
+    if (q) q.addEventListener('input', () => { page = 1; render(); });
+    if (source) source.addEventListener('change', () => { page = 1; render(); });
   }
 
-  // ---- Users & roles ----
+  // ---- Users & roles: split layout (add panel for Tenant Administrators) + list + details dialog ----
+  const ACCESS = { tenant_admin: 'Tenant Administrator', tenant_user: 'Tenant User' };
+  const PROVIDERS = { local: 'Portal password', ad: 'Microsoft AD', ldap: 'LDAP', sso: 'Single sign-on' };
+
   function initUsers() {
     const root = document.getElementById('users');
     if (!root) return;
     const canWrite = root.dataset.canWrite === 'true';
     const isAdmin = root.dataset.isAdmin === 'true';
     const self = root.dataset.self;
-    const filter = root.querySelector('[data-filter="tenant_role"]');
+    const q = root.querySelector('[data-q]');
+    const filters = [...root.querySelectorAll('[data-filter]')];
+    const list = root.querySelector('.split-list');
+    const toastNode = document.querySelector('.toast');
     let page = 1;
     let pages = 1;
-
-    async function patch(user, body, row) {
-      error(root);
-      try {
-        await api(`${root.dataset.api}/${encodeURIComponent(user.user_id)}`, { method: 'PATCH', json: body });
-        status(root, `${user.email}: ${saved()}`);
-      } catch (err) {
-        error(root, `${user.email}: ${err.message}`);
-      }
-      return load(row);
+    let toastTimer = null;
+    function toast(text) {
+      toastNode.textContent = text;
+      toastNode.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastNode.hidden = true; }, 2600);
     }
 
-    function accessCell(u) {
-      const td = el('td');
-      const label = u.tenant_role === 'tenant_admin' ? 'Tenant Administrator' : 'Tenant User';
-      if (!isAdmin) { td.textContent = label; return td; }
-      const select = el('select', null, { 'aria-label': `Access for ${u.email}` });
-      select.append(el('option', 'Tenant User', { value: 'tenant_user' }), el('option', 'Tenant Administrator', { value: 'tenant_admin' }));
-      select.value = u.tenant_role;
-      select.addEventListener('change', () => {
-        const promote = select.value === 'tenant_admin';
-        const question = promote
-          ? `Make ${u.email} a Tenant Administrator? They will manage sign-in, SMTP and all settings.`
-          : `Remove Tenant Administrator access from ${u.email}?`;
-        if (!window.confirm(question)) { select.value = u.tenant_role; return; }
-        patch(u, { tenant_role: select.value });
-      });
-      td.append(select);
-      return td;
-    }
-
-    async function roleCell(u, list) {
-      const td = el('td');
-      const name = (list.find((r) => r.role_id === u.role_id) || {}).name || '—';
-      if (u.tenant_role === 'tenant_admin') { td.textContent = 'All permissions'; td.className = 'muted'; return td; }
-      if (!canWrite) { td.textContent = name; return td; }
-      const select = el('select', null, { 'aria-label': `Role for ${u.email}` });
-      select.append(el('option', '—', { value: '' }));
-      for (const r of list) select.append(el('option', r.name, { value: r.role_id }));
-      select.value = u.role_id || '';
-      select.addEventListener('change', () => { if (select.value) patch(u, { role_id: select.value }); });
-      td.append(select);
-      return td;
-    }
-
-    function activeCell(u) {
-      const td = el('td');
-      const editable = canWrite && u.user_id !== self && (isAdmin || u.tenant_role !== 'tenant_admin');
-      const box = el('input', null, { type: 'checkbox', 'aria-label': `${u.email} is active` });
-      box.checked = u.is_active;
-      box.disabled = !editable;
-      box.addEventListener('change', () => patch(u, { is_active: box.checked }));
-      td.append(box);
-      return td;
-    }
+    function pill(text, tone) { return el('span', text, { class: `status-pill ${tone}` }); }
 
     async function load() {
+      error(list);
       try {
-        const q = filter.value ? `&tenant_role=${encodeURIComponent(filter.value)}` : '';
-        const [data, list] = await Promise.all([api(`${root.dataset.api}?page=${page}&limit=25${q}`), roles()]);
+        const params = new URLSearchParams({ page: String(page), limit: '25' });
+        if (q.value.trim()) params.set('q', q.value.trim());
+        for (const f of filters) if (f.value) params.set(f.dataset.filter, f.value);
+        const [data, roleList] = await Promise.all([api(`${root.dataset.api}?${params}`), roles()]);
         pages = Math.max(data.pages, 1);
-        root.querySelector('[data-page-info]').textContent = `Page ${data.page} of ${pages} · ${data.total} total`;
-        const body = root.querySelector('tbody');
+        list.querySelector('[data-page-info]').textContent = `Page ${data.page} of ${pages}`;
+        list.querySelector('[data-count]').textContent = String(data.total);
+        const body = list.querySelector('tbody');
         body.replaceChildren();
         for (const u of data.items) {
           const tr = el('tr');
-          tr.append(el('td', u.email), el('td', u.full_name || ''), el('td', u.auth_provider.toUpperCase()),
-            accessCell(u), await roleCell(u, list), activeCell(u));
+          const who = el('td');
+          const open = el('button', u.full_name || u.email, { type: 'button', class: 'row-title' });
+          open.addEventListener('click', () => openUser(u, roleList));
+          who.append(open, el('span', u.full_name ? u.email : (u.user_id === self ? 'you' : ''), { class: 'row-sub' }));
+          const roleName = u.tenant_role === 'tenant_admin' ? 'All permissions'
+            : ((roleList.find((r) => r.role_id === u.role_id) || {}).name || '—');
+          const actions = el('td', null, { class: 'act' });
+          const more = el('button', 'Details', { type: 'button', class: 'link row-more' });
+          more.addEventListener('click', () => openUser(u, roleList));
+          actions.append(more);
+          tr.append(who, el('td', PROVIDERS[u.auth_provider] || u.auth_provider),
+            el('td').appendChild(pill(ACCESS[u.tenant_role], u.tenant_role === 'tenant_admin' ? 'info' : 'muted')).parentNode,
+            el('td', roleName, { class: `col-opt${u.tenant_role === 'tenant_admin' ? ' muted' : ''}` }),
+            el('td').appendChild(pill(u.is_active ? 'Active' : 'Disabled', u.is_active ? 'ok' : 'bad')).parentNode, actions);
           body.append(tr);
         }
-      } catch (err) { error(root, err.message); }
+        list.querySelector('[data-empty]').hidden = data.items.length > 0;
+        list.querySelector('.list-pager').hidden = pages <= 1;
+      } catch (err) { error(list, err.message); }
     }
 
-    filter.addEventListener('change', () => { page = 1; load(); });
-    root.querySelector('[data-action="prev"]').addEventListener('click', () => { if (page > 1) { page -= 1; load(); } });
-    root.querySelector('[data-action="next"]').addEventListener('click', () => { if (page < pages) { page += 1; load(); } });
+    let timer = null;
+    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { page = 1; load(); }, 250); });
+    for (const f of filters) f.addEventListener('change', () => { page = 1; load(); });
+    list.querySelector('[data-action="prev"]').addEventListener('click', () => { if (page > 1) { page -= 1; load(); } });
+    list.querySelector('[data-action="next"]').addEventListener('click', () => { if (page < pages) { page += 1; load(); } });
 
+    // ---- details dialog ----
+    const dialog = document.getElementById('user-dialog');
+    const view = dialog.querySelector('[data-view]');
+    const editForm = dialog.querySelector('[data-edit-form]');
+    const dialogError = dialog.querySelector('[data-dialog-error]');
+    let current = null;
+    let currentRoles = [];
+    const showDialogError = (text) => { dialogError.textContent = text || ''; dialogError.hidden = !text; };
+
+    function render(u) {
+      current = u;
+      dialog.querySelector('#ud-title').textContent = u.full_name || u.email;
+      const dl = dialog.querySelector('[data-fields]');
+      dl.replaceChildren();
+      const roleName = (currentRoles.find((r) => r.role_id === u.role_id) || {}).name;
+      const rows = [['Email', u.email], ['Full name', u.full_name], ['Signs in with', PROVIDERS[u.auth_provider]],
+        ['Access', ACCESS[u.tenant_role]], ['Role', u.tenant_role === 'tenant_admin' ? 'All permissions' : roleName],
+        ['Status', u.is_active ? 'Active' : 'Disabled (cannot sign in)'],
+        ['Added', new Date(u.created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })]];
+      for (const [label, value] of rows) {
+        dl.append(el('dt', label));
+        const dd = el('dd');
+        dd.append(el('span', value || '—', { class: `vd-value${value ? '' : ' is-empty'}` }));
+        dl.append(dd);
+      }
+      const edit = dialog.querySelector('[data-edit]');
+      if (edit) {
+        // Tenant Users with users:write manage Tenant Users only.
+        const editable = canWrite && (isAdmin || u.tenant_role !== 'tenant_admin');
+        edit.hidden = !editable;
+      }
+      view.hidden = false;
+      if (editForm) editForm.hidden = true;
+      showDialogError();
+    }
+    function openUser(u, roleList) {
+      currentRoles = roleList;
+      render(u);
+      dialog.showModal();
+    }
+
+    if (editForm) {
+      fillRoleSelects(editForm);
+      dialog.querySelector('[data-edit]').addEventListener('click', () => {
+        editForm.elements.full_name.value = current.full_name || '';
+        editForm.elements.tenant_role.value = current.tenant_role;
+        editForm.elements.role_id.value = current.role_id || '';
+        editForm.elements.is_active.checked = current.is_active;
+        editForm.elements.is_active.disabled = current.user_id === self;
+        editForm.elements.password.value = '';
+        editForm.querySelector('[data-reset-password]').hidden = current.auth_provider !== 'local';
+        view.hidden = true;
+        editForm.hidden = false;
+        editForm.elements.full_name.focus();
+      });
+      editForm.querySelector('[data-cancel]').addEventListener('click', () => render(current));
+      editForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        showDialogError();
+        const f = editForm.elements;
+        const body = {};
+        if (f.full_name.value.trim() !== (current.full_name || '')) body.full_name = f.full_name.value.trim();
+        if (isAdmin && f.tenant_role.value !== current.tenant_role) {
+          const promote = f.tenant_role.value === 'tenant_admin';
+          const question = promote
+            ? `Make ${current.email} a Tenant Administrator? They will manage sign-in, SMTP and all settings.`
+            : `Remove Tenant Administrator access from ${current.email}?`;
+          if (!window.confirm(question)) return;
+          body.tenant_role = f.tenant_role.value;
+        }
+        if (f.role_id.value && f.role_id.value !== (current.role_id || '')) body.role_id = f.role_id.value;
+        if (f.is_active.checked !== current.is_active && current.user_id !== self) body.is_active = f.is_active.checked;
+        if (f.password.value) body.password = f.password.value;
+        if (!Object.keys(body).length) { render(current); return; }
+        try {
+          const saved = await api(`${root.dataset.api}/${encodeURIComponent(current.user_id)}`, { method: 'PATCH', json: body });
+          render(saved);
+          toast(`${saved.email} updated`);
+          load();
+        } catch (err) { showDialogError(err.message); }
+      });
+    }
+
+    // ---- add new user (Tenant Administrators; local users only while AD/LDAP sign-in is off) ----
     const form = document.getElementById('user-create-form');
-    if (form) {
+    if (form && isAdmin) {
+      const provider = form.querySelector('[data-provider]');
+      const tenantRole = form.querySelector('[data-tenant-role]');
+      const syncFields = () => {
+        const local = provider.value === 'local';
+        form.querySelector('[data-password-field]').hidden = !local;
+        form.querySelector('[data-password-help]').hidden = !local;
+        form.elements.password.required = local;
+        form.querySelector('[data-role-field]').hidden = tenantRole.value === 'tenant_admin';
+      };
+      provider.addEventListener('change', syncFields);
+      tenantRole.addEventListener('change', syncFields);
+      form.addEventListener('reset', () => setTimeout(syncFields, 0));
+      syncFields();
       fillRoleSelects(form);
+      api(root.dataset.signinApi).then((data) => {
+        const active = data.methods.find((m) => m.enabled);
+        if (!active || !['ad', 'ldap'].includes(active.method)) return;
+        const note = root.querySelector('[data-directory-note]');
+        note.querySelector('[data-directory-name]').textContent = active.label;
+        note.hidden = false;
+        form.hidden = true;
+        root.querySelector('.split-toggle span[id]').textContent = 'Add new user (off)';
+      }).catch(() => {});
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         error(form);
+        if (!form.reportValidity()) return;
         const payload = {};
-        for (const input of form.querySelectorAll('[name]')) if (input.value.trim()) payload[input.name] = input.value.trim();
+        for (const input of form.querySelectorAll('[name]')) {
+          if (input.closest('[hidden]') || !input.value.trim()) continue;
+          payload[input.name] = input.name === 'password' ? input.value : input.value.trim();
+        }
         try {
-          await api(root.dataset.api, { method: 'POST', json: payload });
+          const created = await api(root.dataset.api, { method: 'POST', json: payload });
           form.reset();
+          status(form, `Saved ${new Date().toLocaleTimeString()}`);
+          toast(`${created.email} added`);
+          page = 1;
           load();
         } catch (err) { error(form, err.message); }
       });

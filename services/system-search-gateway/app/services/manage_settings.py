@@ -27,6 +27,7 @@ from app.models.setting_rules import (
     USER_SMTP_KEYS,
     SettingRuleViolation,
     is_admin_category,
+    is_integration_category,
     is_secret_key,
     is_user_category,
     missing_for_enable,
@@ -38,6 +39,8 @@ from app.services.repositories.interfaces import SystemUnitOfWork
 
 SECRET_CHANGED = "(secret changed)"
 ADMIN_ONLY = "Only a Tenant Administrator can view or change {category} settings"
+INTEGRATIONS_ONLY = ("Meeting client integrations are saved from Settings → Meeting clients, which tests the "
+                     "connection before an integration is enabled")
 SIGNIN_ONLY = ("Sign-in methods are saved from Settings → Sign-in configuration, which tests the connection "
                "before a method is enabled")
 
@@ -63,6 +66,8 @@ class SettingsAdministration:
     def _guard(category: str, actor: Actor, write: bool = False) -> None:
         if write and category in SIGNIN_CATEGORIES:
             raise PermissionDeniedError(SIGNIN_ONLY)
+        if write and is_integration_category(category):
+            raise PermissionDeniedError(INTEGRATIONS_ONLY)
         if is_user_category(category):
             raise PermissionDeniedError("Personal SMTP settings are changed from My SMTP settings only")
         if is_admin_category(category) and not actor.is_tenant_admin:
@@ -143,6 +148,15 @@ class SettingsAdministration:
         if category not in SIGNIN_CATEGORIES:
             raise BadRequestError("Not a sign-in method")
         return await self._save_category(tenant_id, category, values, remove, actor, "signin.updated")
+
+    async def save_integration(self, tenant_id: uuid.UUID, category: str, values: dict[str, str],
+                               actor: Actor) -> list[TenantSetting]:
+        """Meeting clients: called by MeetingIntegrations after validating and, when enabling, testing."""
+        if not is_integration_category(category):
+            raise BadRequestError("Not a meeting client integration")
+        if not actor.is_tenant_admin:
+            raise PermissionDeniedError(ADMIN_ONLY.format(category=category))
+        return await self._save_category(tenant_id, category, values, [], actor, "integration.updated")
 
     async def _save_category(self, tenant_id: uuid.UUID, category: str, values: dict[str, str],
                              remove: list[str], actor: Actor, action: str) -> list[TenantSetting]:

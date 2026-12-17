@@ -19,7 +19,11 @@ from app.schemas.operations_dtos import (
     MeetingResponse,
     MeetingUpdate,
     SyncTasksResponse,
+    TaskAuditEntry,
+    TaskAuditPage,
     TaskCreate,
+    TaskHistoryList,
+    TaskHistoryResponse,
     TaskPage,
     TaskResponse,
     TaskUpdate,
@@ -53,7 +57,7 @@ async def list_tasks(q: str | None = Query(None, max_length=100), status: TaskSt
 
 async def create_task(body: TaskCreate, ctx: AuthContext = Depends(get_auth_context),
                       uc: TaskTracker = Depends(task_tracker)) -> TaskResponse:
-    task, dispatched = await uc.create(ctx.tenant_id, _enum_values(body.model_dump()), ctx.user_id)
+    task, dispatched = await uc.create(ctx.tenant_id, _enum_values(body.model_dump()), ctx.user_id, ctx.email)
     return TaskResponse.model_validate(task).model_copy(update={"notification_dispatched": dispatched})
 
 
@@ -64,8 +68,26 @@ async def get_task(task_id: uuid.UUID, ctx: AuthContext = Depends(get_auth_conte
 
 async def update_task(task_id: uuid.UUID, body: TaskUpdate, ctx: AuthContext = Depends(get_auth_context),
                       uc: TaskTracker = Depends(task_tracker)) -> TaskResponse:
-    task, dispatched = await uc.update(ctx.tenant_id, task_id, _enum_values(body.model_dump(exclude_unset=True)))
+    changes = _enum_values(body.model_dump(exclude_unset=True))
+    comment = changes.pop("comment", None)
+    task, dispatched = await uc.update(ctx.tenant_id, task_id, changes, ctx.user_id, ctx.email, comment)
     return TaskResponse.model_validate(task).model_copy(update={"notification_dispatched": dispatched})
+
+
+async def task_history(task_id: uuid.UUID, ctx: AuthContext = Depends(get_auth_context),
+                       uc: TaskTracker = Depends(task_tracker)) -> TaskHistoryList:
+    return TaskHistoryList(items=[TaskHistoryResponse.model_validate(e) for e in await uc.history(ctx.tenant_id, task_id)])
+
+
+async def task_audit(p: PageParams = Depends(), ctx: AuthContext = Depends(get_auth_context),
+                     uc: TaskTracker = Depends(task_tracker)) -> TaskAuditPage:
+    entries, total = await uc.audit(ctx.tenant_id, p.offset, p.limit)
+    items = [TaskAuditEntry(
+        audit_id=e.history_id, action=f"task.{e.action}", target_id=str(e.task_id), actor_id=e.actor_id,
+        actor_email=e.actor_email, source_ip=e.source_ip, user_agent=e.user_agent, correlation_id=e.correlation_id,
+        details={"task_id": str(e.task_id), "from_status": e.from_status, "to_status": e.to_status,
+                 "comment": e.comment, "changes": e.changes}, created_at=e.created_at) for e in entries]
+    return TaskAuditPage(items=items, total=total, page=p.page, limit=p.limit, pages=_pages(total, p.limit))
 
 
 async def list_meetings(q: str | None = Query(None, max_length=100), since: datetime | None = None,

@@ -9,14 +9,15 @@
   <label class="<%= f.wide || f.type === 'textarea' || f.type === 'json' ? 'wide' : '' %>"><span class="lbl"><%= label %><% if (f.required && !locked) { %> <span class="req">*</span><% } %></span>
   <% if (f.type === 'select') { %>
     <select name="<%= f.name %>" data-type="select" <%= f.required ? 'required' : '' %> <%= locked ? 'disabled' : '' %>>
-      <% for (const o of f.options) { %><option value="<%= o %>"><%= o ? o.replace(/_/g, ' ') : '—' %></option><% } %>
+      <% for (const o of f.options) { %><option value="<%= o %>"><%= (f.labels && f.labels[o]) || (o ? o.replace(/_/g, ' ') : '—') %></option><% } %>
     </select>
   <% } else if (f.type === 'person') { %>
     <select name="<%= f.name %>" data-type="person" data-people><option value="">Unassigned</option></select>
   <% } else if (f.type === 'os-select') { %>
     <%- include('os-picker', { name: f.name, osApi, value: '' }) %>
   <% } else if (f.type === 'textarea' || f.type === 'json') { %>
-    <textarea name="<%= f.name %>" data-type="<%= f.type %>" rows="2" placeholder="<%= f.placeholder || 'Optional' %>" <%= f.required ? 'required' : '' %>></textarea>
+    <textarea name="<%= f.name %>" data-type="<%= f.type %>" rows="<%= f.transient ? 3 : 2 %>" placeholder="<%= f.placeholder || 'Optional' %>" <%= f.required ? 'required' : '' %>
+      <% if (f.maxlength) { %>maxlength="<%= f.maxlength %>"<% } %> <% if (f.transient) { %>data-transient<% } %>></textarea>
   <% } else { %>
     <% const ph = mode === 'edit' && f.type === 'password' ? 'Leave blank to keep the current value' : (f.placeholder || ''); %>
     <input name="<%= f.name %>" type="<%= f.type %>" data-type="<%= f.type %>" <%= f.required ? 'required' : '' %> <%= locked ? 'disabled' : '' %>

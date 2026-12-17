@@ -4,6 +4,9 @@ from tenant_auth import require_authenticated, require_internal_service, require
 from app.routes import system_controllers as c
 from app.schemas.system_dtos import (
     ConfigAuditPage,
+    IntegrationSaveResponse,
+    IntegrationsResponse,
+    IntegrationTestResult,
     InternalSettings,
     MySmtpResponse,
     SearchResponse,
@@ -24,6 +27,15 @@ router.add_api_route("/settings/{category}/{key}", c.delete_setting, methods=["D
                      dependencies=[Depends(require_permission("settings", "write"))])
 router.add_api_route("/audit", c.config_audit, methods=["GET"], response_model=ConfigAuditPage,
                      dependencies=[Depends(require_tenant_admin())])
+
+# Meeting clients (Teams, Google Meet, Zoom, Slack, Calendar): Tenant Administrators only.
+router.add_api_route("/integrations", c.list_integrations, methods=["GET"], response_model=IntegrationsResponse,
+                     dependencies=[Depends(require_tenant_admin())])
+router.add_api_route("/integrations/{key}/test", c.test_integration, methods=["POST"],
+                     response_model=IntegrationTestResult, dependencies=[Depends(require_tenant_admin())])
+# Saving with enabled=true runs the connection test first and enables only when it passes.
+router.add_api_route("/integrations/{key}", c.save_integration, methods=["PUT"],
+                     response_model=IntegrationSaveResponse, dependencies=[Depends(require_tenant_admin())])
 
 # The signed-in user's own SMTP server (only when the tenant allows personal SMTP)
 router.add_api_route("/me/smtp", c.get_my_smtp, methods=["GET"], response_model=MySmtpResponse,

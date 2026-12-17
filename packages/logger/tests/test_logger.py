@@ -28,3 +28,22 @@ def test_correlation_id_roundtrip():
     assert r.headers["x-correlation-id"] == "abc-123" and r.json()["cid"] == "abc-123"
     r = c.get("/", headers={"X-Correlation-ID": "bad value\n"})
     assert r.headers["x-correlation-id"] != "bad value\n"
+
+
+def test_request_context_records_source():
+    from platform_logger import request_context
+
+    app = FastAPI()
+    app.add_middleware(CorrelationIdMiddleware)
+
+    @app.get("/")
+    async def root():
+        return request_context()
+
+    c = TestClient(app)
+    body = c.get("/", headers={"X-Forwarded-For": "203.0.113.7, 10.0.0.1", "User-Agent": "Browser/1.0",
+                               "X-Correlation-ID": "cid-1"}).json()
+    assert body == {"source_ip": "203.0.113.7", "user_agent": "Browser/1.0", "correlation_id": "cid-1"}
+    body = c.get("/").json()
+    assert body["source_ip"] == "testclient" and body["user_agent"].startswith("testclient")
+    assert request_context()["source_ip"] is None
