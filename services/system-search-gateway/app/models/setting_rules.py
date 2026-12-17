@@ -33,10 +33,11 @@ KNOWN_CATEGORIES = {
     "imap": "Tenant Administrators only. host, port, username, password*, security (ssl|starttls|none), mailbox",
     "auth_ad": "Tenant Administrators only. enabled, server_uri, bind_dn_template or bind_dn + bind_password* + "
                "user_search_base + user_search_filter, username_source, connect_timeout, jit_provision, "
-               "default_role_id",
+               "default_role_id, allowed_group_cn, admin_group_cn, group_role_map, group_search_base",
     "auth_ldap": "Tenant Administrators only. Same keys as auth_ad",
-    "auth_sso": "Tenant Administrators only. <provider>.enabled, .display_name, .authorization_endpoint, "
-                ".token_endpoint, .userinfo_endpoint, .client_id, .client_secret*, .redirect_uri, .scopes",
+    "auth_sso": "Tenant Administrators only. enabled, provider, display_name, authorization_endpoint, "
+                "token_endpoint, userinfo_endpoint, client_id, client_secret*, redirect_uri, scopes, jit_provision, "
+                "default_role_id",
     "alerts": "expiry_warning_days, notification_emails",
     "urls": "External URLs used by the tenant (portal_url, ...)",
 }
@@ -119,6 +120,37 @@ def _text(max_len: int = 255) -> Callable[[str], None]:
     return check
 
 
+_CN_RE = re.compile(r"^[^,=+<>#;\\\"\r\n\x00]{1,256}$")
+
+
+def _group_cn(v: str) -> None:
+    """A group's Common Name only (e.g. "IT-Portal-Users"), not a full DN."""
+    if not _CN_RE.match(v) or v != v.strip():
+        raise SettingRuleViolation("must be a group's common name (CN) such as IT-Portal-Users, not a full DN")
+
+
+def _group_role_map(v: str) -> None:
+    """JSON list of {"group": "<CN>", "role_id": "<uuid>"} pairs, checked in order."""
+    import json
+
+    try:
+        rows = json.loads(v)
+    except ValueError as exc:
+        raise SettingRuleViolation("must be a JSON list of group/role pairs") from exc
+    if not isinstance(rows, list) or len(rows) > 50:
+        raise SettingRuleViolation("must be a list of at most 50 group/role pairs")
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {"group", "role_id"}:
+            raise SettingRuleViolation('each entry needs exactly "group" and "role_id"')
+        _group_cn(str(row["group"]))
+        _uuid(str(row["role_id"]))
+
+
+def _provider_name(v: str) -> None:
+    if not _PROVIDER_RE.match(v):
+        raise SettingRuleViolation("must be a short provider name such as azure, google or okta")
+
+
 @dataclass(frozen=True)
 class Field:
     check: Callable[[str], None]
@@ -139,12 +171,17 @@ _DIRECTORY = {
     "bind_dn": Field(_text(512)), "bind_password": Field(_text(1024), True), "user_search_base": Field(_text(512)),
     "user_search_filter": Field(_search_filter), "username_source": Field(_one_of("local_part", "email")),
     "connect_timeout": Field(_int_range(1, 60)), "jit_provision": Field(_bool), "default_role_id": Field(_uuid),
+    # Group-based authorization: members of allowed_group_cn may sign in, members of admin_group_cn
+    # become Tenant Administrators, group_role_map assigns roles to Tenant Users.
+    "allowed_group_cn": Field(_group_cn), "admin_group_cn": Field(_group_cn),
+    "group_role_map": Field(_group_role_map), "group_search_base": Field(_text(512)),
 }
 _SSO_PROVIDER = {
-    "enabled": Field(_bool), "display_name": Field(_text(60)), "authorization_endpoint": Field(_url("https", "http")),
+    "enabled": Field(_bool), "provider": Field(_provider_name), "display_name": Field(_text(60)), "authorization_endpoint": Field(_url("https", "http")),
     "token_endpoint": Field(_url("https", "http")), "userinfo_endpoint": Field(_url("https", "http")),
     "client_id": Field(_text(512)), "client_secret": Field(_text(2048), True),
     "redirect_uri": Field(_url("https", "http")), "scopes": Field(_text(512)),
+    "jit_provision": Field(_bool), "default_role_id": Field(_uuid),
 }
 # Keys a user may set in their own SMTP override.
 USER_SMTP_KEYS = ("host", "port", "username", "password", "security", "from_address", "from_name")
@@ -165,11 +202,9 @@ def is_user_category(category: str) -> bool:
 def schema_field(category: str, key: str) -> Field | None:
     """The typed field for a key of a schema-bound category (raises for unknown keys), else None."""
     if category == "auth_sso":
-        provider, dot, name = key.partition(".")
-        if not dot or not _PROVIDER_RE.match(provider) or name not in _SSO_PROVIDER:
-            raise SettingRuleViolation(
-                "auth_sso keys look like <provider>.<field>, e.g. azure.client_id; fields: " + ", ".join(_SSO_PROVIDER))
-        return _SSO_PROVIDER[name]
+        if key not in _SSO_PROVIDER:
+            raise SettingRuleViolation(f"'{key}' is not an auth_sso setting; use one of: " + ", ".join(_SSO_PROVIDER))
+        return _SSO_PROVIDER[key]
     if is_user_category(category):
         if key not in USER_SMTP_KEYS:
             raise SettingRuleViolation(f"'{key}' is not a personal SMTP setting")
@@ -211,3 +246,26 @@ def validate_setting(category: str, key: str, value: str, is_secret: bool) -> No
         parsed = urlparse(value)
         if parsed.scheme not in ("http", "https", "ldap", "ldaps") or not parsed.netloc:
             raise SettingRuleViolation(f"'{key}' must be an absolute http(s)/ldap(s) URL")
+
+
+# ---- sign-in methods: one active at a time ---------------------------------------------------
+SIGNIN_CATEGORIES = ("auth_ad", "auth_ldap", "auth_sso")
+SIGNIN_LABELS = {"auth_ad": "Microsoft Active Directory", "auth_ldap": "LDAP", "auth_sso": "Single sign-on"}
+_SSO_REQUIRED = ("provider", "client_id", "client_secret", "authorization_endpoint", "token_endpoint",
+                 "userinfo_endpoint", "redirect_uri")
+
+
+def missing_for_enable(category: str, values: dict[str, str]) -> list[str]:
+    """Fields that must be filled in before a sign-in method can be enabled."""
+    have = {k for k, v in values.items() if v}
+    if category == "auth_sso":
+        return [k for k in _SSO_REQUIRED if k not in have]
+    missing = [] if "server_uri" in have else ["server_uri"]
+    search = {"bind_dn", "bind_password", "user_search_base", "user_search_filter"}
+    if "bind_dn_template" not in have and not search <= have:
+        missing.append("bind_dn_template or bind_dn + bind_password + user_search_base + user_search_filter")
+    groups = {"allowed_group_cn", "admin_group_cn", "group_role_map"} & have
+    if groups and not search <= have:
+        missing.append("a service account (bind_dn, bind_password, user_search_base, user_search_filter) "
+                       "to read group membership")
+    return missing

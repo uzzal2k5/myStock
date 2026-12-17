@@ -1,28 +1,42 @@
-<%- include('partials/header', { title: 'Sign in' }) %>
+<%- include('partials/header', { title: 'Sign in', scripts: [asset('js/login.js')] }) %>
 <section class="login-wrap">
   <div class="login-hero">
     <img src="<%= asset('img/logo.svg') %>" alt="" width="72" height="72" class="login-logo">
     <h1 class="wordmark">my<b>Stock</b></h1>
     <p class="muted">Every laptop, licence, server and certificate across your organisations, in one live view.</p>
   </div>
-  <section class="card glass narrow">
+  <section class="card glass narrow" id="login-card" data-method="<%= method.method %>">
     <h2>Sign in</h2>
     <% if (error) { %><p class="error" role="alert"><%= error %></p><% } %>
-    <form method="post" action="/login" autocomplete="on">
+    <form method="post" action="/login" autocomplete="on" id="login-form">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Tenant ID <input name="tenant" required value="<%= form.tenant || '' %>" placeholder="e.g. acme-corp"
         autocomplete="organization" autocapitalize="none" spellcheck="false" maxlength="63"
         pattern="[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?" title="Your organisation's Tenant ID, for example acme-corp"></label>
-      <label>Email <input name="email" type="email" required value="<%= form.email || '' %>" autocomplete="username"></label>
-      <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
-      <label>Sign in with
-        <select name="provider">
-          <% for (const p of ['local', 'ad', 'ldap']) { %>
-            <option value="<%= p %>" <%= form.provider === p ? 'selected' : '' %>><%= p === 'local' ? 'Local account' : p.toUpperCase() %></option>
-          <% } %>
-        </select>
-      </label>
-      <button type="submit" class="primary wide">Sign in</button>
+
+      <div class="sso-signin" data-sso <%= method.method === 'sso' ? '' : 'hidden' %>>
+        <a class="button primary wide" data-sso-link
+          href="/login/sso?tenant=<%= encodeURIComponent(form.tenant || '') %>">Sign in with <span data-sso-label><%= method.method === 'sso' ? method.label : 'single sign-on' %></span></a>
+        <p class="muted small">Your organisation signs in through its identity provider.</p>
+      </div>
+
+      <details class="break-glass" data-password-box <%= method.method === 'sso' ? '' : 'open' %>>
+        <summary data-password-summary <%= method.method === 'sso' ? '' : 'hidden' %>>Administrator sign-in with portal password</summary>
+        <label>Email <input name="email" type="email" required value="<%= form.email || '' %>" autocomplete="username"></label>
+        <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+        <label>Sign in with
+          <select name="provider" data-provider>
+            <% const preferred = ['ad', 'ldap'].includes(method.method) ? method.method : 'local';
+               const chosen = form.provider || preferred; %>
+            <% for (const p of ['local', 'ad', 'ldap']) { %>
+              <option value="<%= p %>" <%= chosen === p ? 'selected' : '' %>><%= p === 'local' ? 'Portal password (local account)' : providerLabel[p] %></option>
+            <% } %>
+          </select>
+        </label>
+        <p class="muted small" data-method-hint <%= ['ad', 'ldap'].includes(method.method) ? '' : 'hidden' %>>
+          Use your <span data-method-label><%= ['ad', 'ldap'].includes(method.method) ? method.label : 'directory' %></span> account. Portal passwords only work for local Tenant Administrators.</p>
+        <button type="submit" class="primary wide">Sign in</button>
+      </details>
     </form>
   </section>
 </section>

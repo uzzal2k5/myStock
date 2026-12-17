@@ -13,6 +13,7 @@ from app.models.tenant_setting import TenantSetting
 from app.models.setting_rules import ADMIN_CATEGORIES, KNOWN_CATEGORIES
 from app.schemas.system_dtos import (
     CategoryUpdate,
+    InternalSigninSave,
     ConfigAuditEntryResponse,
     ConfigAuditPage,
     MySmtpResponse,
@@ -116,4 +117,12 @@ async def search(q: str = Query(..., min_length=1, max_length=200), modules: lis
 
 async def internal_settings(category: str = Path(pattern=NAME), tenant_id=Depends(internal_tenant_id),
                             uc: SettingsAdministration = Depends(settings_admin)) -> InternalSettings:
+    return InternalSettings(settings=await uc.raw_category(tenant_id, category))
+
+
+async def internal_save_signin(body: InternalSigninSave, category: str = Path(pattern=NAME),
+                               tenant_id=Depends(internal_tenant_id),
+                               uc: SettingsAdministration = Depends(settings_admin)) -> InternalSettings:
+    actor = Actor(user_id=body.actor_id, email=body.actor_email, is_tenant_admin=True)
+    await uc.save_signin_method(tenant_id, category, body.values, body.remove, actor)
     return InternalSettings(settings=await uc.raw_category(tenant_id, category))

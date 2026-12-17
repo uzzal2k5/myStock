@@ -21,3 +21,16 @@ class IdentitySettingsReader:
         except ValueError:
             role_id = None
         return enabled, role_id
+
+
+    async def method_settings(self, tenant_id: uuid.UUID, method: str) -> dict[str, str]:
+        """Decrypted settings of one sign-in method (never returned to a browser unmasked)."""
+        return await self.config.get_category(tenant_id, PROVIDER_CATEGORY[method])
+
+    async def active_method(self, tenant_id: uuid.UUID) -> str | None:
+        """The enabled external sign-in method ("ad", "ldap" or "sso"), or None for local only."""
+        for method, category in PROVIDER_CATEGORY.items():
+            values = await self.config.get_category(tenant_id, category)
+            if values.get("enabled", "false").lower() == "true":
+                return method
+        return None

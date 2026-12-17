@@ -39,5 +39,8 @@ internal_router = APIRouter(prefix="/internal/v1", tags=["internal"], include_in
                             dependencies=[Depends(require_internal_service)])
 internal_router.add_api_route("/settings/{category}", c.internal_settings, methods=["GET"],
                               response_model=InternalSettings)
+# Identity Service only: save a sign-in method (AD/LDAP/SSO) after validating and testing it.
+internal_router.add_api_route("/settings/{category}", c.internal_save_signin, methods=["PUT"],
+                              response_model=InternalSettings)
 
 PUBLIC_PATHS: set[str] = set()

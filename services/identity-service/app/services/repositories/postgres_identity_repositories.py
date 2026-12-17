@@ -122,8 +122,9 @@ class PostgresUserRepository(UserRepository):
 
     async def update(self, user: User) -> None:
         m = await self.s.get(UserModel, (self.tenant_id, user.user_id))
-        m.full_name, m.is_active, m.role_id, m.password_hash, m.tenant_role = (
-            user.full_name, user.is_active, user.role_id, user.password_hash, user.tenant_role.value)
+        m.full_name, m.is_active, m.role_id, m.password_hash, m.tenant_role, m.auth_provider = (
+            user.full_name, user.is_active, user.role_id, user.password_hash, user.tenant_role.value,
+            user.auth_provider.value)
         await self.s.flush()
 
     async def list(self, offset: int, limit: int, filters: dict[str, Any]) -> tuple[list[User], int]:
@@ -145,6 +146,11 @@ class PostgresUserRepository(UserRepository):
         rows = await self.s.scalars(select(UserModel.user_id).where(UserModel.tenant_id == self.tenant_id,
                                                                      UserModel.role_id == role_id))
         return list(rows)
+
+    async def count_active_local_admins(self) -> int:
+        return int(await self.s.scalar(select(func.count()).where(
+            UserModel.tenant_id == self.tenant_id, UserModel.tenant_role == "tenant_admin",
+            UserModel.auth_provider == "local", UserModel.is_active.is_(True))) or 0)
 
     async def count_active_admins(self) -> int:
         return int(await self.s.scalar(select(func.count()).where(

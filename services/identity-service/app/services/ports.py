@@ -6,12 +6,20 @@ import uuid
 from typing import Protocol
 
 
+from app.models.sign_in import DirectoryIdentity
+
+
 class DirectoryAuthenticator(Protocol):
-    async def authenticate(self, tenant_id: uuid.UUID, provider: str, email: str, password: str) -> bool: ...
+    async def authenticate(self, tenant_id: uuid.UUID, provider: str, email: str,
+                           password: str) -> DirectoryIdentity | None: ...
 
 
 class DirectorySettingsReader(Protocol):
     async def jit_settings(self, tenant_id: uuid.UUID, provider: str) -> tuple[bool, uuid.UUID | None]: ...
+
+    async def method_settings(self, tenant_id: uuid.UUID, method: str) -> dict[str, str]: ...
+
+    async def active_method(self, tenant_id: uuid.UUID) -> str | None: ...
 
 
 class OidcClient(Protocol):

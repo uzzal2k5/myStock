@@ -64,6 +64,7 @@ class LoginUser(BaseModel):
     email: str
     role: str | None
     tenant_role: TenantRoleName
+    auth_provider: Provider = "local"
 
 
 class TokenResponse(BaseModel):
@@ -181,3 +182,54 @@ class InternalUser(BaseModel):
     email: str
     full_name: str | None
     is_active: bool
+
+
+SignInMethodName = Literal["ad", "ldap", "sso"]
+
+
+class SignInMethodResponse(BaseModel):
+    method: SignInMethodName
+    label: str
+    enabled: bool
+    configured: bool
+    values: dict[str, str]  # secrets masked
+
+
+class SignInStatusResponse(BaseModel):
+    active_method: SignInMethodName | None
+    methods: list[SignInMethodResponse]
+
+
+class SignInTestRequest(StrictModel):
+    values: dict[str, str] = Field(default_factory=dict, max_length=60)
+    test_email: EmailStr | None = None
+    test_password: str | None = Field(default=None, max_length=1024)
+
+
+class SignInSaveRequest(StrictModel):
+    values: dict[str, str] = Field(default_factory=dict, max_length=60)
+    enabled: bool = False
+
+
+class TestStepResponse(BaseModel):
+    ok: bool
+    message: str
+
+
+class SignInTestResponse(BaseModel):
+    ok: bool
+    summary: str
+    steps: list[TestStepResponse]
+
+
+class SignInSaveResponse(SignInStatusResponse):
+    message: str
+    test: SignInTestResponse | None = None
+
+
+class PublicSignInMethod(BaseModel):
+    """What the sign-in page should offer for a Tenant ID (no configuration details)."""
+
+    method: Literal["local", "ad", "ldap", "sso"]
+    label: str
+    sso_provider: str | None = None

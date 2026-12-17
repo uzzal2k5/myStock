@@ -10,12 +10,11 @@ from typing import Callable
 
 from common_errors import NotImplementedFeatureError, UnauthorizedError
 
-from app.models.user import User
 from app.services.repositories.interfaces import IdentityUnitOfWork
 from app.models.auth_provider import AuthProvider
 from app.services.ports import DirectorySettingsReader, OidcClient
 from app.services.session_service import SessionService
-from app.services.authenticate_user import LoginResult
+from app.services.authenticate_user import LoginResult, link_external_user, record_failure
 from app.services.tenant_lookup import resolve_tenant
 
 SAML_PROVIDERS = {"saml"}
@@ -70,14 +69,19 @@ class CompleteSsoLogin:
             user = await uow.users.get_by_email(email)
         if tenant is None or not tenant.is_active:
             raise UnauthorizedError("Tenant is not active")
+        if user is not None and user.auth_provider is not AuthProvider.SSO and (
+                user.auth_provider is not AuthProvider.LOCAL or user.is_tenant_admin):
+            # Directory accounts and local break-glass administrators are not taken over by SSO.
+            await record_failure(self.uow_factory, tenant_id, email, "sso", "provider_mismatch")
+            raise UnauthorizedError("No active SSO account is linked to this identity")
+        jit = await self.directory_settings.jit_settings(tenant_id, "sso")
+        user = await link_external_user(self.uow_factory, self.sessions, tenant, AuthProvider.SSO, email, user,
+                                        None, jit)
         if user is None:
-            enabled, role_id = await self.directory_settings.jit_settings(tenant_id, "sso")
-            if not enabled or role_id is None:
-                raise UnauthorizedError("No platform account is linked to this SSO identity")
-            user = User(tenant_id=tenant_id, email=email, auth_provider=AuthProvider.SSO, role_id=role_id)
-            async with self.uow_factory(tenant_id) as uow:
-                await uow.users.add(user)
-        elif user.auth_provider is not AuthProvider.SSO or not user.is_active:
+            await record_failure(self.uow_factory, tenant_id, email, "sso", "no_account")
+            raise UnauthorizedError("No platform account is linked to this SSO identity")
+        if not user.is_active:
+            await record_failure(self.uow_factory, tenant_id, email, "sso", "account_disabled")
             raise UnauthorizedError("No active SSO account is linked to this identity")
 
         async with self.uow_factory(tenant_id) as uow:

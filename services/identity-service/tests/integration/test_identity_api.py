@@ -160,20 +160,26 @@ async def test_directory_login_and_jit_provisioning(client, env):
     headers = await admin_headers(client, tenant)
     await client.post(f"{API}/users", headers=headers, json={"email": "j.doe@acme.com", "auth_provider": "ad"})
     env.directory.accounts["j.doe@acme.com"] = "CorpDirectoryPassword!99"
+    env.config.set(tenant["tenant_id"], "auth_ad", {"enabled": "true"})
     ok = await login(client, tenant["tenant_id"], "j.doe@acme.com", "CorpDirectoryPassword!99", "ad")
     assert ok.status_code == 200
-    # wrong provider for an AD user
+    # LDAP is not the enabled method
     assert (await login(client, tenant["tenant_id"], "j.doe@acme.com", "CorpDirectoryPassword!99",
                         "ldap")).status_code == 401
     # unknown directory user without JIT -> 401, with JIT -> provisioned
     env.directory.accounts["new.hire@acme.com"] = "DirPass!2026x"
+    env.config.set(tenant["tenant_id"], "auth_ad", {})
+    env.config.set(tenant["tenant_id"], "auth_ldap", {"enabled": "true"})
     assert (await login(client, tenant["tenant_id"], "new.hire@acme.com", "DirPass!2026x", "ldap")).status_code == 401
+    # an AD account can't sign in through LDAP
+    assert (await login(client, tenant["tenant_id"], "j.doe@acme.com", "CorpDirectoryPassword!99",
+                        "ldap")).status_code == 401
     roles = (await client.get(f"{API}/roles", headers=headers)).json()["items"]
     ro = next(r for r in roles if r["name"] == "Tenant User")
-    env.config.values["auth_ldap"] = {"jit_provision": "true", "default_role_id": ro["role_id"]}
+    env.config.set(tenant["tenant_id"], "auth_ldap",
+                   {"enabled": "true", "jit_provision": "true", "default_role_id": ro["role_id"]})
     resp = await login(client, tenant["tenant_id"], "new.hire@acme.com", "DirPass!2026x", "ldap")
     assert resp.status_code == 200 and resp.json()["user"]["role"] == "Tenant User"
-    env.config.values.pop("auth_ldap")
 
 
 async def test_sso_flow(client, env):

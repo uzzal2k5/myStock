@@ -80,19 +80,14 @@
 
   function initConfigForm(form) {
     const category = form.dataset.category;
-    const sso = form.hasAttribute('data-sso');
-    const providerSelect = form.querySelector('[data-sso-provider]');
     let items = [];
-    const prefix = () => (sso ? `${providerSelect.value}.` : '');
 
     function render() {
       const values = {};
       const secrets = new Set();
       for (const s of items) {
-        if (!s.config_key.startsWith(prefix())) continue;
-        const key = s.config_key.slice(prefix().length);
-        if (s.is_secret) secrets.add(key);
-        else values[key] = s.config_value;
+        if (s.is_secret) secrets.add(s.config_key);
+        else values[s.config_key] = s.config_value;
       }
       fillForm(form, values, secrets);
     }
@@ -103,25 +98,11 @@
       render();
     }
 
-    if (providerSelect) providerSelect.addEventListener('change', render);
-    const presetBtn = form.querySelector('[data-sso-preset]');
-    if (presetBtn) {
-      presetBtn.addEventListener('click', () => {
-        const preset = JSON.parse(form.dataset.presets)[providerSelect.value] || {};
-        for (const [key, value] of Object.entries(preset)) {
-          const input = form.querySelector(`[name="${key}"]`);
-          if (input && !input.value) input.value = value;
-        }
-      });
-    }
-
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       error(form);
       status(form, 'Saving…');
-      const raw = readForm(form);
-      const values = {};
-      for (const [key, value] of Object.entries(raw)) values[prefix() + key] = value;
+      const values = readForm(form);
       try {
         const data = await api(`/api/v1/system/settings/${encodeURIComponent(category)}`, { method: 'PUT', json: { values } });
         items = data.items;
@@ -138,6 +119,198 @@
     fillRoleSelects(form).then(load)
       .then(() => setBusy(form, false))
       .catch((err) => error(form, err.message));
+  }
+
+
+  // ---- Sign-in configuration: AD, LDAP and SSO panels, one method enabled at a time ----
+  const MASK = '********';
+
+  function initSignIn() {
+    const card = document.getElementById('sign-in-config');
+    if (!card) return;
+    const endpoint = card.dataset.endpoint;
+    const panels = [...card.querySelectorAll('.signin-panel')];
+    const labels = {};
+
+    // Opening one panel closes the others (also where <details name> is not supported).
+    for (const panel of panels) {
+      panel.addEventListener('toggle', () => {
+        if (panel.open) for (const other of panels) if (other !== panel) other.open = false;
+      });
+    }
+
+    function badge(panel, m) {
+      const node = panel.querySelector('[data-badge]');
+      node.textContent = m.enabled ? 'Enabled' : (m.configured ? 'Disabled' : 'Not configured');
+      node.className = `badge ${m.enabled ? 'on' : 'off'}`;
+    }
+
+    // ---- group to role mapping rows (stored as JSON in group_role_map) ----
+    function groupMap(form) {
+      const box = form.querySelector('[data-group-map]');
+      if (!box) return null;
+      const hidden = box.querySelector('[name="group_role_map"]');
+      const rows = box.querySelector('[data-group-rows]');
+      function sync() {
+        const list = [...rows.children].map((row) => ({
+          group: row.querySelector('[data-group]').value.trim(), role_id: row.querySelector('select').value,
+        })).filter((r) => r.group && r.role_id);
+        hidden.value = list.length ? JSON.stringify(list) : '';
+      }
+      async function addRow(group = '', roleId = '') {
+        const row = el('div', null, { class: 'group-row' });
+        const input = el('input', null, { type: 'text', placeholder: 'Group CN, e.g. IT-Auditors', 'data-group': '', 'aria-label': 'Group CN', maxlength: '256' });
+        input.value = group;
+        const select = el('select', null, { 'aria-label': 'Role for this group' });
+        select.append(el('option', 'Choose a role', { value: '' }));
+        for (const r of await roles()) if (r.name !== 'Tenant Administrator') select.append(el('option', r.name, { value: r.role_id }));
+        select.value = roleId;
+        const remove = el('button', 'Remove', { type: 'button', class: 'link danger' });
+        remove.addEventListener('click', () => { row.remove(); sync(); });
+        input.addEventListener('input', sync);
+        select.addEventListener('change', sync);
+        row.append(input, select, remove);
+        rows.append(row);
+        sync();
+      }
+      box.querySelector('[data-add-group]').addEventListener('click', () => addRow());
+      return {
+        async load(json) {
+          rows.replaceChildren();
+          let list = [];
+          try { list = JSON.parse(json || '[]'); } catch { list = []; }
+          for (const r of list) await addRow(r.group, r.role_id); // eslint-disable-line no-await-in-loop
+          sync();
+        },
+      };
+    }
+
+    function initPanel(panel) {
+      const method = panel.dataset.method;
+      const form = panel.querySelector('form');
+      const enabled = form.querySelector('[data-enabled]');
+      const result = form.querySelector('[data-test-result]');
+      const success = form.querySelector('[data-success]');
+      const provider = form.querySelector('[data-sso-provider]');
+      const mapping = groupMap(form);
+
+      function message(kind, text) {
+        success.hidden = kind !== 'ok' || !text;
+        success.textContent = kind === 'ok' ? text : '';
+        error(form, kind === 'error' ? text : '');
+      }
+
+      function showTest(report) {
+        result.replaceChildren();
+        result.hidden = !report;
+        if (!report) return;
+        for (const step of report.steps) {
+          result.append(el('li', `${step.ok ? '✓' : '✗'} ${step.message}`, { class: step.ok ? 'ok' : 'fail' }));
+        }
+      }
+
+      async function fill(m) {
+        const values = { ...m.values };
+        const secrets = new Set(Object.keys(values).filter((k) => values[k] === MASK));
+        for (const k of secrets) delete values[k];
+        if (method === 'sso' && !values.redirect_uri) values.redirect_uri = `${window.location.origin}/login/sso/callback`;
+        fillForm(form, values, secrets);
+        if (provider) provider.value = values.provider || provider.options[0].value;
+        if (mapping) await mapping.load(values.group_role_map);
+        enabled.checked = m.enabled;
+        badge(panel, m);
+      }
+
+      const presetBtn = form.querySelector('[data-sso-preset]');
+      if (presetBtn) {
+        presetBtn.addEventListener('click', () => {
+          const preset = JSON.parse(form.dataset.presets)[provider.value] || {};
+          for (const [key, value] of Object.entries(preset)) {
+            const input = form.querySelector(`[name="${key}"]`);
+            if (input) input.value = value;
+          }
+          if (!form.querySelector('[name="display_name"]').value) {
+            form.querySelector('[name="display_name"]').value = provider.selectedOptions[0].textContent.replace(/ \(.*\)$/, '');
+          }
+        });
+      }
+
+      form.querySelector('[data-test]').addEventListener('click', async () => {
+        message();
+        status(form, 'Testing…');
+        const email = form.querySelector('[data-test-email]');
+        const password = form.querySelector('[data-test-password]');
+        const body = { values: readForm(form) };
+        if (email && email.value.trim() && password && password.value) {
+          body.test_email = email.value.trim();
+          body.test_password = password.value;
+        }
+        try {
+          const report = await api(`${endpoint}/${method}/test`, { method: 'POST', json: body });
+          showTest(report);
+          status(form, '');
+          message(report.ok ? 'ok' : 'error', report.ok ? 'Connection test passed.' : `Connection test failed: ${report.summary}`);
+        } catch (err) {
+          status(form, '');
+          message('error', err.message);
+        } finally {
+          if (password) password.value = '';
+        }
+      });
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        message();
+        if (!form.reportValidity()) { message('error', 'Fill in the required fields marked *.'); return; }
+        status(form, enabled.checked ? 'Testing and saving…' : 'Saving…');
+        try {
+          const data = await api(`${endpoint}/${method}`, { method: 'PUT', json: { values: readForm(form), enabled: enabled.checked } });
+          showTest(data.test);
+          status(form, '');
+          message('ok', data.message);
+          render(data, method);
+        } catch (err) {
+          status(form, '');
+          message('error', err.message);
+          load(method).catch(() => {});
+        }
+      });
+
+      return { fill };
+    }
+
+    const controllers = Object.fromEntries(panels.map((p) => [p.dataset.method, initPanel(p)]));
+
+    async function render(data, skip) {
+      const active = data.methods.find((m) => m.enabled);
+      card.querySelector('[data-active-method]').textContent = active
+        ? active.label : 'None. Everyone signs in with portal passwords.';
+      for (const m of data.methods) {
+        labels[m.method] = m.label;
+        const panel = panels.find((p) => p.dataset.method === m.method);
+        if (!panel) continue;
+        if (m.method === skip) {
+          // Keep what the admin typed (and the Enable tick) in the panel they saved; only refresh
+          // its status badge and the saved-secret hints.
+          badge(panel, m);
+          for (const input of panel.querySelectorAll('[data-kind="secret"]')) {
+            input.value = '';
+            input.placeholder = m.values[input.name] === MASK ? 'Saved. Leave blank to keep it' : '';
+          }
+        } else {
+          await controllers[m.method].fill(m); // eslint-disable-line no-await-in-loop
+        }
+      }
+    }
+
+    async function load(skip) {
+      render(await api(endpoint), skip);
+    }
+
+    for (const p of panels) setBusy(p.querySelector('form'), true);
+    fillRoleSelects(card).then(() => load())
+      .then(() => { for (const p of panels) setBusy(p.querySelector('form'), false); })
+      .catch((err) => error(card, err.message));
   }
 
   // ---- organisation name ----
@@ -214,6 +387,20 @@
     'settings.deleted': 'Setting removed',
     'user_smtp.updated': 'Personal SMTP saved',
     'user_smtp.deleted': 'Personal SMTP removed',
+    'signin.updated': 'Sign-in method saved',
+    'signin.disabled': 'Sign-in method switched off',
+    'signin.tested': 'Sign-in connection tested',
+    'signin.enable_blocked': 'Sign-in not enabled (test failed)',
+    'auth.login_failed': 'Failed sign-in',
+    'user.provisioned': 'User created at sign-in',
+    'user.synced_from_directory': 'User access synced from directory',
+  };
+  const METHOD_NAMES = { local: 'portal password', ad: 'Active Directory', ldap: 'LDAP', sso: 'SSO' };
+  const REASONS = {
+    bad_credentials: 'wrong email or password', empty_password: 'empty password',
+    local_sign_in_disabled: 'portal password not allowed for this user', method_not_enabled: 'method not enabled',
+    provider_mismatch: 'account belongs to another sign-in method', not_in_allowed_group: 'not in the permitted group',
+    no_account: 'no myStock account', account_disabled: 'account disabled',
   };
   const CATEGORY_NAMES = { auth_ad: 'Active Directory', auth_ldap: 'LDAP', auth_sso: 'SSO', smtp: 'SMTP', imap: 'IMAP' };
 
@@ -222,11 +409,19 @@
       const name = e.category.startsWith('user_smtp.') ? 'personal SMTP' : (CATEGORY_NAMES[e.category] || e.category);
       const keys = Object.entries(e.changes || {}).map(([k, c]) => {
         if (c && typeof c === 'object' && 'to' in c) return `${k}: ${c.from ?? '∅'} → ${c.to ?? '∅'}`;
-        return k;
+        return typeof c === 'string' ? c : k;
       });
       return `${name} · ${keys.join('; ')}`;
     }
     const d = e.details || {};
+    if (e.action === 'auth.login_failed') {
+      return [e.target_id, `via ${METHOD_NAMES[d.method] || d.method}`, REASONS[d.reason] || d.reason, d.ip ? `from ${d.ip}` : '']
+        .filter(Boolean).join(' · ');
+    }
+    if (e.target_type === 'signin') {
+      const name = { ad: 'Active Directory', ldap: 'LDAP', sso: 'SSO' }[e.target_id] || e.target_id;
+      return [name, d.result, d.summary, d.test_user ? `test user ${d.test_user}` : ''].filter(Boolean).join(' · ');
+    }
     const changes = d.changes ? Object.entries(d.changes).map(([k, c]) => (
       c && typeof c === 'object' && 'to' in c ? `${k}: ${JSON.stringify(c.from)} → ${JSON.stringify(c.to)}` : `${k}: ${c}`)) : [];
     const who = d.email || d.name || e.target_id || '';
@@ -358,6 +553,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     for (const form of document.querySelectorAll('.config-form')) initConfigForm(form);
+    initSignIn();
     initTenantCard();
     initMySmtp();
     initAudit();
