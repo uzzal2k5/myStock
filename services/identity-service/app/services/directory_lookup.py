@@ -26,3 +26,9 @@ class DirectoryLookup:
         if user is None:
             raise NotFoundError("User not found")
         return user
+
+    async def active_users(self, tenant_id: uuid.UUID, q: str | None, limit: int) -> list[User]:
+        """Active people in the tenant, for pickers in other services (e.g. PR/PO "raised by")."""
+        async with self.uow_factory(tenant_id) as uow:
+            users, _ = await uow.users.list(0, limit, {"q": q, "is_active": True})
+        return users

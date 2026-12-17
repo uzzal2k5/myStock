@@ -209,6 +209,9 @@ async def test_internal_endpoints_require_service_token(client):
     user = await client.get(f"/internal/v1/users/{tenant['admin_user_id']}",
                             headers={"X-Internal-Token": INTERNAL_TOKEN, "X-Tenant-ID": tenant["tenant_id"]})
     assert user.status_code == 200 and user.json()["email"].startswith("admin@")
+    people = await client.get("/internal/v1/users", params={"q": "admin"},
+                              headers={"X-Internal-Token": INTERNAL_TOKEN, "X-Tenant-ID": tenant["tenant_id"]})
+    assert people.status_code == 200 and [p["user_id"] for p in people.json()] == [tenant["admin_user_id"]]
 
 
 async def test_rls_blocks_rows_without_or_with_other_tenant(client, env):

@@ -3,12 +3,12 @@ info:
   title: procurement-service
   version: 1.0.0
 paths:
-  /api/v1/procurement/records:
+  /api/v1/procurement/requisitions:
     get:
       tags:
       - procurement
-      summary: List Records
-      operationId: list_records_api_v1_procurement_records_get
+      summary: List Requisitions
+      operationId: list_requisitions_api_v1_procurement_requisitions_get
       parameters:
       - name: q
         in: query
@@ -19,22 +19,41 @@ paths:
             maxLength: 100
           - type: 'null'
           title: Q
-      - name: record_type
+      - name: pr_status
         in: query
         required: false
         schema:
           anyOf:
-          - $ref: '#/components/schemas/RecordType'
+          - $ref: '#/components/schemas/PrStatus'
           - type: 'null'
-          title: Record Type
-      - name: status
+          title: Pr Status
+      - name: po_status
         in: query
         required: false
         schema:
           anyOf:
-          - $ref: '#/components/schemas/ProcurementStatus'
+          - type: string
+            pattern: ^(none|draft|under_review|approved|po_issued|partially_delivered|completed|cancelled)$
           - type: 'null'
-          title: Status
+          title: Po Status
+      - name: date_from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Date From
+      - name: date_to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Date To
       - name: page
         in: query
         required: false
@@ -62,7 +81,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RecordPage'
+                $ref: '#/components/schemas/PrPage'
         '422':
           description: Validation Error
           content:
@@ -72,48 +91,61 @@ paths:
     post:
       tags:
       - procurement
-      summary: Create Record
-      operationId: create_record_api_v1_procurement_records_post
+      summary: Create Requisition
+      operationId: create_requisition_api_v1_procurement_requisitions_post
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RecordCreate'
+              $ref: '#/components/schemas/PrCreate'
       responses:
         '201':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RecordResponse'
+                $ref: '#/components/schemas/PrDetail'
         '422':
           description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /api/v1/procurement/records/{pr_po_id}:
+  /api/v1/procurement/status-summary:
     get:
       tags:
       - procurement
-      summary: Get Record
-      operationId: get_record_api_v1_procurement_records__pr_po_id__get
-      parameters:
-      - name: pr_po_id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-          title: Pr Po Id
+      summary: Status Summary
+      operationId: status_summary_api_v1_procurement_status_summary_get
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RecordResponse'
+                $ref: '#/components/schemas/StatusSummary'
+  /api/v1/procurement/requisitions/{pr_id}:
+    get:
+      tags:
+      - procurement
+      summary: Get Requisition
+      operationId: get_requisition_api_v1_procurement_requisitions__pr_id__get
+      parameters:
+      - name: pr_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Pr Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrDetail'
         '422':
           description: Validation Error
           content:
@@ -123,88 +155,457 @@ paths:
     patch:
       tags:
       - procurement
-      summary: Update Record
-      operationId: update_record_api_v1_procurement_records__pr_po_id__patch
+      summary: Update Requisition
+      operationId: update_requisition_api_v1_procurement_requisitions__pr_id__patch
       parameters:
-      - name: pr_po_id
+      - name: pr_id
         in: path
         required: true
         schema:
           type: string
           format: uuid
-          title: Pr Po Id
+          title: Pr Id
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RecordUpdate'
+              $ref: '#/components/schemas/PrUpdate'
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RecordResponse'
+                $ref: '#/components/schemas/PrDetail'
         '422':
           description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /api/v1/procurement/records/{pr_po_id}/status:
+  /api/v1/procurement/requisitions/{pr_id}/status:
+    post:
+      tags:
+      - procurement
+      summary: Change Requisition Status
+      operationId: change_requisition_status_api_v1_procurement_requisitions__pr_id__status_post
+      parameters:
+      - name: pr_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Pr Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusChange'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrDetail'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/procurement/requisitions/{pr_id}/purchase-order:
+    post:
+      tags:
+      - procurement
+      summary: Create Purchase Order
+      operationId: create_purchase_order_api_v1_procurement_requisitions__pr_id__purchase_order_post
+      parameters:
+      - name: pr_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Pr Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PoCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrDetail'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
     patch:
       tags:
       - procurement
-      summary: Update Status
-      operationId: update_status_api_v1_procurement_records__pr_po_id__status_patch
+      summary: Update Purchase Order
+      operationId: update_purchase_order_api_v1_procurement_requisitions__pr_id__purchase_order_patch
       parameters:
-      - name: pr_po_id
+      - name: pr_id
         in: path
         required: true
         schema:
           type: string
           format: uuid
-          title: Pr Po Id
+          title: Pr Id
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/StatusUpdate'
+              $ref: '#/components/schemas/PoUpdate'
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RecordResponse'
+                $ref: '#/components/schemas/PrDetail'
         '422':
           description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /api/v1/procurement/records/{pr_po_id}/upload-quote:
+  /api/v1/procurement/requisitions/{pr_id}/purchase-order/status:
+    post:
+      tags:
+      - procurement
+      summary: Change Purchase Order Status
+      operationId: change_purchase_order_status_api_v1_procurement_requisitions__pr_id__purchase_order_status_post
+      parameters:
+      - name: pr_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Pr Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusChange'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrDetail'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/procurement/requisitions/{pr_id}/items:
+    post:
+      tags:
+      - procurement
+      summary: Add Item
+      operationId: add_item_api_v1_procurement_requisitions__pr_id__items_post
+      parameters:
+      - name: pr_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Pr Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrDetail'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/procurement/requisitions/{pr_id}/items/{item_id}:
+    patch:
+      tags:
+      - procurement
+      summary: Update Item
+      operationId: update_item_api_v1_procurement_requisitions__pr_id__items__item_id__patch
+      parameters:
+      - name: pr_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Pr Id
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrDetail'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/procurement/requisitions/{pr_id}/audit:
+    get:
+      tags:
+      - procurement
+      summary: Requisition Audit
+      operationId: requisition_audit_api_v1_procurement_requisitions__pr_id__audit_get
+      parameters:
+      - name: pr_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Pr Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/procurement/requisitions/{pr_id}/report:
+    get:
+      tags:
+      - procurement
+      summary: Export Requisition
+      operationId: export_requisition_api_v1_procurement_requisitions__pr_id__report_get
+      parameters:
+      - name: pr_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Pr Id
+      - name: format
+        in: query
+        required: false
+        schema:
+          enum:
+          - xlsx
+          - pdf
+          type: string
+          default: pdf
+          title: Format
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/procurement/reports/{kind}:
+    get:
+      tags:
+      - procurement
+      summary: Export Report
+      operationId: export_report_api_v1_procurement_reports__kind__get
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          enum:
+          - summary
+          - detailed
+          type: string
+          title: Kind
+      - name: format
+        in: query
+        required: false
+        schema:
+          enum:
+          - xlsx
+          - pdf
+          type: string
+          default: xlsx
+          title: Format
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Q
+      - name: pr_status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/PrStatus'
+          - type: 'null'
+          title: Pr Status
+      - name: po_status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^(none|draft|under_review|approved|po_issued|partially_delivered|completed|cancelled)$
+          - type: 'null'
+          title: Po Status
+      - name: date_from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Date From
+      - name: date_to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Date To
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/procurement/people:
+    get:
+      tags:
+      - procurement
+      summary: List People
+      operationId: list_people_api_v1_procurement_people_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Q
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PersonOut'
+                title: Response List People Api V1 Procurement People Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/procurement/requisitions/{pr_id}/upload-quote:
     post:
       tags:
       - procurement
       summary: Upload Quote
-      operationId: upload_quote_api_v1_procurement_records__pr_po_id__upload_quote_post
+      operationId: upload_quote_api_v1_procurement_requisitions__pr_id__upload_quote_post
       parameters:
-      - name: pr_po_id
+      - name: pr_id
         in: path
         required: true
         schema:
           type: string
           format: uuid
-          title: Pr Po Id
+          title: Pr Id
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Body_upload_quote_api_v1_procurement_records__pr_po_id__upload_quote_post'
+              $ref: '#/components/schemas/Body_upload_quote_api_v1_procurement_requisitions__pr_id__upload_quote_post'
       responses:
         '201':
           description: Successful Response
@@ -218,20 +619,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /api/v1/procurement/records/{pr_po_id}/quotes/{file_id}:
+  /api/v1/procurement/requisitions/{pr_id}/quotes/{file_id}:
     get:
       tags:
       - procurement
       summary: Download Quote
-      operationId: download_quote_api_v1_procurement_records__pr_po_id__quotes__file_id__get
+      operationId: download_quote_api_v1_procurement_requisitions__pr_id__quotes__file_id__get
       parameters:
-      - name: pr_po_id
+      - name: pr_id
         in: path
         required: true
         schema:
           type: string
           format: uuid
-          title: Pr Po Id
+          title: Pr Id
       - name: file_id
         in: path
         required: true
@@ -250,20 +651,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /api/v1/procurement/records/{pr_po_id}/convert-assets:
+  /api/v1/procurement/requisitions/{pr_id}/convert-assets:
     post:
       tags:
       - procurement
       summary: Convert Assets
-      operationId: convert_assets_api_v1_procurement_records__pr_po_id__convert_assets_post
+      operationId: convert_assets_api_v1_procurement_requisitions__pr_id__convert_assets_post
       parameters:
-      - name: pr_po_id
+      - name: pr_id
         in: path
         required: true
         schema:
           type: string
           format: uuid
-          title: Pr Po Id
+          title: Pr Id
       requestBody:
         required: true
         content:
@@ -283,9 +684,131 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/procurement/audit:
+    get:
+      tags:
+      - procurement
+      summary: Procurement Audit
+      operationId: procurement_audit_api_v1_procurement_audit_get
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
-    Body_upload_quote_api_v1_procurement_records__pr_po_id__upload_quote_post:
+    AuditEntryOut:
+      properties:
+        audit_id:
+          type: string
+          format: uuid
+          title: Audit Id
+        pr_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Pr Id
+        action:
+          type: string
+          title: Action
+        target_type:
+          type: string
+          title: Target Type
+        target_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Target Id
+        actor_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Actor Id
+        actor_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor Email
+        details:
+          additionalProperties: true
+          type: object
+          title: Details
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - audit_id
+      - pr_id
+      - action
+      - target_type
+      - target_id
+      - actor_id
+      - actor_email
+      - details
+      - created_at
+      title: AuditEntryOut
+    AuditPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AuditEntryOut'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: AuditPage
+    Body_upload_quote_api_v1_procurement_requisitions__pr_id__upload_quote_post:
       properties:
         file:
           type: string
@@ -295,7 +818,7 @@ components:
       type: object
       required:
       - file
-      title: Body_upload_quote_api_v1_procurement_records__pr_po_id__upload_quote_post
+      title: Body_upload_quote_api_v1_procurement_requisitions__pr_id__upload_quote_post
     ConvertAssetsRequest:
       properties:
         serial_numbers:
@@ -318,6 +841,10 @@ components:
       title: ConvertAssetsRequest
     ConvertAssetsResponse:
       properties:
+        pr_id:
+          type: string
+          format: uuid
+          title: Pr Id
         po_id:
           type: string
           format: uuid
@@ -327,6 +854,7 @@ components:
           title: Created Assets Count
       type: object
       required:
+      - pr_id
       - po_id
       - created_assets_count
       title: ConvertAssetsResponse
@@ -339,8 +867,18 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
-    LineItemIn:
+    ItemIn:
       properties:
+        description:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          title: Description
+        quantity:
+          type: integer
+          maximum: 1000000.0
+          exclusiveMinimum: 0.0
+          title: Quantity
         item_category:
           type: string
           enum:
@@ -357,6 +895,13 @@ components:
           - software
           - service
           title: Item Category
+          default: other
+        specifications:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Specifications
         manufacturer:
           anyOf:
           - type: string
@@ -369,35 +914,57 @@ components:
             maxLength: 255
           - type: 'null'
           title: Model
-        description:
+        unit:
           anyOf:
           - type: string
-            maxLength: 1000
+            maxLength: 30
           - type: 'null'
-          title: Description
-        quantity:
-          type: integer
-          maximum: 10000.0
-          exclusiveMinimum: 0.0
-          title: Quantity
+          title: Unit
         unit_price:
           anyOf:
           - type: number
             minimum: 0.0
           - type: string
+          - type: 'null'
           title: Unit Price
+        currency:
+          anyOf:
+          - type: string
+            pattern: ^[A-Z]{3}$
+          - type: 'null'
+          title: Currency
+        remarks:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Remarks
       additionalProperties: false
       type: object
       required:
-      - item_category
+      - description
       - quantity
-      - unit_price
-      title: LineItemIn
-    LineItemOut:
+      title: ItemIn
+    ItemOut:
       properties:
+        item_id:
+          type: string
+          format: uuid
+          title: Item Id
+        line_no:
+          type: integer
+          title: Line No
+        description:
+          type: string
+          title: Description
         item_category:
           type: string
           title: Item Category
+        specifications:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Specifications
         manufacturer:
           anyOf:
           - type: string
@@ -408,40 +975,696 @@ components:
           - type: string
           - type: 'null'
           title: Model
-        description:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Description
         quantity:
           type: integer
           title: Quantity
+        unit:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Unit
         unit_price:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Unit Price
-        subtotal:
+        currency:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Currency
+        line_total:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Line Total
+        quantity_received:
+          type: integer
+          title: Quantity Received
+        status:
           type: string
-          title: Subtotal
+          title: Status
+        remarks:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remarks
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
       type: object
       required:
+      - item_id
+      - line_no
+      - description
       - item_category
+      - specifications
       - manufacturer
       - model
-      - description
       - quantity
+      - unit
       - unit_price
-      - subtotal
-      title: LineItemOut
-    ProcurementStatus:
+      - currency
+      - line_total
+      - quantity_received
+      - status
+      - remarks
+      - updated_at
+      title: ItemOut
+    ItemStatus:
+      type: string
+      enum:
+      - pending
+      - ordered
+      - partially_delivered
+      - delivered
+      - cancelled
+      title: ItemStatus
+    ItemUpdate:
+      properties:
+        description:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            minLength: 1
+          - type: 'null'
+          title: Description
+        quantity:
+          anyOf:
+          - type: integer
+            maximum: 1000000.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Quantity
+        item_category:
+          anyOf:
+          - type: string
+            enum:
+            - laptop
+            - desktop
+            - server
+            - switch
+            - router
+            - firewall
+            - storage
+            - peripheral
+            - mobile
+            - other
+            - software
+            - service
+          - type: 'null'
+          title: Item Category
+        specifications:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Specifications
+        manufacturer:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Manufacturer
+        model:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Model
+        unit:
+          anyOf:
+          - type: string
+            maxLength: 30
+          - type: 'null'
+          title: Unit
+        unit_price:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Unit Price
+        currency:
+          anyOf:
+          - type: string
+            pattern: ^[A-Z]{3}$
+          - type: 'null'
+          title: Currency
+        quantity_received:
+          anyOf:
+          - type: integer
+            maximum: 1000000.0
+            minimum: 0.0
+          - type: 'null'
+          title: Quantity Received
+        status:
+          anyOf:
+          - $ref: '#/components/schemas/ItemStatus'
+          - type: 'null'
+        remarks:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Remarks
+      additionalProperties: false
+      type: object
+      title: ItemUpdate
+    PersonOut:
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        name:
+          type: string
+          title: Name
+      type: object
+      required:
+      - user_id
+      - name
+      title: PersonOut
+    PoCreate:
+      properties:
+        po_number:
+          type: string
+          maxLength: 100
+          minLength: 1
+          pattern: ^[A-Za-z0-9][A-Za-z0-9 ._/\-]*$
+          title: Po Number
+        po_date:
+          type: string
+          format: date
+          title: Po Date
+        vendor_name:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Vendor Name
+        price:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Price
+        currency:
+          anyOf:
+          - type: string
+            pattern: ^[A-Z]{3}$
+          - type: 'null'
+          title: Currency
+        remarks:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Remarks
+        raised_by_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Raised By Id
+      additionalProperties: false
+      type: object
+      required:
+      - po_number
+      - po_date
+      - vendor_name
+      title: PoCreate
+    PoOut:
+      properties:
+        po_id:
+          type: string
+          format: uuid
+          title: Po Id
+        po_number:
+          type: string
+          title: Po Number
+        po_date:
+          type: string
+          format: date
+          title: Po Date
+        status:
+          type: string
+          title: Status
+        vendor_name:
+          type: string
+          title: Vendor Name
+        price:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Price
+        currency:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Currency
+        remarks:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remarks
+        raised_by_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Raised By Id
+        raised_by_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Raised By Name
+        converted_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Converted At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - po_id
+      - po_number
+      - po_date
+      - status
+      - vendor_name
+      - price
+      - currency
+      - remarks
+      - raised_by_id
+      - raised_by_name
+      - converted_at
+      - created_at
+      - updated_at
+      title: PoOut
+    PoUpdate:
+      properties:
+        po_number:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+            pattern: ^[A-Za-z0-9][A-Za-z0-9 ._/\-]*$
+          - type: 'null'
+          title: Po Number
+        po_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Po Date
+        vendor_name:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Vendor Name
+        price:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Price
+        currency:
+          anyOf:
+          - type: string
+            pattern: ^[A-Z]{3}$
+          - type: 'null'
+          title: Currency
+        remarks:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Remarks
+        raised_by_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Raised By Id
+      additionalProperties: false
+      type: object
+      title: PoUpdate
+    PrCreate:
+      properties:
+        subject:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Subject
+        pr_number:
+          type: string
+          maxLength: 100
+          minLength: 1
+          pattern: ^[A-Za-z0-9][A-Za-z0-9 ._/\-]*$
+          title: Pr Number
+        pr_date:
+          type: string
+          format: date
+          title: Pr Date
+        vendor_name:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Vendor Name
+        price:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Price
+        currency:
+          anyOf:
+          - type: string
+            pattern: ^[A-Z]{3}$
+          - type: 'null'
+          title: Currency
+        remarks:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Remarks
+        raised_by_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Raised By Id
+        items:
+          items:
+            $ref: '#/components/schemas/ItemIn'
+          type: array
+          maxItems: 500
+          title: Items
+        submit:
+          type: boolean
+          title: Submit
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - subject
+      - pr_number
+      - pr_date
+      title: PrCreate
+    PrDetail:
+      properties:
+        pr_id:
+          type: string
+          format: uuid
+          title: Pr Id
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        subject:
+          type: string
+          title: Subject
+        pr_number:
+          type: string
+          title: Pr Number
+        pr_date:
+          type: string
+          format: date
+          title: Pr Date
+        status:
+          type: string
+          title: Status
+        vendor_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Vendor Name
+        vendor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Vendor
+        price:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Price
+        currency:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Currency
+        items_total:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Items Total
+        remarks:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remarks
+        raised_by_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Raised By Id
+        raised_by_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Raised By Name
+        overall_status:
+          type: string
+          title: Overall Status
+        po:
+          anyOf:
+          - $ref: '#/components/schemas/PoOut'
+          - type: 'null'
+        items:
+          items:
+            $ref: '#/components/schemas/ItemOut'
+          type: array
+          title: Items
+        quote_files:
+          items:
+            $ref: '#/components/schemas/QuoteFileOut'
+          type: array
+          title: Quote Files
+        next_pr_statuses:
+          items:
+            type: string
+          type: array
+          title: Next Pr Statuses
+        next_po_statuses:
+          items:
+            type: string
+          type: array
+          title: Next Po Statuses
+        created_by:
+          type: string
+          format: uuid
+          title: Created By
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - pr_id
+      - tenant_id
+      - subject
+      - pr_number
+      - pr_date
+      - status
+      - vendor_name
+      - vendor
+      - price
+      - currency
+      - items_total
+      - remarks
+      - raised_by_id
+      - raised_by_name
+      - overall_status
+      - po
+      - items
+      - quote_files
+      - next_pr_statuses
+      - next_po_statuses
+      - created_by
+      - created_at
+      - updated_at
+      title: PrDetail
+    PrPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/PrSummary'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: PrPage
+    PrStatus:
       type: string
       enum:
       - draft
+      - submitted
+      - under_review
       - approved
       - rejected
-      - ordered
-      - received
       - cancelled
-      title: ProcurementStatus
+      title: PrStatus
+    PrSummary:
+      properties:
+        pr_id:
+          type: string
+          format: uuid
+          title: Pr Id
+        subject:
+          type: string
+          title: Subject
+        pr_number:
+          type: string
+          title: Pr Number
+        pr_date:
+          type: string
+          format: date
+          title: Pr Date
+        pr_status:
+          type: string
+          title: Pr Status
+        po_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Po Number
+        po_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Po Status
+        overall_status:
+          type: string
+          title: Overall Status
+        raised_by_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Raised By Name
+        po_raised_by_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Po Raised By Name
+      type: object
+      required:
+      - pr_id
+      - subject
+      - pr_number
+      - pr_date
+      - pr_status
+      - po_number
+      - po_status
+      - overall_status
+      - raised_by_name
+      - po_raised_by_name
+      title: PrSummary
+      description: 'Row of the main list: only the essentials (no prices).'
+    PrUpdate:
+      properties:
+        subject:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Subject
+        pr_number:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+            pattern: ^[A-Za-z0-9][A-Za-z0-9 ._/\-]*$
+          - type: 'null'
+          title: Pr Number
+        pr_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Pr Date
+        vendor_name:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Vendor Name
+        price:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Price
+        currency:
+          anyOf:
+          - type: string
+            pattern: ^[A-Z]{3}$
+          - type: 'null'
+          title: Currency
+        remarks:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Remarks
+        raised_by_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Raised By Id
+      additionalProperties: false
+      type: object
+      title: PrUpdate
     QuoteFileOut:
       properties:
         file_id:
@@ -467,210 +1690,13 @@ components:
       - size_bytes
       - uploaded_at
       title: QuoteFileOut
-    RecordCreate:
+    StatusChange:
       properties:
-        record_type:
-          $ref: '#/components/schemas/RecordType'
-        reference_number:
+        status:
           type: string
-          maxLength: 100
+          maxLength: 25
           minLength: 1
-          pattern: ^[A-Za-z0-9._/\-]+$
-          title: Reference Number
-        vendor_name:
-          type: string
-          maxLength: 255
-          minLength: 1
-          title: Vendor Name
-        currency:
-          type: string
-          pattern: ^[A-Z]{3}$
-          title: Currency
-          default: USD
-        status:
-          type: string
-          enum:
-          - draft
-          - approved
           title: Status
-          default: draft
-        notes:
-          anyOf:
-          - type: string
-            maxLength: 4000
-          - type: 'null'
-          title: Notes
-        line_items:
-          items:
-            $ref: '#/components/schemas/LineItemIn'
-          type: array
-          maxItems: 500
-          minItems: 1
-          title: Line Items
-      additionalProperties: false
-      type: object
-      required:
-      - record_type
-      - reference_number
-      - vendor_name
-      - line_items
-      title: RecordCreate
-    RecordPage:
-      properties:
-        items:
-          items:
-            $ref: '#/components/schemas/RecordResponse'
-          type: array
-          title: Items
-        total:
-          type: integer
-          title: Total
-        page:
-          type: integer
-          title: Page
-        limit:
-          type: integer
-          title: Limit
-        pages:
-          type: integer
-          title: Pages
-      type: object
-      required:
-      - items
-      - total
-      - page
-      - limit
-      - pages
-      title: RecordPage
-    RecordResponse:
-      properties:
-        pr_po_id:
-          type: string
-          format: uuid
-          title: Pr Po Id
-        tenant_id:
-          type: string
-          format: uuid
-          title: Tenant Id
-        record_type:
-          type: string
-          title: Record Type
-        reference_number:
-          type: string
-          title: Reference Number
-        vendor_name:
-          type: string
-          title: Vendor Name
-        total_amount:
-          type: string
-          title: Total Amount
-        currency:
-          type: string
-          title: Currency
-        status:
-          type: string
-          title: Status
-        notes:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Notes
-        line_items:
-          items:
-            $ref: '#/components/schemas/LineItemOut'
-          type: array
-          title: Line Items
-        quote_files:
-          items:
-            $ref: '#/components/schemas/QuoteFileOut'
-          type: array
-          title: Quote Files
-        status_history:
-          items:
-            additionalProperties: true
-            type: object
-          type: array
-          title: Status History
-        converted_at:
-          anyOf:
-          - type: string
-            format: date-time
-          - type: 'null'
-          title: Converted At
-        created_by:
-          type: string
-          format: uuid
-          title: Created By
-        created_at:
-          type: string
-          format: date-time
-          title: Created At
-        updated_at:
-          type: string
-          format: date-time
-          title: Updated At
-      type: object
-      required:
-      - pr_po_id
-      - tenant_id
-      - record_type
-      - reference_number
-      - vendor_name
-      - total_amount
-      - currency
-      - status
-      - notes
-      - line_items
-      - quote_files
-      - status_history
-      - converted_at
-      - created_by
-      - created_at
-      - updated_at
-      title: RecordResponse
-    RecordType:
-      type: string
-      enum:
-      - PR
-      - PO
-      title: RecordType
-    RecordUpdate:
-      properties:
-        vendor_name:
-          anyOf:
-          - type: string
-            maxLength: 255
-            minLength: 1
-          - type: 'null'
-          title: Vendor Name
-        currency:
-          anyOf:
-          - type: string
-            pattern: ^[A-Z]{3}$
-          - type: 'null'
-          title: Currency
-        notes:
-          anyOf:
-          - type: string
-            maxLength: 4000
-          - type: 'null'
-          title: Notes
-        line_items:
-          anyOf:
-          - items:
-              $ref: '#/components/schemas/LineItemIn'
-            type: array
-            maxItems: 500
-            minItems: 1
-          - type: 'null'
-          title: Line Items
-      additionalProperties: false
-      type: object
-      title: RecordUpdate
-    StatusUpdate:
-      properties:
-        status:
-          $ref: '#/components/schemas/ProcurementStatus'
         note:
           anyOf:
           - type: string
@@ -681,7 +1707,36 @@ components:
       type: object
       required:
       - status
-      title: StatusUpdate
+      title: StatusChange
+    StatusSummary:
+      properties:
+        pr:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Pr
+        po:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Po
+        open_prs:
+          type: integer
+          title: Open Prs
+        open_pos:
+          type: integer
+          title: Open Pos
+        completed_pos:
+          type: integer
+          title: Completed Pos
+      type: object
+      required:
+      - pr
+      - po
+      - open_prs
+      - open_pos
+      - completed_pos
+      title: StatusSummary
     ValidationError:
       properties:
         loc:

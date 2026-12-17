@@ -9,4 +9,5 @@ data:
   JWT_ALGORITHM: "HS256"
   SYSTEM_SERVICE_URL: "http://system-search-gateway:8007"
   INVENTORY_SERVICE_URL: "http://inventory-service:8002"
+  IDENTITY_SERVICE_URL: "http://identity-service:8001"
   MAX_UPLOAD_BYTES: "20971520"

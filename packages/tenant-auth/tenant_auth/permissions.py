@@ -20,7 +20,7 @@ PERMISSION_CATALOG: dict[str, tuple[str, ...]] = {
     "domain": ("read", "write", "delete"),
     "inventory": ("read",),
     "vault": ("read", "write", "delete", "reveal", "audit"),
-    "procurement": ("read", "write", "approve"),
+    "procurement": ("read", "write", "review", "approve"),
     "dashboard": ("read",),
     "tasks": ("read", "write"),
     "meetings": ("read", "write"),

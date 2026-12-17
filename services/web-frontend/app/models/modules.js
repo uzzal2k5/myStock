@@ -76,18 +76,11 @@ const MODULES = {
       { name: 'notes', type: 'textarea' },
     ],
   },
+  // Own screen (templates/procurement.ejs); path is the API collection under /api/v1/procurement.
   procurement: {
-    title: 'Procurement (PR/PO)', service: 'procurement', path: '/records', idField: 'pr_po_id', permission: 'procurement:read',
-    columns: ['reference_number', 'record_type', 'vendor_name', 'status', 'total_amount', 'currency'],
-    fields: [
-      { name: 'record_type', type: 'select', required: true, options: ['PR', 'PO'] },
-      { name: 'reference_number', type: 'text', required: true },
-      { name: 'vendor_name', type: 'text', required: true },
-      { name: 'currency', type: 'text' },
-      { name: 'notes', type: 'textarea' },
-      { name: 'line_items', type: 'json', required: true,
-        placeholder: '[{"item_category":"laptop","quantity":1,"unit_price":"1200.00"}]' },
-    ],
+    title: 'Procurement (PR/PO)', service: 'procurement', path: '/requisitions', idField: 'pr_id', permission: 'procurement:read',
+    columns: ['subject', 'pr_number', 'pr_date', 'po_number', 'po_status'],
+    fields: [],
   },
   tasks: {
     title: 'Tasks', service: 'operations', path: '/tasks', idField: 'task_id', permission: 'tasks:read',
