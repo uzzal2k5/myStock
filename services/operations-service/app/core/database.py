@@ -6,7 +6,11 @@ from contextlib import AsyncExitStack
 from tenant_db import Database
 
 from app.services.repositories.interfaces import OperationsUnitOfWork
-from app.services.repositories.postgres_operations_repositories import PostgresMeetingRepository, PostgresTaskRepository
+from app.services.repositories.postgres_operations_repositories import (
+    PostgresMeetingRepository,
+    PostgresTaskHistoryRepository,
+    PostgresTaskRepository,
+)
 
 
 class SqlOperationsUnitOfWork(OperationsUnitOfWork):
@@ -17,6 +21,7 @@ class SqlOperationsUnitOfWork(OperationsUnitOfWork):
     async def __aenter__(self) -> "SqlOperationsUnitOfWork":
         s = await self._stack.enter_async_context(self.db.tenant_session(self.tenant_id))
         self.tasks = PostgresTaskRepository(s, self.tenant_id)
+        self.history = PostgresTaskHistoryRepository(s, self.tenant_id)
         self.meetings = PostgresMeetingRepository(s, self.tenant_id)
         return self
 

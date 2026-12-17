@@ -8,6 +8,9 @@
       <option value="">—</option>
       <% for (const [value, text] of field.options) { %><option value="<%= value %>"><%= text %></option><% } %>
     </select>
+  <% } else if (field.type === 'textarea') { %>
+    <textarea id="<%= id %>" name="<%= field.key %>" data-kind="<%= field.secret ? 'secret' : 'text' %>" rows="4" spellcheck="false"
+      <% if (field.placeholder) { %>placeholder="<%= field.placeholder %>"<% } %> <%= readonly ? 'readonly' : '' %>></textarea>
   <% } else if (field.type === 'role') { %>
     <select id="<%= id %>" name="<%= field.key %>" data-kind="text" data-role-select <%= readonly ? 'disabled' : '' %>>
       <option value="">—</option>

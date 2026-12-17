@@ -69,7 +69,7 @@ def sso_complete_uc(request: Request) -> CompleteSsoLogin:
 
 def users_uc(request: Request) -> UserAdministration:
     c = container(request)
-    return UserAdministration(uow_factory(c.db), c.hasher, c.sessions, c.publisher)
+    return UserAdministration(uow_factory(c.db), c.hasher, c.sessions, c.publisher, c.settings_reader)
 
 
 def roles_uc(request: Request) -> RoleAdministration:

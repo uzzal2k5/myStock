@@ -260,3 +260,26 @@ async def test_last_local_admin_cannot_be_removed(client, env):
     resp = await client.patch(f"{API}/users/{admin_id}", headers=headers, json={"tenant_role": "tenant_user"})
     assert resp.status_code == 200, resp.text
     assert uuid.UUID(admin_id)
+
+
+async def test_local_users_cannot_be_added_while_a_directory_is_enabled(client, env):
+    tenant = await onboard(client)
+    tid = tenant["tenant_id"]
+    headers = await admin_headers(client, tenant)
+    env.config.set(tid, "auth_ldap", {**AD_FORM, "enabled": "true"})
+    blocked = await client.post(f"{API}/users", headers={**headers, "X-Forwarded-For": "192.0.2.44"}, json={
+        "email": "local@acme.com", "auth_provider": "local", "password": "UserPassword#2026"})
+    assert blocked.status_code == 409 and "LDAP" in blocked.json()["detail"]
+    sso_user = await client.post(f"{API}/users", headers=headers, json={"email": "pre@acme.com",
+                                                                       "auth_provider": "sso"})
+    assert sso_user.status_code == 201
+    entry = (await _audit(client, headers, action="user.created"))[0]
+    assert entry["details"]["email"] == "pre@acme.com"
+    assert entry["user_agent"] and entry["correlation_id"]
+    env.config.set(tid, "auth_ldap", {})
+    env.config.set(tid, "auth_sso", {**SSO_FORM, "enabled": "true"})  # SSO alone keeps local users
+    allowed = await client.post(f"{API}/users", headers={**headers, "X-Forwarded-For": "192.0.2.44"}, json={
+        "email": "local@acme.com", "auth_provider": "local", "password": "UserPassword#2026"})
+    assert allowed.status_code == 201
+    entry = (await _audit(client, headers, action="user.created"))[0]
+    assert entry["details"]["email"] == "local@acme.com" and entry["source_ip"] == "192.0.2.44"

@@ -7,6 +7,14 @@ import uuid
 
 import httpx
 from common_errors import BadRequestError, UpstreamServiceError
+from platform_logger import request_context
+
+
+def _source_headers() -> dict[str, str]:
+    """Pass the browser's IP, user agent and correlation ID on, so the gateway's audit entry shows them."""
+    ctx = request_context()
+    names = {"source_ip": "X-Forwarded-For", "user_agent": "User-Agent", "correlation_id": "X-Correlation-ID"}
+    return {header: ctx[key] for key, header in names.items() if ctx[key]}
 
 
 class HttpSettingsWriter:
@@ -21,7 +29,7 @@ class HttpSettingsWriter:
         try:
             resp = await client.put(
                 f"{self.base}/internal/v1/settings/{category}",
-                headers={"X-Internal-Token": self.token, "X-Tenant-ID": str(tenant_id)},
+                headers={"X-Internal-Token": self.token, "X-Tenant-ID": str(tenant_id), **_source_headers()},
                 json={"values": values, "remove": remove, "actor_id": str(actor_id), "actor_email": actor_email})
         except httpx.HTTPError as exc:
             raise UpstreamServiceError("System settings service unreachable") from exc

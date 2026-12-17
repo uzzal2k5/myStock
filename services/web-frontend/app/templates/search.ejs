@@ -1,8 +1,18 @@
 <%- include('partials/header', { title: 'Search' }) %>
-<h1>Search</h1>
-<form action="/search" method="get" class="toolbar">
-  <input type="search" name="q" value="<%= q %>" required minlength="2" aria-label="Search">
-  <button type="submit">Search</button>
-</form>
-<ul id="search-results" class="results" data-q="<%= q %>"></ul>
+<div class="page-head">
+  <h1>Search</h1>
+  <p class="muted small">Find assets, licences, procurement records, emails and tasks across the organisation.</p>
+</div>
+<section class="card split-list" aria-labelledby="search-title">
+  <div class="list-head">
+    <h2 id="search-title">Results<% if (q) { %> for “<%= q %>”<% } %></h2>
+    <form action="/search" method="get" class="list-tools" role="search">
+      <label class="vault-search"><span class="sr-only">Search</span><%- icon('search') %>
+        <input type="search" name="q" value="<%= q %>" required minlength="2" maxlength="200" placeholder="Search…">
+      </label>
+      <button type="submit" class="primary small">Search</button>
+    </form>
+  </div>
+  <ul id="search-results" class="results" data-q="<%= q %>"></ul>
+</section>
 <%- include('partials/footer') %>

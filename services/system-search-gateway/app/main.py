@@ -21,6 +21,7 @@ from app.core.dependencies import Container
 from app.routes.system_routes import internal_router, router
 from app.core.settings import Settings, get_settings
 from app.services.clients.elasticsearch_index import ElasticsearchSearchIndex
+from app.services.clients.meeting_connectors import MeetingConnectors
 from app.core.database import uow_factory
 from app.services.messaging.settings_event_publisher import RedisSettingsEvents
 
@@ -59,7 +60,12 @@ def create_app(settings: Settings | None = None, *, redis: Redis | None = None, 
                                            internal_token=settings.internal_service_token)
         app.state.container = Container(
             db=db, cipher=cipher, config=DynamicConfigManager(r, cipher, loader=db_loader),
-            events=RedisSettingsEvents(EventPublisher(r, settings.service_name)), index=index)
+            events=RedisSettingsEvents(EventPublisher(r, settings.service_name)), index=index,
+            connectors=overrides.get("connectors") or MeetingConnectors(
+                {"microsoft_login": settings.microsoft_login_url, "google_token": settings.google_token_url,
+                 "zoom_oauth": settings.zoom_oauth_url, "slack_api": settings.slack_api_url},
+                settings.integration_test_timeout_seconds,
+                allow_private_hosts=settings.integration_allow_private_hosts))
         app.state.db, app.state.redis = db, r
         yield
         await db.dispose()

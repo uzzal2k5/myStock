@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends
-from tenant_auth import require_permission
+from tenant_auth import require_permission, require_tenant_admin
 
 from app.routes import operations_controllers as c
 from app.schemas.operations_dtos import (
@@ -7,6 +7,8 @@ from app.schemas.operations_dtos import (
     MeetingPage,
     MeetingResponse,
     SyncTasksResponse,
+    TaskAuditPage,
+    TaskHistoryList,
     TaskPage,
     TaskResponse,
 )
@@ -27,6 +29,12 @@ router.add_api_route("/tasks/{task_id}", c.get_task, methods=["GET"], response_m
                      dependencies=perm("tasks", "read"))
 router.add_api_route("/tasks/{task_id}", c.update_task, methods=["PATCH"], response_model=TaskResponse,
                      dependencies=perm("tasks", "write"))
+# Status changes and comments, newest first (written by create/update; never edited).
+router.add_api_route("/tasks/{task_id}/history", c.task_history, methods=["GET"], response_model=TaskHistoryList,
+                     dependencies=perm("tasks", "read"))
+# Every task event in the tenant, for Settings → Audit log (Tenant Administrators only).
+router.add_api_route("/audit", c.task_audit, methods=["GET"], response_model=TaskAuditPage,
+                     dependencies=[Depends(require_tenant_admin())])
 router.add_api_route("/meetings", c.list_meetings, methods=["GET"], response_model=MeetingPage,
                      dependencies=perm("meetings", "read"))
 router.add_api_route("/meetings", c.create_meeting, methods=["POST"], status_code=201, response_model=MeetingResponse,

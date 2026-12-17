@@ -7,6 +7,7 @@ const HARDWARE_CATEGORIES = ['laptop', 'desktop', 'server', 'switch', 'router', 
 const HARDWARE_STATUSES = ['in_stock', 'assigned', 'in_repair', 'retired', 'disposed'];
 const TASK_STATUSES = ['open', 'in_progress', 'blocked', 'done', 'cancelled'];
 const TASK_PRIORITIES = ['low', 'medium', 'high', 'critical'];
+const MEETING_PLATFORMS = ['in_person', 'teams', 'google_meet', 'zoom', 'slack', 'other'];
 
 // Every list module shares one screen (templates/module.ejs): a collapsible "Add new" panel on the
 // left, the records list on the right, and a details dialog with Update and Delete.
@@ -124,9 +125,11 @@ const MODULES = {
   tasks: {
     title: 'Tasks', service: 'operations', path: '/tasks', idField: 'task_id', permission: 'tasks:read',
     singular: 'task', addTitle: 'Add new task', listTitle: 'Tasks',
-    description: 'Work items for the team. Assign a task to notify the person, and move it through open, in progress and done.',
+    description: 'Work items for the team. Assign a task to notify the person, and move it through open, in progress and done. Every status change and comment is kept in the task history.',
     search: 'Search tasks…',
     deletable: false,
+    // Details dialog lists GET <api>/<id>/history (status changes and comments).
+    history: true,
     columns: ['title', 'priority', 'status', 'assigned_to', 'due_date'],
     chips: { name: 'status', options: TASK_STATUSES },
     filters: [{ name: 'priority', label: 'All priorities', options: TASK_PRIORITIES }],
@@ -135,6 +138,9 @@ const MODULES = {
       { name: 'description', type: 'textarea' },
       { name: 'priority', type: 'select', options: TASK_PRIORITIES },
       { name: 'status', type: 'select', options: TASK_STATUSES, editOnly: true },
+      // transient: sent with the update and kept in the history, never stored on the task or shown as a field
+      { name: 'comment', label: 'Comment', type: 'textarea', editOnly: true, transient: true, wide: true, maxlength: 4000,
+        placeholder: 'What changed and why? Saved in the task history.' },
       { name: 'due_date', type: 'datetime-local' },
       { name: 'assigned_to', label: 'Assigned to', type: 'person', wide: true },
     ],
@@ -142,15 +148,20 @@ const MODULES = {
   meetings: {
     title: 'Meetings', service: 'operations', path: '/meetings', idField: 'meeting_id', permission: 'meetings:read',
     singular: 'meeting', addTitle: 'Add new meeting', listTitle: 'Meetings',
-    description: 'Meetings with their agenda and location.',
+    description: 'Meetings with their agenda, location and online meeting link (Teams, Google Meet, Zoom or Slack).',
     search: 'Search meetings…',
     deletable: false,
-    columns: ['title', 'scheduled_at', 'duration_minutes', 'location'],
-    optional: ['duration_minutes'],
+    columns: ['title', 'scheduled_at', 'duration_minutes', 'platform', 'location'],
+    optional: ['duration_minutes', 'location'],
+    filters: [],
     fields: [
       { name: 'title', type: 'text', required: true, wide: true },
       { name: 'scheduled_at', type: 'datetime-local', required: true },
       { name: 'duration_minutes', label: 'Duration (minutes)', type: 'number', min: 1 },
+      // Online meeting service (connected under Settings → Meeting clients) and its join link.
+      { name: 'platform', label: 'Meeting service', type: 'select', options: ['', ...MEETING_PLATFORMS],
+        labels: { in_person: 'In person', teams: 'Microsoft Teams', google_meet: 'Google Meet', zoom: 'Zoom', slack: 'Slack huddle', other: 'Other' } },
+      { name: 'join_url', label: 'Join link', type: 'url', wide: true, placeholder: 'Teams, Meet, Zoom or Slack huddle link (https)' },
       { name: 'location', type: 'text', wide: true },
       { name: 'agenda', type: 'textarea' },
     ],

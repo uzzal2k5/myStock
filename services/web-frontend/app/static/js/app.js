@@ -129,7 +129,8 @@
   };
   const PILL_COL = /(^|_)(status|priority)$/;
   const DUE_COLS = new Set(['expiry_date', 'warranty_expiry', 'due_date']);
-  const WORDS = { ssl_tls: 'SSL/TLS', ip_address: 'IP address', os_name: 'OS name', vcpu: 'vCPU', ram_gb: 'RAM (GB)', storage_gb: 'Storage (GB)' };
+  const WORDS = { ssl_tls: 'SSL/TLS', ip_address: 'IP address', os_name: 'OS name', vcpu: 'vCPU', ram_gb: 'RAM (GB)', storage_gb: 'Storage (GB)',
+    teams: 'Microsoft Teams', google_meet: 'Google Meet', zoom: 'Zoom', slack: 'Slack', in_person: 'In person', join_url: 'Join link' };
   const words = (v) => WORDS[v] || String(v).replace(/_/g, ' ');
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -239,7 +240,7 @@
         td.append(span);
         return td;
       }
-      td.textContent = c === 'category' ? words(raw) : niceValue(raw);
+      td.textContent = c === 'category' || c === 'platform' ? words(raw) : niceValue(raw);
       if (DUE_COLS.has(c) && !['done', 'cancelled'].includes(item.status)) {
         const days = daysUntil(raw);
         if (days !== null && days < 0) td.classList.add('due-bad');
@@ -384,7 +385,7 @@
       document.getElementById('rd-title').textContent = niceValue(title) || singular;
       const dl = document.getElementById('rd-fields');
       dl.replaceChildren();
-      const names = [...fields.map((f) => f.name), ...columns.filter((c) => !fieldBy[c])];
+      const names = [...fields.filter((f) => !f.transient).map((f) => f.name), ...columns.filter((c) => !fieldBy[c])];
       for (const name of names) {
         const f = fieldBy[name] || { name };
         let text;
@@ -394,6 +395,11 @@
         else text = niceValue(item[name]);
         dl.append(el('dt', f.label || cap(words(name))));
         const dd = el('dd');
+        if (f.type === 'url' && /^https:\/\//.test(text)) {
+          dd.append(el('a', text, { href: text, target: '_blank', rel: 'noopener noreferrer', class: 'vd-value' }));
+          dl.append(dd);
+          continue;
+        }
         dd.append(el('span', text || '—', { class: `vd-value${text ? '' : ' is-empty'}${f.type === 'textarea' ? ' notes' : ''}` }));
         dl.append(dd);
       }
@@ -406,6 +412,43 @@
       if (editForm) editForm.hidden = true;
       document.getElementById('rd-confirm').hidden = true;
       showError('rd-error');
+      if (root.dataset.history === 'true') loadHistory(item);
+    }
+
+    // ---- status history and comments (tasks) ----
+    async function loadHistory(item) {
+      const list = document.getElementById('rd-history');
+      const empty = document.getElementById('rd-history-empty');
+      if (!list) return;
+      list.replaceChildren(el('li', 'Loading…', { class: 'muted' }));
+      try {
+        const data = await api(`${api0}/${encodeURIComponent(item[idField])}/history`);
+        if (current !== item) return;
+        list.replaceChildren();
+        for (const e of data.items) list.append(historyEntry(e));
+        empty.hidden = data.items.length > 0;
+      } catch (err) {
+        list.replaceChildren(el('li', err.message, { class: 'error' }));
+      }
+    }
+    function pill(value) { return el('span', words(value), { class: `status-pill ${TONES[value] || 'muted'}` }); }
+    function historyEntry(e) {
+      const li = el('li', null, { class: `h-${e.action}` });
+      const head = el('div', null, { class: 'h-head' });
+      if (e.action === 'created') head.append(el('strong', 'Created'), document.createTextNode(' as '), pill(e.to_status));
+      else if (e.action === 'status_changed') head.append(pill(e.from_status), el('span', '→', { class: 'h-arrow', 'aria-label': 'changed to' }), pill(e.to_status));
+      else head.append(el('strong', e.action === 'commented' ? 'Comment' : 'Updated'));
+      li.append(head);
+      const other = Object.entries(e.changes || {}).filter(([k]) => e.action !== 'created' && k !== 'status');
+      if (other.length) {
+        li.append(el('div', other.map(([k, c]) => {
+          const show = (v) => (k === 'assigned_to' ? (personName(v) || 'nobody') : (niceValue(v) || '—'));
+          return `${cap(words(k))}: ${show(c.from)} → ${show(c.to)}`;
+        }).join(' · '), { class: 'h-changes muted small' }));
+      }
+      if (e.comment) li.append(el('blockquote', e.comment, { class: 'h-comment' }));
+      li.append(el('div', `${e.actor_email || 'system'} · ${niceValue(e.created_at)}`, { class: 'h-meta muted small' }));
+      return li;
     }
     function openRecord(item) {
       if (!dialog) return;
@@ -422,7 +465,7 @@
             const input = editForm.elements[f.name];
             if (!input) continue;
             if (f.type === 'checkbox') input.checked = Boolean(current[f.name]);
-            else if (f.type === 'password') input.value = '';
+            else if (f.type === 'password' || f.transient) input.value = '';
             else if (f.type === 'person') await fillPeople(input, current[f.name] || '');
             else if (f.type === 'os-select') setOsValue(input.closest('[data-os-picker]'), current[f.name] || '');
             else input.value = formValue(f, current[f.name]);
@@ -443,7 +486,7 @@
               const input = editForm.elements[f.name];
               if (!input || f.fixed) continue;
               const value = inputValue(input);
-              if (f.type === 'password') { if (value) payload[f.name] = value; continue; }
+              if (f.type === 'password' || f.transient) { if (value) payload[f.name] = value; continue; }
               if (value === formValue(f, current[f.name])) continue;
               payload[f.name] = typeof value === 'boolean' ? value : (value === '' ? null : typed(f.type, value));
             }
@@ -568,42 +611,6 @@
     }
   }
 
-  // ---- Mailbox ----
-  function initMailbox() {
-    const table = document.getElementById('mail-list');
-    if (!table) return;
-    const status = document.getElementById('mail-status');
-    async function load() {
-      const data = await api(`${table.dataset.endpoint}?limit=50`);
-      const body = table.querySelector('tbody');
-      body.replaceChildren();
-      for (const m of data.items) {
-        const tr = el('tr');
-        tr.append(el('td', m.direction), el('td', m.sender), el('td', m.subject),
-          el('td', new Date(m.sent_received_at).toLocaleString()));
-        body.append(tr);
-      }
-    }
-    document.getElementById('sync-inbox').addEventListener('click', async () => {
-      status.textContent = 'Syncing…';
-      try {
-        const result = await api('/api/v1/communications/emails/sync-inbox', { method: 'POST' });
-        status.textContent = `Fetched ${result.fetched}, stored ${result.stored}`;
-        load();
-      } catch (err) { status.textContent = err.message; }
-    });
-    document.getElementById('compose-form').addEventListener('submit', async (event) => {
-      event.preventDefault();
-      showError('compose-error');
-      try {
-        await api('/api/v1/communications/emails/send', { method: 'POST', body: new FormData(event.target) });
-        event.target.reset();
-        load();
-      } catch (err) { showError('compose-error', err.message); }
-    });
-    load().catch((err) => { status.textContent = err.message; });
-  }
-
   // ---- Search ----
   async function initSearch() {
     const list = document.getElementById('search-results');
@@ -635,7 +642,8 @@
       body.replaceChildren();
       // AD, LDAP, SSO and SMTP have their own forms above; this table lists everything else.
       const formCategories = new Set(['auth_ad', 'auth_ldap', 'auth_sso', 'smtp']);
-      for (const s of data.items.filter((item) => !formCategories.has(item.category))) {
+      const own = (c) => formCategories.has(c) || c.startsWith('meeting_');
+      for (const s of data.items.filter((item) => !own(item.category))) {
         const tr = el('tr');
         tr.append(el('td', s.category), el('td', s.config_key), el('td', s.config_value), el('td', s.is_secret ? 'yes' : ''));
         body.append(tr);
@@ -679,7 +687,6 @@
     initSplitPanels();
     initModule();
     initVmDetail();
-    initMailbox();
     initSearch();
     initSettings();
   });

@@ -101,7 +101,8 @@ def _actor(ctx: AuthContext) -> Actor:
 def _audit_dto(e: AdminAuditEntry) -> AuditEntryResponse:
     return AuditEntryResponse(audit_id=e.audit_id, action=e.action, target_type=e.target_type,
                               target_id=e.target_id, actor_id=e.actor_id, actor_email=e.actor_email,
-                              details=e.details, created_at=e.created_at)
+                              details=e.details, source_ip=e.source_ip, user_agent=e.user_agent,
+                              correlation_id=e.correlation_id, created_at=e.created_at)
 
 
 def _pages(total: int, limit: int) -> int:

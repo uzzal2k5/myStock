@@ -1,54 +1,120 @@
 <%- include('partials/header', { title: 'Users & roles', active: 'users', scripts: [asset('js/tenant-admin.js')] }) %>
-<h1>Users &amp; roles</h1>
-<p class="muted">Every user is either a <strong>Tenant Administrator</strong>, who manages the organisation's sign-in, SMTP and
-  other tenant-wide settings and can do everything else, or a <strong>Tenant User</strong>, who gets the permissions of the role
-  assigned to them. <% if (!isTenantAdmin) { %>Only a Tenant Administrator can change who is an administrator.<% } %></p>
-
-<div id="users" data-api="/api/v1/identity/users" data-roles-api="/api/v1/identity/roles"
-     data-can-write="<%= canWrite %>" data-is-admin="<%= isTenantAdmin %>" data-self="<%= auth.userId %>">
-  <div class="toolbar">
-    <label class="inline">Show
-      <select data-filter="tenant_role">
-        <option value="">everyone</option>
-        <option value="tenant_admin">Tenant Administrators</option>
-        <option value="tenant_user">Tenant Users</option>
-      </select>
-    </label>
-    <button type="button" data-action="prev">‹ Prev</button>
-    <span data-page-info></span>
-    <button type="button" data-action="next">Next ›</button>
-  </div>
-  <table class="grid">
-    <thead><tr><th>Email</th><th>Name</th><th>Signs in with</th><th>Access</th><th>Role (Tenant Users)</th><th>Active</th></tr></thead>
-    <tbody></tbody>
-  </table>
-  <p class="muted" role="status" data-status></p>
-  <p class="error" role="alert" hidden data-error></p>
+<% for (const name of ['close', 'user']) { %><template id="icon-<%= name %>"><%- icon(name) %></template><% } %>
+<div class="page-head">
+  <h1>Users &amp; roles</h1>
+  <p class="muted small">Every user is either a <strong>Tenant Administrator</strong>, who manages the organisation's sign-in, SMTP,
+    meeting clients and other tenant-wide settings and can do everything else, or a <strong>Tenant User</strong>, who gets the
+    permissions of the role assigned to them. Only Tenant Administrators add users<% if (!isTenantAdmin) { %> or change who is an administrator<% } %>.</p>
 </div>
 
-<% if (canWrite) { %>
-<section class="card">
-  <h2>Add a user</h2>
-  <form id="user-create-form">
-    <div class="form-grid">
-      <div><label>Email * <input name="email" type="email" required autocomplete="off"></label></div>
-      <div><label>Full name <input name="full_name" maxlength="255" autocomplete="off"></label></div>
-      <div><label>Signs in with
-        <select name="auth_provider">
-          <option value="local">Local password</option><option value="ad">Microsoft AD</option>
-          <option value="ldap">LDAP</option><option value="sso">SSO</option>
-        </select></label></div>
-      <div><label>Password (local users) <input name="password" type="password" autocomplete="new-password"></label></div>
-      <div><label>Access
-        <select name="tenant_role">
-          <option value="tenant_user">Tenant User</option>
-          <% if (isTenantAdmin) { %><option value="tenant_admin">Tenant Administrator</option><% } %>
-        </select></label></div>
-      <div><label>Role <select name="role_id" data-role-select><option value="">—</option></select></label></div>
+<%# Standard split layout: collapsible "Add new user" (Tenant Administrators only) left, registered users right. %>
+<div id="users" class="split<%= isTenantAdmin ? ' collapsed' : ' list-only' %>" data-split
+     data-api="/api/v1/identity/users" data-roles-api="/api/v1/identity/roles" data-signin-api="/api/v1/identity/sign-in"
+     data-can-write="<%= canWrite %>" data-is-admin="<%= isTenantAdmin %>" data-self="<%= auth.userId %>">
+  <% if (isTenantAdmin) { %>
+  <%- include('partials/split-add-start', { id: 'user-add', title: 'Add new user' }) %>
+    <div class="notice" data-directory-note hidden>
+      <%- icon('lock') %>
+      <p><strong data-directory-name>Directory</strong> sign-in is enabled, so local user creation is turned off.
+        People get their accounts from the directory's group rules when they first sign in.
+        To add local users again, turn the directory off in <a href="/settings/sign-in">Sign-in configuration</a>.</p>
     </div>
-    <button type="submit" class="primary">Add user</button>
+    <form id="user-create-form" class="vault-form form-2col" autocomplete="off" novalidate>
+      <label class="wide"><span class="lbl">Email <span class="req">*</span></span>
+        <input name="email" type="email" required maxlength="254" autocomplete="off" placeholder="name@example.com"></label>
+      <label class="wide"><span class="lbl">Full name</span><input name="full_name" maxlength="255" autocomplete="off"></label>
+      <label><span class="lbl">Signs in with</span>
+        <select name="auth_provider" data-provider>
+          <option value="local">Portal password (local)</option><option value="ad">Microsoft AD</option>
+          <option value="ldap">LDAP</option><option value="sso">Single sign-on</option>
+        </select></label>
+      <label data-password-field><span class="lbl">Password <span class="req">*</span></span>
+        <input name="password" type="password" autocomplete="new-password" maxlength="256"></label>
+      <label><span class="lbl">Access</span>
+        <select name="tenant_role" data-tenant-role>
+          <option value="tenant_user">Tenant User</option>
+          <option value="tenant_admin">Tenant Administrator</option>
+        </select></label>
+      <label data-role-field><span class="lbl">Role</span><select name="role_id" data-role-select><option value="">—</option></select></label>
+      <p class="muted small wide" data-password-help>At least 12 characters with upper and lower case letters, a digit and a symbol.</p>
+      <div class="vault-actions wide">
+        <button type="submit" class="primary">Save user</button>
+        <button type="reset" class="link">Clear</button>
+        <span class="muted small" role="status" data-status></span>
+      </div>
+      <p class="error wide" role="alert" hidden data-error></p>
+    </form>
+  <%- include('partials/split-add-end') %>
+  <% } %>
+
+  <section class="card split-list" aria-labelledby="users-title">
+    <div class="list-head">
+      <h2 id="users-title">Registered users <span class="count" data-count></span></h2>
+      <div class="list-tools">
+        <label class="vault-search"><span class="sr-only">Search users</span><%- icon('search') %>
+          <input type="search" data-q placeholder="Search email or name…" maxlength="100">
+        </label>
+        <label class="sr-only" for="users-role">Access</label>
+        <select id="users-role" class="mini" data-filter="tenant_role">
+          <option value="">All access levels</option>
+          <option value="tenant_admin">Tenant Administrators</option>
+          <option value="tenant_user">Tenant Users</option>
+        </select>
+        <label class="sr-only" for="users-provider">Sign-in</label>
+        <select id="users-provider" class="mini" data-filter="auth_provider">
+          <option value="">All sign-in methods</option>
+          <option value="local">Portal password</option><option value="ad">AD</option>
+          <option value="ldap">LDAP</option><option value="sso">SSO</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="list-table">
+        <thead><tr><th>User</th><th>Signs in with</th><th>Access</th><th class="col-opt">Role</th><th>Status</th><th class="act"><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="muted list-empty" data-empty hidden>No users match these filters.</p>
+    <div class="list-pager">
+      <button type="button" class="link" data-action="prev">‹ Prev</button>
+      <span class="muted small" data-page-info></span>
+      <button type="button" class="link" data-action="next">Next ›</button>
+    </div>
+    <p class="muted small" role="status" data-status></p>
     <p class="error" role="alert" hidden data-error></p>
+  </section>
+</div>
+
+<!-- User details: view, and (with users:write) update access, role, status, name or password -->
+<dialog id="user-dialog" class="vault-dialog" aria-labelledby="ud-title">
+  <form method="dialog" class="vd-head">
+    <h2 id="ud-title"></h2>
+    <button type="submit" class="icon-btn" aria-label="Close" title="Close"><%- icon('close') %></button>
   </form>
-</section>
-<% } %>
+  <div data-view>
+    <dl class="vd-fields" data-fields></dl>
+    <div class="vault-actions">
+      <% if (canWrite) { %><button type="button" class="primary" data-edit>Update</button><% } %>
+    </div>
+  </div>
+  <% if (canWrite) { %>
+  <form class="vault-form form-2col" data-edit-form autocomplete="off" novalidate hidden>
+    <label class="wide"><span class="lbl">Full name</span><input name="full_name" maxlength="255"></label>
+    <label><span class="lbl">Access</span>
+      <select name="tenant_role" <%= isTenantAdmin ? '' : 'disabled' %>>
+        <option value="tenant_user">Tenant User</option><option value="tenant_admin">Tenant Administrator</option>
+      </select></label>
+    <label><span class="lbl">Role (Tenant Users)</span><select name="role_id" data-role-select><option value="">—</option></select></label>
+    <label class="check wide"><input type="checkbox" name="is_active"> Active (can sign in)</label>
+    <label class="wide" data-reset-password><span class="lbl">New password</span>
+      <input name="password" type="password" autocomplete="new-password" maxlength="256" placeholder="Leave blank to keep the current password"></label>
+    <div class="vault-actions wide">
+      <button type="submit" class="primary">Save changes</button>
+      <button type="button" class="link" data-cancel>Cancel</button>
+    </div>
+  </form>
+  <% } %>
+  <p class="error" role="alert" hidden data-dialog-error></p>
+</dialog>
+<div class="toast" role="status" aria-live="polite" hidden></div>
 <%- include('partials/footer') %>

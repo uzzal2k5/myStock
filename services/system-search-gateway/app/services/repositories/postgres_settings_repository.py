@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 from typing import Any
 
+from platform_logger import request_context
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -54,7 +55,8 @@ class PostgresSettingsRepository(SettingsRepository):
         return [_entity(r) for r in rows]
 
 
-_AUDIT_FIELDS = ("tenant_id", "audit_id", "actor_id", "actor_email", "action", "category", "changes", "created_at")
+_AUDIT_FIELDS = ("tenant_id", "audit_id", "actor_id", "actor_email", "action", "category", "changes", "created_at",
+                 "source_ip", "user_agent", "correlation_id")
 
 
 class PostgresConfigAuditRepository(ConfigAuditRepository):
@@ -62,7 +64,10 @@ class PostgresConfigAuditRepository(ConfigAuditRepository):
         self.s, self.t = session, tenant_id
 
     async def append(self, entry: ConfigAuditEntry) -> None:
-        self.s.add(A(**{f: getattr(entry, f) for f in _AUDIT_FIELDS}))
+        row = {f: getattr(entry, f) for f in _AUDIT_FIELDS}
+        for key, value in request_context().items():
+            row[key] = row[key] or value
+        self.s.add(A(**row))
         await self.s.flush()
 
     async def list(self, offset: int, limit: int, filters: dict[str, Any]) -> tuple[list[ConfigAuditEntry], int]:

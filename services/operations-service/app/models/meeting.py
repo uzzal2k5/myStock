@@ -53,6 +53,8 @@ class Meeting:
     agenda: str | None = None
     notes: str | None = None
     action_items: list[ActionItem] = field(default_factory=list)
+    platform: str | None = None  # in_person | teams | google_meet | zoom | slack | other
+    join_url: str | None = None
     meeting_id: uuid.UUID = field(default_factory=uuid.uuid4)
     created_at: datetime = field(default_factory=_now)
     updated_at: datetime = field(default_factory=_now)

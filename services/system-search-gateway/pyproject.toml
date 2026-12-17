@@ -16,6 +16,8 @@ dependencies = [
     "asyncpg>=0.29",
     "redis>=5.0",
     "elasticsearch[async]>=8.13,<9",
+    "httpx>=0.27",
+    "pyjwt[crypto]>=2.8",
     # shared platform packages (installed from ../../packages)
     "platform-common-errors",
     "platform-logger",

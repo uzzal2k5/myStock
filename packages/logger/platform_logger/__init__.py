@@ -13,6 +13,10 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 correlation_id_var: ContextVar[str | None] = ContextVar("correlation_id", default=None)
 tenant_id_var: ContextVar[str | None] = ContextVar("tenant_id", default=None)
+# Where the current request came from, for audit records: the browser's IP (the web frontend sets
+# X-Forwarded-For to the address it saw) and its User-Agent.
+client_ip_var: ContextVar[str | None] = ContextVar("client_ip", default=None)
+user_agent_var: ContextVar[str | None] = ContextVar("user_agent", default=None)
 
 _REDACT_KEYS = {"password", "secret", "token", "authorization", "config_value", "license_key"}
 _STD_ATTRS = set(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {"message", "asctime"}
@@ -55,6 +59,20 @@ def get_logger(name: str) -> logging.Logger:
     return logging.getLogger(name)
 
 
+def request_context() -> dict[str, str | None]:
+    """Source of the current request (IP, user agent, correlation ID) for audit entries."""
+    return {"source_ip": client_ip_var.get(), "user_agent": user_agent_var.get(),
+            "correlation_id": correlation_id_var.get()}
+
+
+def _client_ip(scope: Scope, headers: dict[bytes, bytes]) -> str | None:
+    forwarded = headers.get(b"x-forwarded-for", b"").decode("latin-1").split(",")[0].strip()
+    if forwarded:
+        return forwarded[:64]
+    client = scope.get("client")
+    return str(client[0])[:64] if client else None
+
+
 class CorrelationIdMiddleware:
     """Pure ASGI middleware: reads/creates X-Correlation-ID and echoes it in the response."""
 
@@ -73,6 +91,9 @@ class CorrelationIdMiddleware:
         token = correlation_id_var.set(cid)
         tenant = headers.get(b"x-tenant-id", b"").decode("latin-1")[:64] or None
         ttoken = tenant_id_var.set(tenant)
+        itoken = client_ip_var.set(_client_ip(scope, headers))
+        agent = headers.get(b"user-agent", b"").decode("latin-1")[:512] or None
+        atoken = user_agent_var.set(agent)
 
         async def _send(message: Message) -> None:
             if message["type"] == "http.response.start":
@@ -85,13 +106,18 @@ class CorrelationIdMiddleware:
         finally:
             correlation_id_var.reset(token)
             tenant_id_var.reset(ttoken)
+            client_ip_var.reset(itoken)
+            user_agent_var.reset(atoken)
 
 
 __all__ = [
     "CorrelationIdMiddleware",
     "JsonFormatter",
+    "client_ip_var",
     "configure_logging",
     "correlation_id_var",
     "get_logger",
+    "request_context",
     "tenant_id_var",
+    "user_agent_var",
 ]

@@ -21,6 +21,15 @@ class Settings(BaseSettings):
     elasticsearch_api_key: str | None = None
     elasticsearch_index: str = "platform-search"
     otel_exporter_otlp_endpoint: str | None = None
+    # Meeting client connection tests (Settings → Meeting clients): public provider endpoints, overridable
+    # for sovereign clouds and tests.
+    microsoft_login_url: str = "https://login.microsoftonline.com"  # hardcoding: allow (public provider endpoint)
+    google_token_url: str = "https://oauth2.googleapis.com/token"  # hardcoding: allow (public provider endpoint)
+    zoom_oauth_url: str = "https://zoom.us/oauth/token"  # hardcoding: allow (public provider endpoint)
+    slack_api_url: str = "https://slack.com/api"  # hardcoding: allow (public provider endpoint)
+    integration_test_timeout_seconds: float = Field(10.0, gt=0, le=60)
+    # Only for local development: let CalDAV tests reach servers on private networks.
+    integration_allow_private_hosts: bool = False
 
 
 @lru_cache

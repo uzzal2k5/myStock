@@ -83,8 +83,10 @@ async def test_tenant_user_has_no_admin_rights(client, env):
     ctx = env.app.state.tenant_auth.tokens.decode(tok["access_token"])
     assert not ctx.is_tenant_admin and "users:write" in ctx.permissions
 
-    # users:write lets them manage Tenant Users ...
-    other = await _make_user(client, hd, "other@acme.com")
+    # users:write lets them manage Tenant Users (only Tenant Administrators add users) ...
+    other = await _make_user(client, admin, "other@acme.com")
+    assert (await client.post(f"{API}/users", headers=hd, json={
+        "email": "new@acme.com", "auth_provider": "local", "password": "UserPassword#2026"})).status_code == 403
     assert (await client.patch(f"{API}/users/{other['user_id']}", headers=hd,
                                json={"full_name": "Other"})).status_code == 200
     # ... but not create admins, promote anyone, or touch an admin account

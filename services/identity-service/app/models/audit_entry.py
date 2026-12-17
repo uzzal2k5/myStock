@@ -17,6 +17,10 @@ class AdminAuditEntry:
     actor_id: uuid.UUID | None = None
     actor_email: str | None = None
     details: dict[str, Any] = field(default_factory=dict)
+    # Request source (browser IP, user agent, correlation ID); filled from the request when not given.
+    source_ip: str | None = None
+    user_agent: str | None = None
+    correlation_id: str | None = None
     audit_id: uuid.UUID = field(default_factory=uuid.uuid4)
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 

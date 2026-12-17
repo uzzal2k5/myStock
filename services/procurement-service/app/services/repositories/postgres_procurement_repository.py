@@ -4,6 +4,7 @@ import uuid
 from dataclasses import fields
 from typing import Any
 
+from platform_logger import request_context
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -154,7 +155,7 @@ class PostgresAuditRepository(AuditRepository):
         self.s, self.t = session, tenant_id
 
     async def add(self, entry: dict[str, Any]) -> None:
-        self.s.add(AuditModel(tenant_id=self.t, audit_id=uuid.uuid4(), **entry))
+        self.s.add(AuditModel(tenant_id=self.t, audit_id=uuid.uuid4(), **{**request_context(), **entry}))
         await self.s.flush()
 
     async def list(self, pr_id: uuid.UUID | None, offset: int, limit: int) -> tuple[list[dict[str, Any]], int]:

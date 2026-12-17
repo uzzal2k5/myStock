@@ -60,7 +60,7 @@ async def test_existing_records_are_migrated():
         finally:
             await conn.close()
 
-        assert await apply_migrations(db.app_dsn, MIGRATIONS) == ["002_pr_po_redesign.sql"]
+        assert await apply_migrations(db.app_dsn, MIGRATIONS) == ["002_pr_po_redesign.sql", "003_audit_request_source.sql"]
 
         conn = await asyncpg.connect(db.app_dsn)
         try:

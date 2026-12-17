@@ -165,6 +165,9 @@ class AuditEntryResponse(BaseModel):
     actor_id: uuid.UUID | None
     actor_email: str | None
     details: dict
+    source_ip: str | None = None
+    user_agent: str | None = None
+    correlation_id: str | None = None
     created_at: datetime
 
 

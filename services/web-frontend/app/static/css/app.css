@@ -518,6 +518,66 @@ button.small { padding: 5px 11px; font-size: 12.5px; display: inline-flex; align
 .h-text { margin-top: 2px; overflow-wrap: anywhere; color: var(--fg); opacity: .85; }
 [data-theme="light"] .stepper li.current .dot { box-shadow: 0 0 0 4px var(--glow-cyan); }
 
+/* ==== Collapsible cards (Organisation SMTP): the summary line keeps the saved details visible when closed ==== */
+.collapse-card { padding: 0 18px; }
+.collapse-card > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 14px 0; cursor: pointer; list-style: none; }
+.collapse-card > summary::-webkit-details-marker { display: none; }
+.collapse-card[open] { padding-bottom: 16px; }
+.collapse-card[open] > summary { border-bottom: 1px dashed var(--line); margin-bottom: 12px; }
+.collapse-title { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.collapse-title .ico { width: 18px; height: 18px; color: var(--cyan); }
+.collapse-summary { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.collapse-card > summary .chev { margin-left: auto; color: var(--muted); }
+.collapse-card > summary .chev .ico { transition: transform .2s; }
+.collapse-card[open] > summary .chev .ico { transform: rotate(90deg); }
+.collapse-card > summary:hover .collapse-title { color: var(--cyan); }
+.signin-panel > summary .collapse-summary { font-weight: 400; text-align: right; }
+
+/* ==== Meeting clients ==== */
+.mc-intro { display: flex; flex-wrap: wrap; gap: 4px 28px; }
+.mc-icon .ico { width: 18px; height: 18px; color: var(--cyan); vertical-align: -3px; }
+.signin-form textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+.form-grid > .wide { grid-column: 1 / -1; }
+
+/* ==== Notices (e.g. local user creation off while AD/LDAP sign-in is on) ==== */
+.notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.08); font-size: 13px; }
+.notice .ico { flex: none; width: 18px; height: 18px; color: var(--amber); margin-top: 1px; }
+.notice p { margin: 0; }
+
+/* ==== Task history (details dialog) ==== */
+.rd-history { margin-top: 14px; }
+.rd-history h3, .pd-block h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.rd-history .history { max-height: 280px; overflow-y: auto; margin-left: 6px; border-left: 0; padding-left: 20px; background: linear-gradient(var(--line), var(--line)) 6px 0 / 2px 100% no-repeat; }
+.rd-history .history li::before { left: -19px; }
+.h-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.h-arrow { color: var(--muted); }
+.h-comment { margin: 6px 0 2px; padding: 6px 10px; border-left: 3px solid var(--cyan); background: var(--faint); border-radius: 0 8px 8px 0;
+  white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.h-changes, .h-meta { margin-top: 3px; }
+
+/* ==== Audit log details ==== */
+.audit-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 22px; }
+.audit-detail > .pd-block { margin-top: 10px; min-width: 0; }
+.audit-detail > [data-ad-changes-block], .audit-detail > [data-ad-context-block], .audit-detail > .raw-json, .audit-detail > .vault-actions { grid-column: 1 / -1; }
+.diff-table td { vertical-align: top; font-size: 13px; }
+.diff-from { color: var(--err); text-decoration: line-through; text-decoration-color: rgba(248, 113, 113, .5); }
+.diff-to { color: var(--lime); }
+[data-theme="light"] .diff-to { color: #3f7d0a; }
+.raw-json { margin-top: 12px; } .raw-json summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+.raw-json pre { max-height: 260px; overflow: auto; padding: 10px; border-radius: 8px; background: var(--faint); font-size: 12px; }
+.audit-table .col-ip { font-variant-numeric: tabular-nums; }
+
+/* ==== Mailbox ==== */
+.mail-body { margin: 14px 0 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--faint);
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: 50vh; overflow-y: auto; font-size: 13.5px; }
+.mail-attachments { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.mail-attachments li { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; }
+.list-table .row-title + .ico { width: 14px; height: 14px; margin-left: 6px; color: var(--muted); vertical-align: -2px; }
+.list-table tr.mail-in .row-title { font-weight: 600; }
+.list-tools button.small { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 13px; }
+.list-tools button.small .ico { width: 14px; height: 14px; }
+
 @media (max-width: 1100px) {
   .pd-grid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -639,4 +699,7 @@ td.due-warn { color: var(--amber); font-weight: 600; } td.due-bad { color: var(-
 }
 @media (max-width: 720px) {
   .form-2col { grid-template-columns: minmax(0, 1fr); }
+  .audit-detail { grid-template-columns: minmax(0, 1fr); }
+  .audit-table .col-ip, .audit-table .col-area { display: none; }
+  .signin-panel > summary .collapse-summary { text-align: left; flex-basis: 100%; }
 }

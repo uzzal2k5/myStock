@@ -1,29 +1,62 @@
 <%- include('partials/header', { title: 'Audit log', active: 'settings:audit', scripts: [asset('js/tenant-admin.js')] }) %>
 <%- include('partials/settings-head', { section }) %>
+<template id="icon-close"><%- icon('close') %></template>
 
 <section class="card" id="audit-log" data-endpoints="<%= auditEndpoints %>">
   <div class="list-head">
     <h2>Recent changes <span class="count" data-audit-count></span></h2>
     <div class="list-tools">
       <label class="vault-search"><span class="sr-only">Search the audit log</span><%- icon('search') %>
-        <input type="search" data-audit-q placeholder="Search who, what, details…" maxlength="100">
+        <input type="search" data-audit-q placeholder="Search who, what, details, IP…" maxlength="100">
       </label>
       <label class="sr-only" for="audit-source">Area</label>
       <select id="audit-source" class="mini" data-audit-source>
         <option value="">All areas</option>
         <option value="identity">Users, roles &amp; sign-in</option>
-        <option value="system">Settings</option>
+        <option value="system">Settings &amp; meeting clients</option>
         <option value="procurement">Procurement</option>
+        <option value="operations">Tasks</option>
       </select>
     </div>
   </div>
-  <p class="muted small">Only Tenant Administrators can see this page. Secret values are never recorded. Showing the latest 100 entries from each area.</p>
+  <p class="muted small">Only Tenant Administrators can see this page. Secret values are never recorded. Showing the latest 100 entries
+    from each area. Open <strong>Details</strong> on a row for the full record: who, what changed (before and after), where it came from and when.</p>
   <div class="table-wrap">
     <table class="list-table audit-table">
-      <thead><tr><th>When</th><th>Who</th><th>Area</th><th>What</th><th>Details</th></tr></thead>
+      <thead><tr><th>When</th><th>Who</th><th class="col-area">Area</th><th>What</th><th>Summary</th><th class="col-ip">Source IP</th><th class="act"><span class="sr-only">Actions</span></th></tr></thead>
       <tbody></tbody>
     </table>
   </div>
+  <div class="list-pager">
+    <button type="button" class="link" data-action="prev">‹ Prev</button>
+    <span class="muted small" data-page-info></span>
+    <button type="button" class="link" data-action="next">Next ›</button>
+  </div>
   <p class="error" role="alert" hidden data-error></p>
 </section>
+
+<!-- Full audit record for investigation -->
+<dialog id="audit-dialog" class="vault-dialog wide" aria-labelledby="ad-title">
+  <form method="dialog" class="vd-head">
+    <h2 id="ad-title">Audit entry</h2>
+    <button type="submit" class="icon-btn" aria-label="Close" title="Close"><%- icon('close') %></button>
+  </form>
+  <div class="audit-detail">
+    <section class="pd-block"><h3>Who</h3><dl class="vd-fields" data-ad="who"></dl></section>
+    <section class="pd-block"><h3>What and where</h3><dl class="vd-fields" data-ad="what"></dl></section>
+    <section class="pd-block"><h3>When and from where</h3><dl class="vd-fields" data-ad="source"></dl></section>
+    <section class="pd-block" data-ad-changes-block>
+      <h3>Previous and updated values</h3>
+      <div class="table-wrap">
+        <table class="list-table diff-table"><thead><tr><th>Field</th><th>Previous value</th><th>Updated value</th></tr></thead><tbody data-ad="changes"></tbody></table>
+      </div>
+    </section>
+    <section class="pd-block" data-ad-context-block><h3>Additional context</h3><dl class="vd-fields" data-ad="context"></dl></section>
+    <details class="raw-json"><summary>Raw record (JSON)</summary><pre data-ad="raw"></pre></details>
+    <div class="vault-actions">
+      <button type="button" data-ad-copy>Copy record</button>
+      <button type="button" class="link" data-ad-filter>Show all changes by this user</button>
+    </div>
+  </div>
+</dialog>
 <%- include('partials/footer') %>
