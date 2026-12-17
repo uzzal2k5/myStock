@@ -23,6 +23,12 @@ class TenantAdministration:
             raise NotFoundError("Tenant not found")
         return tenant
 
+    async def find(self, ref: str) -> Tenant | None:
+        from app.services.tenant_lookup import resolve_tenant
+
+        tenant = await resolve_tenant(self.uow_factory, ref)
+        return tenant if tenant and tenant.is_active else None
+
     async def rename(self, tenant_id: uuid.UUID, name: str, actor: Actor) -> Tenant:
         """Change the display name. The Tenant ID (slug) is what people sign in with, so it never changes."""
         name = name.strip()

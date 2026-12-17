@@ -22,11 +22,14 @@ from app.models.config_audit import Actor, ConfigAuditEntry
 from app.models.setting_rules import (
     MASK,
     NAME_RE,
+    SIGNIN_CATEGORIES,
+    SIGNIN_LABELS,
     USER_SMTP_KEYS,
     SettingRuleViolation,
     is_admin_category,
     is_secret_key,
     is_user_category,
+    missing_for_enable,
     schema_field,
     validate_setting,
 )
@@ -35,6 +38,8 @@ from app.services.repositories.interfaces import SystemUnitOfWork
 
 SECRET_CHANGED = "(secret changed)"
 ADMIN_ONLY = "Only a Tenant Administrator can view or change {category} settings"
+SIGNIN_ONLY = ("Sign-in methods are saved from Settings → Sign-in configuration, which tests the connection "
+               "before a method is enabled")
 
 
 class CacheInvalidator(Protocol):
@@ -55,7 +60,9 @@ class SettingsAdministration:
 
     # ---- guards ----------------------------------------------------------------------------
     @staticmethod
-    def _guard(category: str, actor: Actor) -> None:
+    def _guard(category: str, actor: Actor, write: bool = False) -> None:
+        if write and category in SIGNIN_CATEGORIES:
+            raise PermissionDeniedError(SIGNIN_ONLY)
         if is_user_category(category):
             raise PermissionDeniedError("Personal SMTP settings are changed from My SMTP settings only")
         if is_admin_category(category) and not actor.is_tenant_admin:
@@ -94,7 +101,7 @@ class SettingsAdministration:
 
     async def upsert(self, tenant_id: uuid.UUID, category: str, key: str, value: str, is_secret: bool,
                      actor: Actor) -> TenantSetting:
-        self._guard(category, actor)
+        self._guard(category, actor, write=True)
         if self._schema_ok(category, key) and is_secret_key(category, key):
             is_secret = True  # schema secrets are always encrypted, whatever the client sent
         self._validate(category, key, value, is_secret)
@@ -126,8 +133,16 @@ class SettingsAdministration:
         A secret field sent as an empty string keeps its stored value, so forms never need to
         show or resend secrets. Keys in ``remove`` are deleted.
         """
-        self._guard(category, actor)
+        self._guard(category, actor, write=True)
         return await self._save_category(tenant_id, category, values, remove, actor, "settings.updated")
+
+    async def save_signin_method(self, tenant_id: uuid.UUID, category: str, values: dict[str, str],
+                                 remove: list[str], actor: Actor) -> list[TenantSetting]:
+        """Internal: the Identity Service saves a sign-in method after it has validated and, when
+        enabling, connection-tested it. Enabling one method disables the others in the same transaction."""
+        if category not in SIGNIN_CATEGORIES:
+            raise BadRequestError("Not a sign-in method")
+        return await self._save_category(tenant_id, category, values, remove, actor, "signin.updated")
 
     async def _save_category(self, tenant_id: uuid.UUID, category: str, values: dict[str, str],
                              remove: list[str], actor: Actor, action: str) -> list[TenantSetting]:
@@ -164,14 +179,44 @@ class SettingsAdministration:
                 old = await uow.settings.get(category, key)
                 if old is not None and await uow.settings.delete(category, key):
                     changes[key] = self._change(old, None, old.is_secret)
+            items = await uow.settings.list(category)
+            disabled: list[str] = []
+            if category in SIGNIN_CATEGORIES:
+                disabled = await self._enforce_single_method(uow, tenant_id, category, items, actor)
             if changes:
                 await uow.audit.append(ConfigAuditEntry(
                     tenant_id=tenant_id, action=action, category=category, changes=changes,
                     actor_id=actor.user_id, actor_email=actor.email))
-            items = await uow.settings.list(category)
         if changes:
             await self._bust(tenant_id, category, list(changes))
+        for other in disabled:
+            await self._bust(tenant_id, other, ["enabled"])
         return items
+
+    async def _enforce_single_method(self, uow: SystemUnitOfWork, tenant_id: uuid.UUID, category: str,
+                                     items: list[TenantSetting], actor: Actor) -> list[str]:
+        current = {s.config_key: ("set" if s.is_secret else s.config_value) for s in items}
+        if current.get("enabled", "false").lower() != "true":
+            return []
+        missing = missing_for_enable(category, current)
+        if missing:
+            raise BadRequestError(f"Fill in {', '.join(missing)} before enabling {SIGNIN_LABELS[category]}")
+        disabled = []
+        for other in SIGNIN_CATEGORIES:
+            if other == category:
+                continue
+            flag = await uow.settings.get(other, "enabled")
+            if flag is not None and flag.config_value.lower() == "true":
+                await uow.settings.upsert(TenantSetting(
+                    tenant_id=tenant_id, category=other, config_key="enabled", config_value="false",
+                    updated_by=actor.user_id))
+                await uow.audit.append(ConfigAuditEntry(
+                    tenant_id=tenant_id, action="signin.disabled", category=other,
+                    changes={"enabled": {"from": "true", "to": "false"},
+                             "reason": f"{SIGNIN_LABELS[category]} was enabled; only one sign-in method can be active"},
+                    actor_id=actor.user_id, actor_email=actor.email))
+                disabled.append(other)
+        return disabled
 
     @staticmethod
     def _validate_name(category: str, key: str) -> None:

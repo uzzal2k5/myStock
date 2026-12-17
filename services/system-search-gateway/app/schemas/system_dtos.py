@@ -91,3 +91,11 @@ class SearchResponse(BaseModel):
 
 class InternalSettings(BaseModel):
     settings: dict[str, dict]
+
+
+class InternalSigninSave(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    values: dict[str, str] = Field(default_factory=dict, max_length=100)
+    remove: list[str] = Field(default_factory=list, max_length=100)
+    actor_id: uuid.UUID
+    actor_email: str | None = Field(default=None, max_length=255)

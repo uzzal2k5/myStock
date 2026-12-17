@@ -25,11 +25,38 @@ before(async () => {
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
       seen.push({ method: req.method, url: req.url, headers: req.headers, body });
+      const json = (status, data, headers = {}) => {
+        res.writeHead(status, { 'content-type': 'application/json', ...headers });
+        return res.end(JSON.stringify(data));
+      };
+      if (req.url.startsWith('/api/v1/identity/auth/methods')) {
+        const tenant = new URL(req.url, 'http://x').searchParams.get('tenant');
+        if (tenant === 'sso-corp') return json(200, { method: 'sso', label: 'Okta', sso_provider: 'okta' });
+        if (tenant === 'ad-corp') return json(200, { method: 'ad', label: 'Microsoft Active Directory', sso_provider: null });
+        if (tenant === 'broken') return json(500, {});
+        return json(200, { method: 'local', label: 'Portal password', sso_provider: null });
+      }
+      if (req.url.startsWith('/api/v1/identity/auth/sso/okta/authorize')) {
+        res.writeHead(307, { location: 'https://idp.example.test/authorize?state=st4te&client_id=c' });
+        return res.end();
+      }
+      if (req.url === '/api/v1/identity/auth/sso/okta/callback') {
+        const { code, state } = JSON.parse(body);
+        if (code !== 'good' || state !== 'st4te') return json(401, { detail: 'No platform account' });
+        return json(200, {
+          access_token: fakeJwt(['vm:read']), refresh_token: 'r'.repeat(40), token_type: 'bearer', expires_in: 900,
+          user: { user_id: USER, tenant_id: TENANT, tenant: 'sso-corp', tenant_name: 'SSO Corp', email: 'sso@x.co',
+                  role: 'Tenant User', tenant_role: 'tenant_user', auth_provider: 'sso' },
+        });
+      }
       if (req.url === '/api/v1/identity/auth/login') {
         const { password, email, tenant } = JSON.parse(body);
+        if (email === 'blocked@acme.com') {
+          return json(401, { detail: 'Your organisation signs in with LDAP. Choose it on the sign-in page.' });
+        }
+        if (email === 'secret@acme.com') return json(401, { detail: 'Internal reason that must not leak' });
         if (password !== 'correct-horse' || tenant !== 'acme-corp') {
-          res.writeHead(401, { 'content-type': 'application/json' });
-          return res.end(JSON.stringify({ error_code: 'INVALID_CREDENTIALS' }));
+          return json(401, { error_code: 'INVALID_CREDENTIALS' });
         }
         const admin = email.startsWith('admin@');
         const perms = admin
@@ -71,9 +98,9 @@ class Agent {
     const html = await (await this.req('/login')).text();
     return /name="_csrf" value="([0-9a-f]+)"/.exec(html)[1];
   }
-  async login(password = 'correct-horse', email = 'a@b.co', tenant = 'acme-corp') {
+  async login(password = 'correct-horse', email = 'a@b.co', tenant = 'acme-corp', provider = 'local') {
     const token = await this.csrf();
-    const form = new URLSearchParams({ _csrf: token, tenant, email, password, provider: 'local' });
+    const form = new URLSearchParams({ _csrf: token, tenant, email, password, provider });
     return this.req('/login', { method: 'POST', body: form, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
   }
 }
@@ -270,7 +297,7 @@ test('settings shows AD/LDAP/SSO and SMTP only to Tenant Administrators', async 
   const userHtml = await (await user.req('/settings')).text();
   assert.match(userHtml, /<code id="tenant-slug">acme-corp<\/code>/);
   assert.match(userHtml, /id="my-smtp" data-endpoint="\/api\/v1\/system\/me\/smtp"/);
-  for (const hidden of ['data-category="auth_ad"', 'data-category="auth_ldap"', 'data-category="auth_sso"',
+  for (const hidden of ['id="sign-in-config"', 'data-method="ad"', 'data-method="sso"',
     'data-category="smtp"', 'id="audit-log"']) {
     assert.doesNotMatch(userHtml, new RegExp(hidden), hidden);
   }
@@ -280,7 +307,12 @@ test('settings shows AD/LDAP/SSO and SMTP only to Tenant Administrators', async 
   const admin = new Agent();
   await admin.login('correct-horse', 'admin@acme.com');
   const html = await (await admin.req('/settings')).text();
-  for (const shown of ['data-category="auth_ad"', 'data-category="auth_ldap"', 'data-category="auth_sso"',
+  for (const shown of ['id="sign-in-config" data-endpoint="/api/v1/identity/sign-in"',
+    '<details class="signin-panel" data-method="ad" name="sign-in-method">',
+    '<details class="signin-panel" data-method="ldap" name="sign-in-method">',
+    '<details class="signin-panel" data-method="sso" name="sign-in-method">',
+    'name="allowed_group_cn"', 'name="admin_group_cn"', 'name="group_role_map"', 'data-test>Test connection',
+    'data-enabled> Enable Microsoft Active Directory sign-in', 'name="client_secret" data-kind="secret"',
     'data-category="smtp"', 'name="allow_user_override"', 'name="bind_password" data-kind="secret"',
     'id="audit-log" data-endpoints="/api/v1/identity/audit,/api/v1/system/audit"']) {
     assert.ok(html.includes(shown), shown);
@@ -309,4 +341,71 @@ test('users page lets only Tenant Administrators grant administrator access', as
   });
   assert.equal(seen.at(-1).url, '/api/v1/system/settings/smtp');
   assert.equal(seen.at(-1).headers['x-tenant-id'], TENANT);
+});
+
+test('sign-in configuration panels start collapsed', async () => {
+  const admin = new Agent();
+  await admin.login('correct-horse', 'admin@acme.com');
+  const html = await (await admin.req('/settings')).text();
+  assert.equal((html.match(/<details class="signin-panel"/g) || []).length, 3);
+  assert.doesNotMatch(html, /<details class="signin-panel"[^>]*\bopen\b/);
+});
+
+test('login page adapts to the tenant\'s sign-in method', async () => {
+  const agent = new Agent();
+  const local = await (await agent.req('/login/methods?tenant=acme-corp')).json();
+  assert.equal(local.method, 'local');
+  assert.equal((await (await agent.req('/login/methods?tenant=bad%20id')).json()).method, 'local');
+  assert.equal((await (await agent.req('/login/methods?tenant=broken')).json()).method, 'local');
+
+  const sso = await (await agent.req('/login?tenant=sso-corp')).text();
+  assert.match(sso, /data-method="sso"/);
+  assert.match(sso, /href="\/login\/sso\?tenant=sso-corp">Sign in with <span data-sso-label>Okta<\/span>/);
+  assert.match(sso, /<details class="break-glass" data-password-box >/); // folded away for admins
+  const ad = await (await agent.req('/login?tenant=ad-corp')).text();
+  assert.match(ad, /<option value="ad" selected>Microsoft Active Directory<\/option>/);
+  assert.match(ad, /Portal passwords only work for local Tenant Administrators/);
+  assert.match(await (await agent.req('/login')).text(), /src="\/static\/js\/login\.js\?v=/);
+});
+
+test('sign-in errors explain the right way in without leaking details', async () => {
+  const blocked = await new Agent().login('pw', 'blocked@acme.com');
+  assert.equal(blocked.status, 401);
+  assert.match(await blocked.text(), /Your organisation signs in with LDAP\. Choose it on the sign-in page\./);
+  const secret = await new Agent().login('pw', 'secret@acme.com');
+  const text = await secret.text();
+  assert.doesNotMatch(text, /Internal reason/);
+  assert.match(text, /Invalid credentials\./);
+  seen.length = 0;
+  await new Agent().login();
+  assert.ok(seen.find((c) => c.url === '/api/v1/identity/auth/login').headers['x-forwarded-for']);
+});
+
+test('single sign-on round trip through the identity provider', async () => {
+  const agent = new Agent();
+  await agent.csrf();
+  // not an SSO tenant, or no tenant
+  assert.equal((await agent.req('/login/sso?tenant=acme-corp')).status, 400);
+  assert.equal((await agent.req('/login/sso')).status, 400);
+  // callback without a started flow
+  assert.equal((await agent.req('/login/sso/callback?code=good&state=st4te')).headers.get('location'), '/login?error=sso');
+
+  const start = await agent.req('/login/sso?tenant=sso-corp');
+  assert.equal(start.status, 302);
+  assert.equal(start.headers.get('location'), 'https://idp.example.test/authorize?state=st4te&client_id=c');
+  // a state that doesn't match this browser's flow is refused
+  const forged = await agent.req('/login/sso/callback?code=good&state=other');
+  assert.equal(forged.headers.get('location'), '/login?error=sso&tenant=sso-corp');
+  assert.match(await (await agent.req('/login?error=sso&tenant=sso-corp')).text(), /Single sign-on did not complete/);
+
+  await agent.req('/login/sso?tenant=sso-corp');
+  const bad = await agent.req('/login/sso/callback?code=bad&state=st4te');
+  assert.equal(bad.headers.get('location'), '/login?error=sso&tenant=sso-corp');
+
+  await agent.req('/login/sso?tenant=sso-corp');
+  const done = await agent.req('/login/sso/callback?code=good&state=st4te');
+  assert.equal(done.status, 302);
+  assert.equal(done.headers.get('location'), '/');
+  const home = await (await agent.req('/')).text();
+  assert.match(home, /class="tenant-chip">SSO Corp</);
 });

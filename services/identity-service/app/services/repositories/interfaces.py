@@ -71,6 +71,9 @@ class UserRepository(ABC):
     @abstractmethod
     async def count_active_admins(self) -> int: ...
 
+    @abstractmethod
+    async def count_active_local_admins(self) -> int: ...
+
 
 class AdminAuditRepository(ABC):
     @abstractmethod

@@ -72,19 +72,16 @@ async def test_setting_validation(client, tenant):
         ("alerts", "api_key", {"config_value": "plain", "is_secret": False}),
         ("smtp", "port", {"config_value": "99999"}),
         ("smtp", "hostname", {"config_value": "typo-key"}),
-        ("auth_ldap", "server_uri", {"config_value": "https://not-ldap.acme.com"}),
-        ("auth_sso", "azure", {"config_value": "missing field"}),
         ("urls", "portal_url", {"config_value": "javascript:alert(1)"}),
         ("BAD CAT", "x", {"config_value": "v"}),
     ]
     for cat, key, body in cases:
         resp = await client.put(f"{API}/settings/{cat}/{key}", headers=h, json=body)
         assert resp.status_code in (400, 422), (cat, key, resp.text)
-    ok = await client.put(f"{API}/settings/auth_sso/azure.token_endpoint", headers=h,
-                          json={"config_value": "https://login.microsoftonline.com/x/oauth2/v2.0/token"})
+    ok = await client.put(f"{API}/settings/urls/portal_url", headers=h, json={"config_value": "https://it.acme.com"})
     assert ok.status_code == 200
-    assert (await client.delete(f"{API}/settings/auth_sso/azure.token_endpoint", headers=h)).status_code == 204
-    assert (await client.delete(f"{API}/settings/auth_sso/azure.token_endpoint", headers=h)).status_code == 404
+    assert (await client.delete(f"{API}/settings/urls/portal_url", headers=h)).status_code == 204
+    assert (await client.delete(f"{API}/settings/urls/portal_url", headers=h)).status_code == 404
 
 
 async def test_settings_rbac_and_isolation(client, env, tenant):

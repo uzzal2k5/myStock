@@ -28,6 +28,8 @@ from app.services.repositories.interfaces import IdentityUnitOfWork
 from app.services.session_service import SessionService
 
 LAST_ADMIN = "The tenant must keep at least one active Tenant Administrator"
+LAST_LOCAL_ADMIN = ("The tenant must keep at least one active Tenant Administrator who signs in with a portal "
+                    "password, so it can never be locked out if AD, LDAP or SSO stops working")
 
 
 @dataclass
@@ -127,6 +129,9 @@ class UserAdministration:
                 cmd.is_active is False or new_tenant_role is TenantRole.USER)
             if loses_admin and await uow.users.count_active_admins() <= 1:
                 raise BadRequestError(LAST_ADMIN)
+            if (loses_admin and user.auth_provider is AuthProvider.LOCAL
+                    and await uow.users.count_active_local_admins() <= 1):
+                raise BadRequestError(LAST_LOCAL_ADMIN)
 
             changes: dict[str, Any] = {}
             revoke = user.access_differs(is_active=cmd.is_active, role_id=cmd.role_id, tenant_role=new_tenant_role)

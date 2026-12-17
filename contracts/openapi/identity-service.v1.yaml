@@ -63,6 +63,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/auth/methods:
+    get:
+      tags:
+      - identity
+      summary: Sign In Methods
+      description: 'Public: which sign-in the login page should offer. Unknown tenants
+        look like local-only ones.'
+      operationId: sign_in_methods_api_v1_identity_auth_methods_get
+      parameters:
+      - name: tenant
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 63
+          title: Tenant
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSignInMethod'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/identity/auth/refresh:
     post:
       tags:
@@ -457,6 +487,85 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/sign-in:
+    get:
+      tags:
+      - identity
+      summary: Get Sign In
+      operationId: get_sign_in_api_v1_identity_sign_in_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInStatusResponse'
+  /api/v1/identity/sign-in/{method}/test:
+    post:
+      tags:
+      - identity
+      summary: Test Sign In
+      operationId: test_sign_in_api_v1_identity_sign_in__method__test_post
+      parameters:
+      - name: method
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^(ad|ldap|sso)$
+          title: Method
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInTestRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInTestResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/sign-in/{method}:
+    put:
+      tags:
+      - identity
+      summary: Save Sign In
+      operationId: save_sign_in_api_v1_identity_sign_in__method__put
+      parameters:
+      - name: method
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^(ad|ldap|sso)$
+          title: Method
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInSaveRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInSaveResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/identity/audit:
     get:
       tags:
@@ -470,7 +579,7 @@ paths:
         schema:
           anyOf:
           - type: string
-            pattern: ^(user|role|tenant)$
+            pattern: ^(user|role|tenant|auth|signin)$
           - type: 'null'
           title: Target Type
       - name: action
@@ -664,6 +773,15 @@ components:
           - tenant_admin
           - tenant_user
           title: Tenant Role
+        auth_provider:
+          type: string
+          enum:
+          - local
+          - ad
+          - ldap
+          - sso
+          title: Auth Provider
+          default: local
       type: object
       required:
       - user_id
@@ -674,6 +792,31 @@ components:
       - role
       - tenant_role
       title: LoginUser
+    PublicSignInMethod:
+      properties:
+        method:
+          type: string
+          enum:
+          - local
+          - ad
+          - ldap
+          - sso
+          title: Method
+        label:
+          type: string
+          title: Label
+        sso_provider:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sso Provider
+      type: object
+      required:
+      - method
+      - label
+      title: PublicSignInMethod
+      description: What the sign-in page should offer for a Tenant ID (no configuration
+        details).
     RefreshRequest:
       properties:
         refresh_token:
@@ -787,6 +930,144 @@ components:
       additionalProperties: false
       type: object
       title: RoleUpdateRequest
+    SignInMethodResponse:
+      properties:
+        method:
+          type: string
+          enum:
+          - ad
+          - ldap
+          - sso
+          title: Method
+        label:
+          type: string
+          title: Label
+        enabled:
+          type: boolean
+          title: Enabled
+        configured:
+          type: boolean
+          title: Configured
+        values:
+          additionalProperties:
+            type: string
+          type: object
+          title: Values
+      type: object
+      required:
+      - method
+      - label
+      - enabled
+      - configured
+      - values
+      title: SignInMethodResponse
+    SignInSaveRequest:
+      properties:
+        values:
+          additionalProperties:
+            type: string
+          type: object
+          maxProperties: 60
+          title: Values
+        enabled:
+          type: boolean
+          title: Enabled
+          default: false
+      additionalProperties: false
+      type: object
+      title: SignInSaveRequest
+    SignInSaveResponse:
+      properties:
+        active_method:
+          anyOf:
+          - type: string
+            enum:
+            - ad
+            - ldap
+            - sso
+          - type: 'null'
+          title: Active Method
+        methods:
+          items:
+            $ref: '#/components/schemas/SignInMethodResponse'
+          type: array
+          title: Methods
+        message:
+          type: string
+          title: Message
+        test:
+          anyOf:
+          - $ref: '#/components/schemas/SignInTestResponse'
+          - type: 'null'
+      type: object
+      required:
+      - active_method
+      - methods
+      - message
+      title: SignInSaveResponse
+    SignInStatusResponse:
+      properties:
+        active_method:
+          anyOf:
+          - type: string
+            enum:
+            - ad
+            - ldap
+            - sso
+          - type: 'null'
+          title: Active Method
+        methods:
+          items:
+            $ref: '#/components/schemas/SignInMethodResponse'
+          type: array
+          title: Methods
+      type: object
+      required:
+      - active_method
+      - methods
+      title: SignInStatusResponse
+    SignInTestRequest:
+      properties:
+        values:
+          additionalProperties:
+            type: string
+          type: object
+          maxProperties: 60
+          title: Values
+        test_email:
+          anyOf:
+          - type: string
+            format: email
+          - type: 'null'
+          title: Test Email
+        test_password:
+          anyOf:
+          - type: string
+            maxLength: 1024
+          - type: 'null'
+          title: Test Password
+      additionalProperties: false
+      type: object
+      title: SignInTestRequest
+    SignInTestResponse:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+        summary:
+          type: string
+          title: Summary
+        steps:
+          items:
+            $ref: '#/components/schemas/TestStepResponse'
+          type: array
+          title: Steps
+      type: object
+      required:
+      - ok
+      - summary
+      - steps
+      title: SignInTestResponse
     SsoCallbackRequest:
       properties:
         code:
@@ -913,6 +1194,19 @@ components:
       - admin_user_id
       - created_at
       title: TenantResponse
+    TestStepResponse:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - ok
+      - message
+      title: TestStepResponse
     TokenResponse:
       properties:
         access_token:

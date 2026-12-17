@@ -284,3 +284,35 @@ td.wrap { white-space: normal; word-break: break-word; max-width: 520px; }
 #users td select { margin: 0; min-width: 160px; }
 .toolbar label.inline { display: flex; gap: 6px; align-items: center; color: var(--muted); }
 .toolbar label.inline select { width: auto; margin: 0; }
+
+/* sign-in configuration */
+.signin-summary { margin-top: 0; }
+.signin-panel { border: 1px solid var(--line, rgba(148, 163, 184, 0.25)); border-radius: 12px; margin: 12px 0; padding: 0 16px; background: rgba(148, 163, 184, 0.04); }
+.signin-panel[open] { border-color: rgba(34, 211, 238, 0.45); box-shadow: 0 0 18px rgba(34, 211, 238, 0.12); padding-bottom: 16px; }
+.signin-panel > summary { display: flex; align-items: center; gap: 12px; padding: 14px 0; cursor: pointer; font-weight: 600; list-style: none; }
+.signin-panel > summary::-webkit-details-marker { display: none; }
+.signin-panel > summary::before { content: '▸'; color: var(--cyan); transition: transform .2s; }
+.signin-panel[open] > summary::before { transform: rotate(90deg); }
+.signin-title { flex: 1; }
+.signin-panel h4 { margin: 18px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted, #94a3b8); }
+.badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+.badge.on { background: rgba(163, 230, 53, 0.18); color: var(--lime); box-shadow: 0 0 10px rgba(163, 230, 53, 0.3); }
+.badge.off { background: rgba(148, 163, 184, 0.15); color: var(--muted, #94a3b8); }
+.signin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.signin-actions .enable-toggle { margin: 0 auto 0 0; font-weight: 600; }
+.group-map { margin-top: 8px; }
+.group-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 8px; align-items: center; }
+.group-row input, .group-row select { margin: 0; }
+.field-label { margin: 8px 0; }
+.test-user { margin-top: 12px; }
+.test-user > summary { cursor: pointer; color: var(--cyan); }
+.test-result { list-style: none; padding: 10px 14px; margin: 12px 0 0; border-radius: 10px; background: rgba(148, 163, 184, 0.08); }
+.test-result li { margin: 4px 0; }
+.test-result li.ok { color: var(--lime); }
+.test-result li.fail { color: var(--red); }
+.success { color: var(--lime); }
+a.button { display: inline-block; text-align: center; text-decoration: none; padding: 11px; border-radius: 10px; font-weight: 700; }
+a.button.primary { background: var(--grad); color: var(--on-grad); }
+a.button.wide { width: 100%; box-sizing: border-box; }
+.sso-signin { margin: 12px 0; }
+.break-glass > summary { cursor: pointer; color: var(--cyan); margin: 8px 0; }

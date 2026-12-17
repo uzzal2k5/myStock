@@ -23,6 +23,7 @@ from app.core.settings import Settings, get_settings
 from app.services.clients.ldap_client import LdapDirectoryAuthenticator
 from app.services.clients.oidc_client import HttpOidcClient
 from app.services.clients.settings_reader import IdentitySettingsReader
+from app.services.clients.settings_writer import HttpSettingsWriter
 from app.services.messaging.identity_event_publisher import RedisIdentityEventPublisher
 
 
@@ -50,6 +51,8 @@ def create_app(settings: Settings | None = None, *, redis: Redis | None = None, 
             directory=overrides.get("directory") or LdapDirectoryAuthenticator(config),
             oidc=overrides.get("oidc") or HttpOidcClient(config),
             settings_reader=IdentitySettingsReader(config),
+            settings_writer=overrides.get("settings_writer") or HttpSettingsWriter(
+                settings.system_service_url, settings.internal_service_token),
         )
         app.state.db, app.state.redis = db, r
         yield
