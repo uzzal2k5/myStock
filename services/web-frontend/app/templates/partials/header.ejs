@@ -22,7 +22,7 @@
   <form class="search" action="/search" method="get" role="search">
     <input type="search" name="q" placeholder="Search assets, emails, tasks…" aria-label="Search">
   </form>
-  <span class="who"><span class="avatar" aria-hidden="true"><%= (auth.email || '?').charAt(0).toUpperCase() %></span><%= auth.email %> · <%= auth.role || 'user' %></span>
+  <span class="who" title="Tenant ID: <%= auth.tenant %>"><span class="avatar" aria-hidden="true"><%= (auth.email || '?').charAt(0).toUpperCase() %></span><%= auth.email %> · <%= auth.tenantRole === 'tenant_admin' ? 'Tenant Administrator' : (auth.role || 'Tenant User') %><% if (auth.tenant) { %> · <span class="tenant-chip"><%= auth.tenantName || auth.tenant %></span><% } %></span>
   <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch between dark and light mode" title="Switch between dark and light mode"><span class="when-dark" aria-hidden="true">☀</span><span class="when-light" aria-hidden="true">☾</span></button>
   <form action="/logout" method="post">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -35,7 +35,8 @@
     <a href="/modules/<%= key %>" class="<%= typeof active !== 'undefined' && active === key ? 'active' : '' %>"><%= mod.title %></a>
   <% } } %>
   <% if (can('email:read')) { %><a href="/mailbox">Mailbox</a><% } %>
-  <% if (can('settings:read')) { %><a href="/settings">Settings</a><% } %>
+  <% if (can('users:read')) { %><a href="/users" class="<%= typeof active !== 'undefined' && active === 'users' ? 'active' : '' %>">Users &amp; roles</a><% } %>
+  <a href="/settings" class="<%= typeof active !== 'undefined' && active === 'settings' ? 'active' : '' %>">Settings</a>
 </nav>
 <% } else { %>
 <div class="login-theme"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch between dark and light mode" title="Switch between dark and light mode"><span class="when-dark" aria-hidden="true">☀</span><span class="when-light" aria-hidden="true">☾</span></button></div>

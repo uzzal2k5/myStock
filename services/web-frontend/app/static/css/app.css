@@ -269,3 +269,18 @@ button.link { background: none; border: 0; color: var(--cyan); padding: 0; box-s
 .save-bar { position: sticky; bottom: 0; display: flex; gap: 14px; align-items: center; margin-top: 16px; padding: 14px 0; background: linear-gradient(transparent, var(--bg) 40%); }
 button.link.danger { color: var(--err); }
 #vm-os-form textarea { min-height: 220px; font-family: inherit; }
+
+/* ---- Settings: tenant configuration, Users & roles ---- */
+.section-title { margin: 32px 0 4px; font-size: 18px; }
+.card h3 { margin: 0 0 12px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 18px; }
+.form-grid > div > p.small { margin: -8px 0 12px; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 16px; }
+.facts dt { color: var(--muted); } .facts dd { margin: 0; }
+.facts code, .card code { padding: 1px 6px; border-radius: 6px; background: var(--faint); border: 1px solid var(--line); }
+.req { color: var(--err); }
+.tenant-chip { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--faint); color: var(--fg); }
+td.wrap { white-space: normal; word-break: break-word; max-width: 520px; }
+#users td select { margin: 0; min-width: 160px; }
+.toolbar label.inline { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+.toolbar label.inline select { width: auto; margin: 0; }

@@ -37,10 +37,12 @@ paths:
       parameters:
       - name: X-Tenant-ID
         in: header
-        required: true
+        required: false
         schema:
-          type: string
-          format: uuid
+          anyOf:
+          - type: string
+            maxLength: 63
+          - type: 'null'
           title: X-Tenant-Id
       requestBody:
         required: true
@@ -99,12 +101,23 @@ paths:
         schema:
           type: string
           title: Provider
+      - name: tenant
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 63
+          - type: 'null'
+          title: Tenant
       - name: tenant_id
         in: query
-        required: true
+        required: false
         schema:
-          type: string
-          format: uuid
+          anyOf:
+          - type: string
+            maxLength: 63
+          - type: 'null'
           title: Tenant Id
       responses:
         '307':
@@ -183,6 +196,15 @@ paths:
             pattern: ^(local|ad|ldap|sso)$
           - type: 'null'
           title: Auth Provider
+      - name: tenant_role
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^(tenant_admin|tenant_user)$
+          - type: 'null'
+          title: Tenant Role
       - name: page
         in: query
         required: false
@@ -398,8 +420,179 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/tenant:
+    get:
+      tags:
+      - identity
+      summary: Get Tenant
+      operationId: get_tenant_api_v1_identity_tenant_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantProfile'
+    patch:
+      tags:
+      - identity
+      summary: Rename Tenant
+      operationId: rename_tenant_api_v1_identity_tenant_patch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantRenameRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantProfile'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identity/audit:
+    get:
+      tags:
+      - identity
+      summary: List Audit
+      operationId: list_audit_api_v1_identity_audit_get
+      parameters:
+      - name: target_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^(user|role|tenant)$
+          - type: 'null'
+          title: Target Type
+      - name: action
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+            pattern: ^[a-z_.]+$
+          - type: 'null'
+          title: Action
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
+    AuditEntryResponse:
+      properties:
+        audit_id:
+          type: string
+          format: uuid
+          title: Audit Id
+        action:
+          type: string
+          title: Action
+        target_type:
+          type: string
+          title: Target Type
+        target_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Target Id
+        actor_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Actor Id
+        actor_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor Email
+        details:
+          additionalProperties: true
+          type: object
+          title: Details
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - audit_id
+      - action
+      - target_type
+      - target_id
+      - actor_id
+      - actor_email
+      - details
+      - created_at
+      title: AuditEntryResponse
+    AuditPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AuditEntryResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: AuditPage
     HTTPValidationError:
       properties:
         detail:
@@ -411,6 +604,13 @@ components:
       title: HTTPValidationError
     LoginRequest:
       properties:
+        tenant:
+          anyOf:
+          - type: string
+            maxLength: 63
+            pattern: ^[A-Za-z0-9-]{1,63}$|^[0-9a-fA-F-]{36}$
+          - type: 'null'
+          title: Tenant
         email:
           type: string
           format: email
@@ -444,6 +644,12 @@ components:
           type: string
           format: uuid
           title: Tenant Id
+        tenant:
+          type: string
+          title: Tenant
+        tenant_name:
+          type: string
+          title: Tenant Name
         email:
           type: string
           title: Email
@@ -452,12 +658,21 @@ components:
           - type: string
           - type: 'null'
           title: Role
+        tenant_role:
+          type: string
+          enum:
+          - tenant_admin
+          - tenant_user
+          title: Tenant Role
       type: object
       required:
       - user_id
       - tenant_id
+      - tenant
+      - tenant_name
       - email
       - role
+      - tenant_role
       title: LoginUser
     RefreshRequest:
       properties:
@@ -597,12 +812,14 @@ components:
           maxLength: 255
           minLength: 2
           title: Name
-        subdomain:
-          type: string
-          maxLength: 63
-          minLength: 1
-          pattern: ^[a-z0-9-]+$
-          title: Subdomain
+        slug:
+          anyOf:
+          - type: string
+            maxLength: 63
+            minLength: 1
+            pattern: ^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$
+          - type: 'null'
+          title: Slug
         admin_full_name:
           type: string
           maxLength: 255
@@ -621,11 +838,49 @@ components:
       type: object
       required:
       - name
-      - subdomain
       - admin_full_name
       - admin_email
       - admin_password
       title: TenantCreateRequest
+    TenantProfile:
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+          title: Tenant Id
+        tenant:
+          type: string
+          title: Tenant
+        name:
+          type: string
+          title: Name
+        status:
+          type: string
+          title: Status
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - tenant_id
+      - tenant
+      - name
+      - status
+      - created_at
+      title: TenantProfile
+    TenantRenameRequest:
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          minLength: 2
+          title: Name
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      title: TenantRenameRequest
     TenantResponse:
       properties:
         tenant_id:
@@ -635,9 +890,9 @@ components:
         name:
           type: string
           title: Name
-        subdomain:
+        slug:
           type: string
-          title: Subdomain
+          title: Slug
         status:
           type: string
           title: Status
@@ -653,7 +908,7 @@ components:
       required:
       - tenant_id
       - name
-      - subdomain
+      - slug
       - status
       - admin_user_id
       - created_at
@@ -719,6 +974,13 @@ components:
           type: boolean
           title: Is Active
           default: true
+        tenant_role:
+          type: string
+          enum:
+          - tenant_admin
+          - tenant_user
+          title: Tenant Role
+          default: tenant_user
       additionalProperties: false
       type: object
       required:
@@ -778,6 +1040,12 @@ components:
             format: uuid
           - type: 'null'
           title: Role Id
+        tenant_role:
+          type: string
+          enum:
+          - tenant_admin
+          - tenant_user
+          title: Tenant Role
         is_active:
           type: boolean
           title: Is Active
@@ -793,6 +1061,7 @@ components:
       - full_name
       - auth_provider
       - role_id
+      - tenant_role
       - is_active
       - created_at
       title: UserResponse
@@ -821,6 +1090,14 @@ components:
             maxLength: 256
           - type: 'null'
           title: Password
+        tenant_role:
+          anyOf:
+          - type: string
+            enum:
+            - tenant_admin
+            - tenant_user
+          - type: 'null'
+          title: Tenant Role
       additionalProperties: false
       type: object
       title: UserUpdateRequest

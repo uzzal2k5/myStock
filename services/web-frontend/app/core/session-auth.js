@@ -26,7 +26,12 @@ function storeTokens(session, tokenResponse) {
     accessToken: tokenResponse.access_token,
     refreshToken: tokenResponse.refresh_token,
     expiresAt: Date.now() + tokenResponse.expires_in * 1000,
+    // tenantId is the internal UUID sent upstream as X-Tenant-ID; tenant is the plain-text
+    // Tenant ID people see and type at sign-in.
     tenantId: tokenResponse.user.tenant_id,
+    tenant: tokenResponse.user.tenant || claims.tenant || '',
+    tenantName: tokenResponse.user.tenant_name || '',
+    tenantRole: tokenResponse.user.tenant_role || claims.tenant_role || 'tenant_user',
     userId: tokenResponse.user.user_id,
     email: tokenResponse.user.email,
     role: tokenResponse.user.role,

@@ -1,0 +1,24 @@
+<% const id = `${prefix}-${field.key}`; %>
+<% if (field.type === 'checkbox') { %>
+  <label class="inline" for="<%= id %>"><input id="<%= id %>" name="<%= field.key %>" type="checkbox" data-kind="checkbox" <%= readonly ? 'disabled' : '' %>> <%= field.label %></label>
+<% } else { %>
+  <label for="<%= id %>"><%= field.label %><% if (field.required) { %> <span class="req" aria-hidden="true">*</span><% } %>
+  <% if (field.type === 'select') { %>
+    <select id="<%= id %>" name="<%= field.key %>" data-kind="text" <%= readonly ? 'disabled' : '' %>>
+      <option value="">—</option>
+      <% for (const [value, text] of field.options) { %><option value="<%= value %>"><%= text %></option><% } %>
+    </select>
+  <% } else if (field.type === 'role') { %>
+    <select id="<%= id %>" name="<%= field.key %>" data-kind="text" data-role-select <%= readonly ? 'disabled' : '' %>>
+      <option value="">—</option>
+    </select>
+  <% } else { %>
+    <input id="<%= id %>" name="<%= field.key %>" data-kind="<%= field.secret ? 'secret' : 'text' %>"
+      type="<%= field.type === 'url' ? 'url' : (field.type || 'text') %>"
+      <% if (field.placeholder) { %>placeholder="<%= field.placeholder %>"<% } %>
+      <% if (field.min !== undefined) { %>min="<%= field.min %>" max="<%= field.max %>"<% } %>
+      autocomplete="<%= field.secret ? 'new-password' : (field.autocomplete || 'off') %>" <%= readonly ? 'readonly' : '' %>>
+  <% } %>
+  </label>
+  <% if (field.help) { %><p class="muted small"><%= field.help %></p><% } %>
+<% } %>

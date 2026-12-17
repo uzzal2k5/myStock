@@ -6,7 +6,10 @@ from contextlib import AsyncExitStack
 from tenant_db import Database
 
 from app.services.repositories.interfaces import SystemUnitOfWork
-from app.services.repositories.postgres_settings_repository import PostgresSettingsRepository
+from app.services.repositories.postgres_settings_repository import (
+    PostgresConfigAuditRepository,
+    PostgresSettingsRepository,
+)
 
 
 class SqlSystemUnitOfWork(SystemUnitOfWork):
@@ -17,6 +20,7 @@ class SqlSystemUnitOfWork(SystemUnitOfWork):
     async def __aenter__(self) -> "SqlSystemUnitOfWork":
         s = await self._stack.enter_async_context(self.db.tenant_session(self.tenant_id))
         self.settings = PostgresSettingsRepository(s, self.tenant_id)
+        self.audit = PostgresConfigAuditRepository(s, self.tenant_id)
         return self
 
     async def __aexit__(self, *exc: object) -> None:

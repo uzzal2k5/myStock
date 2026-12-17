@@ -1,10 +1,18 @@
 """Route definitions & versioning: /api/v1/identity (public) and /internal/v1 (service mesh only)."""
 
 from fastapi import APIRouter, Depends
-from tenant_auth import require_internal_service, require_permission, require_platform_admin
+from tenant_auth import (
+    require_authenticated,
+    require_internal_service,
+    require_permission,
+    require_platform_admin,
+    require_tenant_admin,
+)
 
 from app.routes import identity_controllers as c
 from app.schemas.identity_dtos import (
+    AuditPage,
+    TenantProfile,
     InternalTenant,
     InternalUser,
     RolePage,
@@ -45,6 +53,16 @@ router.add_api_route("/roles", c.create_role, methods=["POST"], status_code=201,
                      dependencies=[Depends(require_permission("roles", "write"))])
 router.add_api_route("/roles/{role_id}", c.update_role, methods=["PATCH"], response_model=RoleResponse,
                      dependencies=[Depends(require_permission("roles", "write"))])
+
+# Tenant profile (any signed-in user can read it; only a Tenant Administrator can rename it)
+router.add_api_route("/tenant", c.get_tenant, methods=["GET"], response_model=TenantProfile,
+                     dependencies=[Depends(require_authenticated)])
+router.add_api_route("/tenant", c.rename_tenant, methods=["PATCH"], response_model=TenantProfile,
+                     dependencies=[Depends(require_tenant_admin())])
+
+# Admin audit log (users, roles, tenant profile)
+router.add_api_route("/audit", c.list_audit, methods=["GET"], response_model=AuditPage,
+                     dependencies=[Depends(require_tenant_admin())])
 
 internal_router = APIRouter(prefix="/internal/v1", tags=["internal"], include_in_schema=False,
                             dependencies=[Depends(require_internal_service)])

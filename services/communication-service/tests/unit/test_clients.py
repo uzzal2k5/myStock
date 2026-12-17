@@ -17,6 +17,9 @@ class Config:
     async def require_category(self, tenant_id, category, keys):
         return self.values[category]
 
+    async def get_category(self, tenant_id, category):
+        return self.values.get(category, {})
+
 
 async def test_smtp_transport_uses_tenant_settings(monkeypatch):
     sent = {}
@@ -30,6 +33,34 @@ async def test_smtp_transport_uses_tenant_settings(monkeypatch):
     assert await t.sender_address(uuid.uuid4()) == "it@acme.com"
     await t.send(uuid.uuid4(), EmailMessage())
     assert sent["hostname"] == "smtp.acme.com" and sent["port"] == 465 and sent["use_tls"] is True
+
+
+async def test_personal_smtp_override_only_when_allowed(monkeypatch):
+    from dynamic_config import user_smtp_category
+
+    sent = {}
+
+    async def fake_send(message, **kw):
+        sent.update(kw)
+
+    monkeypatch.setattr(mail_clients.aiosmtplib, "send", fake_send)
+    uid = uuid.uuid4()
+    tenant = {"host": "smtp.acme.com", "from_address": "it@acme.com", "from_name": "Acme IT"}
+    mine = {"host": "smtp.me.com", "port": "2525", "security": "none", "from_address": "me@acme.com"}
+    t = SmtpTransport(Config({"smtp": tenant, user_smtp_category(uid): mine}))
+    # not allowed by the tenant: global server, even for the user
+    assert await t.sender_address(uuid.uuid4(), uid) == "Acme IT <it@acme.com>"
+    await t.send(uuid.uuid4(), EmailMessage(), uid)
+    assert sent["hostname"] == "smtp.acme.com"
+    # allowed: the user's own server for their mail, global for system mail
+    t = SmtpTransport(Config({"smtp": {**tenant, "allow_user_override": "true"}, user_smtp_category(uid): mine}))
+    assert await t.sender_address(uuid.uuid4(), uid) == "me@acme.com"
+    await t.send(uuid.uuid4(), EmailMessage(), uid)
+    assert sent["hostname"] == "smtp.me.com" and sent["port"] == 2525 and sent["start_tls"] is False
+    await t.send(uuid.uuid4(), EmailMessage())
+    assert sent["hostname"] == "smtp.acme.com"
+    # allowed but the user has no server of their own
+    assert await t.sender_address(uuid.uuid4(), uuid.uuid4()) == "Acme IT <it@acme.com>"
 
 
 async def test_imap_reader_fetches_unseen(monkeypatch):

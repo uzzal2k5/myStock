@@ -2,6 +2,9 @@
 
 const express = require('express');
 const { MODULES, apiBase, SECURITY_AGENT_STATUSES, OS_OPTIONS_API } = require('../models/modules');
+const {
+  DIRECTORY_FORMS, SSO_FIELDS, SSO_PROVIDERS, SMTP_FIELDS, USER_SMTP_FIELDS,
+} = require('../models/tenant-config');
 const { hasPermission } = require('../core/session-auth');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,6 +36,18 @@ function createPagesRouter(config) {
     });
   });
 
+  // Users moved to their own page (tenant roles need inline editing).
+  router.get('/modules/users', (req, res) => res.redirect(301, '/users'));
+  router.get('/users', (req, res) => {
+    if (!hasPermission(req.session, 'users:read')) {
+      return res.status(403).render('error', { message: 'You do not have access to users' });
+    }
+    return res.render('users', {
+      canWrite: hasPermission(req.session, 'users:write'),
+      isTenantAdmin: hasPermission(req.session, 'tenant:admin'),
+    });
+  });
+
   router.get('/modules/:module', (req, res) => {
     const mod = MODULES[req.params.module];
     if (!mod) return res.status(404).render('error', { message: 'Module not found' });
@@ -52,11 +67,17 @@ function createPagesRouter(config) {
 
   router.get('/mailbox', (req, res) => res.render('mailbox'));
   router.get('/search', (req, res) => res.render('search', { q: String(req.query.q || '').slice(0, 200) }));
+  // Everyone can open Settings (their own SMTP server, the Tenant ID); sections are shown by role.
   router.get('/settings', (req, res) => {
-    if (!hasPermission(req.session, 'settings:read')) {
-      return res.status(403).render('error', { message: 'You do not have access to settings' });
-    }
+    const isTenantAdmin = hasPermission(req.session, 'tenant:admin');
     return res.render('settings', {
+      isTenantAdmin,
+      canRead: hasPermission(req.session, 'settings:read'),
+      directoryForms: DIRECTORY_FORMS,
+      ssoFields: SSO_FIELDS,
+      ssoProviders: SSO_PROVIDERS,
+      smtpFields: SMTP_FIELDS,
+      userSmtpFields: USER_SMTP_FIELDS,
       canWrite: hasPermission(req.session, 'settings:write'),
       canVmOs: hasPermission(req.session, 'vm:read'),
       osApi: OS_OPTIONS_API,

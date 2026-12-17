@@ -29,6 +29,50 @@ class SettingsList(BaseModel):
     items: list[SettingResponse]
     total: int
     known_categories: dict[str, str]
+    admin_categories: list[str] = []
+
+
+class CategoryUpdate(BaseModel):
+    """Save a settings form. Empty secret values keep the stored secret; other empty values remove the key."""
+
+    model_config = ConfigDict(extra="forbid")
+    values: dict[str, str] = Field(default_factory=dict, max_length=100)
+    remove: list[str] = Field(default_factory=list, max_length=100)
+
+
+class MySmtpUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    host: str | None = Field(default=None, max_length=253)
+    port: str | None = Field(default=None, max_length=5)
+    username: str | None = Field(default=None, max_length=255)
+    password: str | None = Field(default=None, max_length=1024)
+    security: str | None = Field(default=None, max_length=10)
+    from_address: str | None = Field(default=None, max_length=254)
+    from_name: str | None = Field(default=None, max_length=100)
+
+
+class MySmtpResponse(BaseModel):
+    allowed: bool  # the Tenant Administrator enabled personal SMTP (smtp.allow_user_override)
+    configured: bool
+    values: dict[str, str]  # secrets masked
+
+
+class ConfigAuditEntryResponse(BaseModel):
+    audit_id: uuid.UUID
+    action: str
+    category: str
+    changes: dict
+    actor_id: uuid.UUID | None
+    actor_email: str | None
+    created_at: datetime
+
+
+class ConfigAuditPage(BaseModel):
+    items: list[ConfigAuditEntryResponse]
+    total: int
+    page: int
+    limit: int
+    pages: int
 
 
 class SearchResult(BaseModel):

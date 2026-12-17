@@ -3,7 +3,7 @@ import uuid
 import pytest
 from tenant_auth import flatten, has_permission
 
-from app.models.tenant import Tenant
+from app.models.tenant import Tenant, slugify
 from app.models.user import User
 from app.models.password_policy import password_policy_violations
 from app.models.permission_matrix import PermissionMatrix
@@ -30,10 +30,17 @@ def test_password_policy():
     assert len(password_policy_violations("short")) >= 3
 
 
-def test_tenant_subdomain_rules():
-    assert Tenant(name="Acme", subdomain="ACME").subdomain == "acme"
-    with pytest.raises(ValueError):
-        Tenant(name="Bad", subdomain="-bad-")
+def test_tenant_id_slug_rules():
+    assert Tenant(name="Acme", slug="ACME").slug == "acme"
+    for bad in ("-bad-", "has space", "admin", ""):
+        with pytest.raises(ValueError):
+            Tenant(name="Bad", slug=bad)
+
+
+def test_slugify_makes_plain_text_tenant_id():
+    assert slugify("Acme Corp (EU)") == "acme-corp-eu"
+    assert slugify("  Café   Ünïcode ") == "cafe-unicode"
+    assert slugify("x" * 80) == "x" * 63
 
 
 def test_federated_user_cannot_have_password():

@@ -28,6 +28,8 @@ from redis.asyncio import Redis
 
 from .permissions import (
     PERMISSION_CATALOG,
+    RESERVED_MODULES,
+    TENANT_ADMIN_PERMISSION,
     flatten,
     full_access_matrix,
     has_permission,
@@ -56,11 +58,7 @@ class TenantAuth:
         raw_tenant = request.headers.get("x-tenant-id")
         if not raw_tenant:
             raise TenantMismatchError("X-Tenant-ID header is required")
-        try:
-            header_tenant = uuid.UUID(raw_tenant)
-        except ValueError as exc:
-            raise TenantMismatchError("X-Tenant-ID must be a UUID") from exc
-        if header_tenant != ctx.tenant_id:
+        if not tenant_header_matches(raw_tenant, ctx):
             raise TenantMismatchError("X-Tenant-ID does not match the authenticated tenant")
 
         if self.check_perm_version and self.redis is not None:
@@ -70,6 +68,15 @@ class TenantAuth:
 
         request.state.auth = ctx
         return ctx
+
+
+def tenant_header_matches(raw: str, ctx: AuthContext) -> bool:
+    """X-Tenant-ID may carry the tenant's UUID or its human-readable Tenant ID (slug)."""
+    raw = raw.strip()
+    try:
+        return uuid.UUID(raw) == ctx.tenant_id
+    except ValueError:
+        return bool(ctx.tenant_slug) and raw.lower() == ctx.tenant_slug
 
 
 def _tenant_auth(request: Request) -> TenantAuth:
@@ -99,8 +106,17 @@ def require_permission(module: str, action: str) -> Callable[..., Any]:
     return _dependency
 
 
+def require_tenant_admin() -> Callable[..., Any]:
+    """Tenant Administrator only: AD/LDAP/SSO, global SMTP, tenant roles of users, audit log."""
+    return require_permission("tenant", "admin")
+
+
 async def require_authenticated(ctx: AuthContext = Depends(get_auth_context)) -> AuthContext:
+    """Any signed-in user of the tenant (used for the user's own settings and the tenant profile)."""
     return ctx
+
+
+require_authenticated.__rbac__ = ("*", "authenticated")  # explicit: no module permission needed
 
 
 async def require_internal_service(request: Request) -> None:
@@ -130,6 +146,8 @@ def internal_tenant_id(request: Request) -> uuid.UUID:
 __all__ = [
     "AuthContext",
     "PERMISSION_CATALOG",
+    "RESERVED_MODULES",
+    "TENANT_ADMIN_PERMISSION",
     "TenantAuth",
     "TokenService",
     "flatten",
@@ -143,5 +161,7 @@ __all__ = [
     "require_internal_service",
     "require_permission",
     "require_platform_admin",
+    "require_tenant_admin",
+    "tenant_header_matches",
     "validate_matrix",
 ]

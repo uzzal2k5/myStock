@@ -34,6 +34,11 @@ def settings_cache_key(tenant_id: Any, category: str) -> str:
     return f"tenant:{tenant_id}:settings:{category}"
 
 
+def user_smtp_category(user_id: Any) -> str:
+    """Settings category of one user's personal SMTP override (see the System gateway)."""
+    return f"user_smtp.{user_id}"
+
+
 class SettingsCipher:
     """Fernet envelope for secret settings. Accepts comma-separated keys (first = active) for rotation."""
 
@@ -141,4 +146,5 @@ __all__ = [
     "DynamicConfigManager",
     "SettingsCipher",
     "settings_cache_key",
+    "user_smtp_category",
 ]

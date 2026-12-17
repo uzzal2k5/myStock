@@ -6,9 +6,13 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field
 
 Provider = Literal["local", "ad", "ldap", "sso"]
+TenantRoleName = Literal["tenant_admin", "tenant_user"]
+# Human-readable Tenant ID ("acme-corp"); also accepted wherever a tenant UUID used to be required.
+SLUG_PATTERN = r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+TENANT_REF_PATTERN = r"^[A-Za-z0-9-]{1,63}$|^[0-9a-fA-F-]{36}$"
 
 
 class StrictModel(BaseModel):
@@ -17,7 +21,10 @@ class StrictModel(BaseModel):
 
 class TenantCreateRequest(StrictModel):
     name: str = Field(min_length=2, max_length=255)
-    subdomain: str = Field(min_length=1, max_length=63, pattern=r"^[a-z0-9-]+$")
+    # The Tenant ID people sign in with. Optional: derived from the name when left out.
+    # "subdomain" is still accepted for older clients.
+    slug: str | None = Field(default=None, min_length=1, max_length=63, pattern=SLUG_PATTERN,
+                             validation_alias=AliasChoices("slug", "subdomain"))
     admin_full_name: str = Field(min_length=1, max_length=255)
     admin_email: EmailStr
     admin_password: str = Field(min_length=12, max_length=256)
@@ -26,13 +33,15 @@ class TenantCreateRequest(StrictModel):
 class TenantResponse(BaseModel):
     tenant_id: uuid.UUID
     name: str
-    subdomain: str
+    slug: str
     status: str
     admin_user_id: uuid.UUID
     created_at: datetime
 
 
 class LoginRequest(StrictModel):
+    # Tenant ID (slug such as "acme-corp"); the X-Tenant-ID header is still accepted instead.
+    tenant: str | None = Field(default=None, max_length=63, pattern=TENANT_REF_PATTERN)
     email: EmailStr
     password: str = Field(min_length=1, max_length=1024)
     provider: Literal["local", "ad", "ldap"] = "local"
@@ -50,8 +59,11 @@ class SsoCallbackRequest(StrictModel):
 class LoginUser(BaseModel):
     user_id: uuid.UUID
     tenant_id: uuid.UUID
+    tenant: str
+    tenant_name: str
     email: str
     role: str | None
+    tenant_role: TenantRoleName
 
 
 class TokenResponse(BaseModel):
@@ -69,6 +81,7 @@ class UserCreateRequest(StrictModel):
     password: str | None = Field(default=None, max_length=256)
     role_id: uuid.UUID | None = None
     is_active: bool = True
+    tenant_role: TenantRoleName = "tenant_user"
 
 
 class UserUpdateRequest(StrictModel):
@@ -76,6 +89,7 @@ class UserUpdateRequest(StrictModel):
     is_active: bool | None = None
     role_id: uuid.UUID | None = None
     password: str | None = Field(default=None, max_length=256)
+    tenant_role: TenantRoleName | None = None
 
 
 class UserResponse(BaseModel):
@@ -85,6 +99,7 @@ class UserResponse(BaseModel):
     full_name: str | None
     auth_provider: str
     role_id: uuid.UUID | None
+    tenant_role: TenantRoleName
     is_active: bool
     created_at: datetime
 
@@ -126,7 +141,38 @@ class RolePage(BaseModel):
 class InternalTenant(BaseModel):
     tenant_id: uuid.UUID
     name: str
-    subdomain: str
+    slug: str
+
+
+class TenantProfile(BaseModel):
+    tenant_id: uuid.UUID
+    tenant: str  # human-readable Tenant ID
+    name: str
+    status: str
+    created_at: datetime
+
+
+class TenantRenameRequest(StrictModel):
+    name: str = Field(min_length=2, max_length=255)
+
+
+class AuditEntryResponse(BaseModel):
+    audit_id: uuid.UUID
+    action: str
+    target_type: str
+    target_id: str | None
+    actor_id: uuid.UUID | None
+    actor_email: str | None
+    details: dict
+    created_at: datetime
+
+
+class AuditPage(BaseModel):
+    items: list[AuditEntryResponse]
+    total: int
+    page: int
+    limit: int
+    pages: int
 
 
 class InternalUser(BaseModel):
