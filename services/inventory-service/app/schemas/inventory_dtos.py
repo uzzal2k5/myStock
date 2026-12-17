@@ -16,8 +16,10 @@ from app.models.asset_enums import (
     HardwareStatus,
     LicenseItemType,
     RecordType,
+    SecurityAgentStatus,
     VmStatus,
 )
+from app.models.vm_os_catalog import MAX_OS_OPTIONS
 
 Money = Annotated[Decimal, PlainSerializer(lambda v: f"{v:.2f}", return_type=str)]
 T = TypeVar("T")
@@ -40,7 +42,21 @@ class Page(BaseModel, Generic[T]):
 
 
 # ---------------- Virtual machines ----------------
-class VmCreate(In):
+class MountPoint(In):
+    path: str = Field(min_length=1, max_length=1024, description="Mount path or drive, e.g. /data or D:\\")
+    size_gb: int | None = Field(default=None, ge=0, le=10_000_000)
+    filesystem: str | None = Field(default=None, max_length=50, description="e.g. xfs, ext4, NTFS")
+
+
+class VmSecurityFields(In):
+    edr_product: str | None = Field(default=None, max_length=255, description="EDR agent, e.g. CrowdStrike Falcon")
+    edr_status: SecurityAgentStatus | None = None
+    av_product: str | None = Field(default=None, max_length=255, description="Antivirus, e.g. Microsoft Defender")
+    av_status: SecurityAgentStatus | None = None
+    siem_platform: str | None = Field(default=None, max_length=255, description="SIEM receiving logs, e.g. Splunk")
+
+
+class VmCreate(VmSecurityFields):
     hostname: str = Field(min_length=1, max_length=255)
     ip_address: IPvAnyAddress | None = None
     os_name: str | None = Field(default=None, max_length=255)
@@ -50,9 +66,11 @@ class VmCreate(In):
     host_node: str | None = Field(default=None, max_length=255)
     status: VmStatus = VmStatus.RUNNING
     metadata: dict[str, Any] = Field(default_factory=dict)
+    siem_integrated: bool = False
+    mount_points: list[MountPoint] = Field(default_factory=list, max_length=100)
 
 
-class VmUpdate(In):
+class VmUpdate(VmSecurityFields):
     hostname: str | None = Field(default=None, min_length=1, max_length=255)
     ip_address: IPvAnyAddress | None = None
     os_name: str | None = Field(default=None, max_length=255)
@@ -62,6 +80,8 @@ class VmUpdate(In):
     host_node: str | None = Field(default=None, max_length=255)
     status: VmStatus | None = None
     metadata: dict[str, Any] | None = None
+    siem_integrated: bool | None = None
+    mount_points: list[MountPoint] | None = Field(default=None, max_length=100)
 
 
 class VmResponse(Out):
@@ -76,8 +96,25 @@ class VmResponse(Out):
     host_node: str | None
     status: str
     metadata: dict[str, Any]
+    edr_product: str | None
+    edr_status: str | None
+    av_product: str | None
+    av_status: str | None
+    siem_integrated: bool
+    siem_platform: str | None
+    mount_points: list[dict[str, Any]]
     created_at: datetime
     updated_at: datetime
+
+
+class VmOsOptionsUpdate(In):
+    items: list[str] = Field(max_length=MAX_OS_OPTIONS,
+                             description="Operating systems in display order; an empty list restores the defaults")
+
+
+class VmOsOptionsResponse(BaseModel):
+    items: list[str]
+    is_default: bool = Field(description="True while the tenant uses the built-in list")
 
 
 # ---------------- Hardware & laptops ----------------

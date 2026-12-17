@@ -13,6 +13,7 @@ from app.services.expiry_report import ExpiryReport
 from app.services.inventory_analytics import InventoryAnalytics
 from app.services.hardware_lifecycle import HardwareLifecycle
 from app.services.reconcile_counters import ReconcileCounters
+from app.services.vm_os_catalog import VmOsCatalog
 from app.models.assets import DomainCertificate, HardwareAsset, LicenseSubscription, VirtualMachine
 from app.core.database import uow_factory
 
@@ -65,6 +66,10 @@ def analytics(request: Request) -> InventoryAnalytics:
 def reconcile(request: Request) -> ReconcileCounters:
     c = container(request)
     return ReconcileCounters(uow_factory(c.db), c.redis)
+
+
+def vm_os_catalog(request: Request) -> VmOsCatalog:
+    return VmOsCatalog(uow_factory(container(request).db))
 
 
 def cipher(request: Request) -> SecretCipher:

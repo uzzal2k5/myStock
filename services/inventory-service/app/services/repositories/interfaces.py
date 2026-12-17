@@ -62,6 +62,14 @@ class AnalyticsQuery(ABC):
     async def assignment_activity(self, since: datetime) -> list[tuple[date, str, int]]: ...
 
 
+class VmOsOptionRepository(ABC):
+    @abstractmethod
+    async def list(self) -> list[str]: ...
+
+    @abstractmethod
+    async def replace(self, names: list[str]) -> None: ...
+
+
 class InventoryUnitOfWork(ABC):
     vms: AssetRepository
     hardware: AssetRepository
@@ -70,6 +78,7 @@ class InventoryUnitOfWork(ABC):
     assignments: AssignmentRepository
     expiry: ExpiryQuery
     analytics: AnalyticsQuery
+    os_options: VmOsOptionRepository
 
     async def __aenter__(self) -> "InventoryUnitOfWork":
         return self

@@ -168,7 +168,7 @@ test('dashboard is branded myStock and only wires endpoints the user may read', 
   const html = await res.text();
   assert.match(html, /<title>Dashboard · myStock<\/title>/);
   assert.doesNotMatch(html, /IT Inventory/);
-  assert.match(html, /src="\/static\/js\/dashboard\.js"/);
+  assert.match(html, /src="\/static\/js\/dashboard\.js\?v=[0-9a-f]{12}"/);
   // The fake token grants vm/settings only: no inventory or dashboard permission.
   assert.match(html, /data-analytics=""/);
   assert.match(html, /data-summary=""/);
@@ -192,4 +192,49 @@ test('theme follows the saved cookie and assets are compressed', async () => {
   assert.match(odd, /data-theme="dark"/);
   const css = await fetch(`${base}/static/css/app.css`, { headers: { 'accept-encoding': 'gzip' } });
   assert.equal(css.headers.get('content-encoding'), 'gzip');
+});
+
+test('static assets use content-hashed URLs so deploys never mix old JS with new pages', async () => {
+  const html = await (await new Agent().req('/login')).text();
+  const m = /<script src="(\/static\/js\/app\.js\?v=([0-9a-f]{12}))" defer>/.exec(html);
+  assert.ok(m, 'app.js is versioned');
+  assert.match(html, new RegExp(`/static/css/app\\.css\\?v=${m[2]}`));
+  const versioned = await fetch(base + m[1]);
+  assert.equal(versioned.status, 200);
+  assert.match(versioned.headers.get('cache-control'), /immutable/);
+  assert.match(await versioned.text(), /initThemeToggle/);
+  const bare = await fetch(`${base}/static/js/app.js`);
+  assert.equal(bare.headers.get('cache-control'), 'no-cache');
+});
+
+test('VM list links to a detail page with security fields, mount points and the OS picker', async () => {
+  const agent = new Agent();
+  await agent.login();
+  const list = await (await agent.req('/modules/vms')).text();
+  assert.match(list, /data-detail-base="\/modules\/vms\/"/);
+  assert.match(list, /data-os-picker data-os-api="\/api\/v1\/inventory\/vm-os-options"/);
+
+  const id = '3f2b1c4d-5e6f-4a1b-8c9d-0e1f2a3b4c5d';
+  const detail = await agent.req(`/modules/vms/${id}`);
+  assert.equal(detail.status, 200);
+  const html = await detail.text();
+  assert.match(html, new RegExp(`data-api="/api/v1/inventory/vms/${id}"`));
+  for (const name of ['edr_product', 'edr_status', 'av_product', 'av_status', 'siem_integrated', 'siem_platform']) {
+    assert.match(html, new RegExp(`name="${name}"`), name);
+  }
+  assert.match(html, /id="mounts"/);
+  assert.match(html, /id="add-mount"/); // vm:write granted
+  assert.match(html, /<option value="not_installed">not installed<\/option>/);
+
+  assert.equal((await agent.req('/modules/vms/not-a-uuid')).status, 404);
+  assert.equal((await agent.req('/modules/vms/../x')).status, 404);
+});
+
+test('settings page shows the VM operating system list editor read-only without settings:write', async () => {
+  const agent = new Agent();
+  await agent.login();
+  const html = await (await agent.req('/settings')).text();
+  assert.match(html, /id="vm-os-settings" data-endpoint="\/api\/v1\/inventory\/vm-os-options"/);
+  assert.match(html, /<textarea name="items" rows="12" readonly>/);
+  assert.doesNotMatch(html, /id="vm-os-reset"/);
 });

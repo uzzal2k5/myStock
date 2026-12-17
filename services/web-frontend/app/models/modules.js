@@ -5,11 +5,14 @@
 const MODULES = {
   vms: {
     title: 'Virtual Machines', service: 'inventory', path: '/vms', idField: 'vm_id', permission: 'vm:read',
-    columns: ['hostname', 'ip_address', 'os_name', 'vcpu', 'ram_gb', 'status'],
+    // Each row links to /modules/vms/<id>, where EDR, AV, SIEM and mount points are edited.
+    detail: true,
+    columns: ['hostname', 'ip_address', 'os_name', 'vcpu', 'ram_gb', 'status', 'edr_status', 'av_status'],
     fields: [
       { name: 'hostname', type: 'text', required: true },
       { name: 'ip_address', type: 'text' },
-      { name: 'os_name', type: 'text' },
+      // Options come from the tenant's list (GET /api/v1/inventory/vm-os-options) plus "Other".
+      { name: 'os_name', type: 'os-select' },
       { name: 'vcpu', type: 'number' },
       { name: 'ram_gb', type: 'number' },
       { name: 'storage_gb', type: 'number' },
@@ -120,8 +123,11 @@ const MODULES = {
   },
 };
 
+const SECURITY_AGENT_STATUSES = ['active', 'inactive', 'not_installed'];
+const OS_OPTIONS_API = '/api/v1/inventory/vm-os-options';
+
 function apiBase(mod) {
   return `/api/v1/${mod.service}${mod.path}`;
 }
 
-module.exports = { MODULES, apiBase };
+module.exports = { MODULES, apiBase, SECURITY_AGENT_STATUSES, OS_OPTIONS_API };

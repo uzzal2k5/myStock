@@ -1,4 +1,4 @@
-<%- include('partials/header', { title: 'Dashboard', active: 'dashboard', scripts: ['/static/js/dashboard.js'] }) %>
+<%- include('partials/header', { title: 'Dashboard', active: 'dashboard', scripts: [asset('js/dashboard.js')] }) %>
 <div id="dashboard" class="dash" data-poll-seconds="<%= pollSeconds %>"
      data-summary="<%= canSummary ? '/api/v1/operations/dashboard/summary' : '' %>"
      data-analytics="<%= canInventory ? '/api/v1/inventory/analytics' : '' %>"

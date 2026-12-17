@@ -13,6 +13,7 @@ EXPECTED = {
     ("PATCH", "/api/v1/inventory/licenses/{item_id}"), ("DELETE", "/api/v1/inventory/licenses/{item_id}"),
     ("GET", "/api/v1/inventory/domains-certs"), ("POST", "/api/v1/inventory/domains-certs"),
     ("GET", "/api/v1/inventory/expiring"),
+    ("GET", "/api/v1/inventory/vm-os-options"), ("PUT", "/api/v1/inventory/vm-os-options"),
 }
 
 

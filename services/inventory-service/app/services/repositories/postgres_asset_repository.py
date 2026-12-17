@@ -21,6 +21,7 @@ from app.services.repositories.interfaces import (
     AssetRepository,
     AssignmentRepository,
     ExpiryQuery,
+    VmOsOptionRepository,
 )
 from app.models.db.inventory_models import (
     DomainCertificateModel,
@@ -28,6 +29,7 @@ from app.models.db.inventory_models import (
     HardwareAssignmentModel,
     LicenseSubscriptionModel,
     VirtualMachineModel,
+    VmOsOptionModel,
 )
 
 A = TypeVar("A", bound=Asset)
@@ -180,3 +182,21 @@ class PostgresAnalyticsQuery(AnalyticsQuery):
             .where(A.tenant_id == self.tenant_id, A.created_at >= since)
             .group_by(day, A.action).order_by(day))
         return [(d, action, int(n)) for d, action, n in rows.all()]
+
+
+class PostgresVmOsOptionRepository(VmOsOptionRepository):
+    def __init__(self, session: AsyncSession, tenant_id: uuid.UUID):
+        self.s = session
+        self.tenant_id = tenant_id
+
+    async def list(self) -> list[str]:
+        O = VmOsOptionModel
+        rows = await self.s.scalars(select(O.name).where(O.tenant_id == self.tenant_id)
+                                    .order_by(O.sort_order, O.name))
+        return list(rows)
+
+    async def replace(self, names: list[str]) -> None:
+        await self.s.execute(delete(VmOsOptionModel).where(VmOsOptionModel.tenant_id == self.tenant_id))
+        self.s.add_all([VmOsOptionModel(tenant_id=self.tenant_id, option_id=uuid.uuid4(), name=n, sort_order=i)
+                        for i, n in enumerate(names)])
+        await self.s.flush()

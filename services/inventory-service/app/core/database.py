@@ -18,6 +18,7 @@ from app.services.repositories.postgres_asset_repository import (
     PostgresAssetRepository,
     PostgresAssignmentRepository,
     PostgresExpiryQuery,
+    PostgresVmOsOptionRepository,
 )
 
 
@@ -41,6 +42,7 @@ class SqlInventoryUnitOfWork(InventoryUnitOfWork):
         self.assignments = PostgresAssignmentRepository(s, t)
         self.expiry = PostgresExpiryQuery(s, t)
         self.analytics = PostgresAnalyticsQuery(s, t)
+        self.os_options = PostgresVmOsOptionRepository(s, t)
         return self
 
     async def __aexit__(self, *exc: object) -> None:

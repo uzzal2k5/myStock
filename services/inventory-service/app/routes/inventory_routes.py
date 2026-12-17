@@ -13,6 +13,7 @@ from app.schemas.inventory_dtos import (
     HardwareResponse,
     LicenseResponse,
     Page,
+    VmOsOptionsResponse,
     VmResponse,
 )
 
@@ -38,6 +39,10 @@ def crud(path: str, id_path: str, module: str, ctl: dict, model, *, delete_perm:
 
 crud("/vms", "/vms/{vm_id}", "vm", {"list": c.list_vms, "create": c.create_vm, "get": c.get_vm,
                                      "update": c.update_vm, "delete": c.delete_vm}, VmResponse)
+router.add_api_route("/vm-os-options", c.get_vm_os_options, methods=["GET"], response_model=VmOsOptionsResponse,
+                     dependencies=perm("vm", "read"))
+router.add_api_route("/vm-os-options", c.put_vm_os_options, methods=["PUT"], response_model=VmOsOptionsResponse,
+                     dependencies=perm("settings", "write"))
 crud("/hardware", "/hardware/{hardware_id}", "hardware",
      {"list": c.list_hardware, "create": c.create_hardware, "get": c.get_hardware,
       "update": c.update_hardware, "delete": c.delete_hardware}, HardwareResponse)

@@ -1,7 +1,8 @@
 <%- include('partials/header', { title: mod.title, active: key }) %>
 <h1><%= mod.title %></h1>
 <div id="module" data-api="<%= api %>" data-id-field="<%= mod.idField %>"
-     data-columns="<%= JSON.stringify(mod.columns) %>" data-can-reveal="<%= canReveal %>">
+     data-columns="<%= JSON.stringify(mod.columns) %>" data-can-reveal="<%= canReveal %>"
+     data-detail-base="<%= mod.detail ? '/modules/' + key + '/' : '' %>">
   <div class="toolbar">
     <button type="button" data-action="prev">‹ Prev</button>
     <span id="page-info"></span>
@@ -23,6 +24,8 @@
           <select name="<%= f.name %>" data-type="select" <%= f.required ? 'required' : '' %>>
             <% for (const o of f.options) { %><option value="<%= o %>"><%= o || '—' %></option><% } %>
           </select>
+        <% } else if (f.type === 'os-select') { %>
+          <%- include('partials/os-picker', { name: f.name, osApi, value: '' }) %>
         <% } else if (f.type === 'textarea' || f.type === 'json') { %>
           <textarea name="<%= f.name %>" data-type="<%= f.type %>" placeholder="<%= f.placeholder || '' %>" <%= f.required ? 'required' : '' %>></textarea>
         <% } else { %>

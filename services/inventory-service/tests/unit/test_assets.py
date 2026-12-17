@@ -66,3 +66,17 @@ def test_add_months_wraps_years():
     assert _add_months(date(2026, 1, 31), 0) == date(2026, 1, 1)
     assert _add_months(date(2026, 3, 1), 23) == date(2028, 2, 1)
     assert _pct(1, 3) == 33.3 and _pct(5, 0) == 0.0
+
+
+def test_vm_security_rules():
+    vm = VirtualMachine(tenant_id=uuid.uuid4(), hostname="h", edr_status="active",
+                        mount_points=[{"path": "/"}, {"path": "/var"}])
+    vm.validate()
+    with pytest.raises(ValueError):
+        VirtualMachine(tenant_id=uuid.uuid4(), hostname="h", av_status="unknown").validate()
+    with pytest.raises(DomainRuleViolation, match="needs a path"):
+        VirtualMachine(tenant_id=uuid.uuid4(), hostname="h", mount_points=[{"size_gb": 1}]).validate()
+    vm.apply({"siem_integrated": None, "mount_points": None})
+    assert vm.siem_integrated is False and vm.mount_points == []
+    vm.apply({"edr_product": "SentinelOne", "siem_platform": "QRadar"})
+    assert "SentinelOne" in vm.search_document()["text"] and "QRadar" in vm.search_document()["text"]
