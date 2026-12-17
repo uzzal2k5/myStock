@@ -5,9 +5,10 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models.email_enums import LinkedModule
+from app.models.inquiry import InquiryService
 
 
 class EmailSendResponse(BaseModel):
@@ -110,3 +111,36 @@ class NotificationIdsRequest(BaseModel):
 class NotificationChangeResponse(BaseModel):
     changed: int
     unread: int
+
+
+class InquiryRequest(BaseModel):
+    """PipaOps Contact page form. Lengths match the vendor_inquiries columns."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    full_name: str = Field(..., min_length=2, max_length=120)
+    organization: str = Field(..., min_length=2, max_length=160)
+    email: EmailStr
+    mobile: str | None = Field(None, max_length=40, pattern=r"^\+?[0-9][0-9 ()\-]{5,38}$")
+    service: InquiryService
+    subject: str = Field(..., min_length=3, max_length=200)
+    message: str = Field(..., min_length=10, max_length=5000)
+
+    @field_validator("full_name", "organization", "subject")
+    @classmethod
+    def single_line(cls, value: str) -> str:
+        if any(c in value for c in "\r\n\t"):
+            raise ValueError("must be a single line")
+        return value
+
+    @field_validator("mobile", mode="before")
+    @classmethod
+    def blank_mobile(cls, value: str | None) -> str | None:
+        return value.strip() or None if isinstance(value, str) else value
+
+
+class InquiryResponse(BaseModel):
+    inquiry_id: uuid.UUID
+    status: str
+    emailed: bool
+    created_at: datetime

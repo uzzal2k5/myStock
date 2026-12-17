@@ -8,8 +8,15 @@ data:
   COOKIE_SECURE: "true"
   DASHBOARD_POLL_SECONDS: "30"
   NOTIFICATION_POLL_SECONDS: "60"
-  # Footer "Developed by PipaOps" link: set to the official PipaOps contact page (https or mailto).
+  # Login page footer "Developed by PipaOps" link (https or mailto).
   PIPAOPS_CONTACT_URL: ""
+  # PipaOps Contact page: official details only; empty values are hidden on the page.
+  PIPAOPS_WEBSITE_URL: ""
+  PIPAOPS_PHONE: ""
+  PIPAOPS_EMAIL: ""
+  PIPAOPS_WHATSAPP: ""
+  PIPAOPS_ADDRESS: ""
+  PIPAOPS_MAP_URL: ""
   IDENTITY_SERVICE_URL: "http://identity-service:8001"
   INVENTORY_SERVICE_URL: "http://inventory-service:8002"
   VAULT_SERVICE_URL: "http://vault-service:8003"

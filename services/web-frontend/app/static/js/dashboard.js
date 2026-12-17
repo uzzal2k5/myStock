@@ -3,7 +3,8 @@
 // myStock Command Center. Every figure comes from the tenant-scoped service APIs
 // (operations dashboard counters, inventory analytics, inventory expiring) through
 // the BFF proxy. All text is written with textContent; charts are plain SVG.
-(function () {
+// Runs on every visit to the page, also after partial navigation (nav.js); `scope` ends with the page.
+window.myStock.page(function (scope) {
   const root = document.getElementById('dashboard');
   if (!root || !window.myStock) return;
   const { api } = window.myStock;
@@ -551,7 +552,7 @@
       h('span', null, now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })));
   };
   tickClock();
-  setInterval(tickClock, 15000);
+  scope.every(tickClock, 15000);
 
   const seconds = Number(root.dataset.pollSeconds) || 30;
   const ring = document.getElementById('dash-ring');
@@ -563,7 +564,7 @@
     ring.style.setProperty('stroke-dashoffset', String(100 - (left / seconds) * 100));
   };
   document.getElementById('dash-refresh').addEventListener('click', () => { left = seconds; refresh(); tick(); });
-  window.addEventListener('scroll', hideTip, { passive: true });
+  window.addEventListener('scroll', hideTip, { passive: true, signal: scope.signal });
   refresh();
-  setInterval(tick, 1000);
-}());
+  scope.every(tick, 1000);
+});

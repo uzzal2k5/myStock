@@ -29,3 +29,4 @@ class EmailCategory(StrEnum):
     TASK_NOTIFICATION = "task_notification"
     EXPIRY_ALERT = "expiry_alert"
     INBOX = "inbox"
+    VENDOR_INQUIRY = "vendor_inquiry"

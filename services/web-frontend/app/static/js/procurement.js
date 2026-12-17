@@ -3,7 +3,8 @@
 // Procurement (PR/PO) screen: status tracking, collapsible "add new PR/PO" panel, records list,
 // details dialog (PR + PO, items, history), status workflow and Excel/PDF exports.
 // Everything is rendered with textContent; the server decides which status moves the user may make.
-(function () {
+// Runs on every visit to the page, also after partial navigation (nav.js); `scope` ends with the page.
+window.myStock.page(function (scope) {
   const root = document.getElementById('proc');
   if (!root) return;
   const { api, el } = window.myStock;
@@ -226,7 +227,7 @@
       toast('Preparing your report…');
     });
   }
-  document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; }, { signal: scope.signal });
 
   // ---- add panel (shared collapsible split layout, wired by app.js; collapsed by default) ----
   root.addEventListener('split:toggle', (e) => {
@@ -776,4 +777,4 @@
   // Deep link: /modules/procurement?open=<pr_id> (used by global search).
   const deep = new URLSearchParams(window.location.search).get('open');
   load().then(() => { if (deep && /^[0-9a-f-]{36}$/i.test(deep)) openDetail(deep); });
-})();
+});

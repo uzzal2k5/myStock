@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from app.models.email import EmailRecord
+from app.models.inquiry import VendorInquiry
 from app.models.notification import Notification
 
 
@@ -44,9 +45,15 @@ class NotificationRepository(ABC):
     async def dismiss(self, user_id: uuid.UUID, ids: list[uuid.UUID] | None, read_only: bool = False) -> int: ...
 
 
+class InquiryRepository(ABC):
+    @abstractmethod
+    async def add(self, inquiry: VendorInquiry) -> None: ...
+
+
 class CommunicationUnitOfWork(ABC):
     emails: EmailRepository
     notifications: NotificationRepository
+    inquiries: InquiryRepository
 
     async def __aenter__(self) -> "CommunicationUnitOfWork":
         return self

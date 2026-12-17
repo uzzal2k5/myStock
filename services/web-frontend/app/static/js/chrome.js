@@ -86,6 +86,8 @@
     document.addEventListener('click', (event) => {
       for (const m of menus) if (!m.wrap.contains(event.target)) m.close();
     });
+    // Partial navigation (nav.js) keeps the header: close its panels when another page is shown.
+    document.addEventListener('mystock:navigate', () => closeAll());
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
       const open = menus.find((m) => !m.wrap.querySelector('[data-menu-panel]').hidden);

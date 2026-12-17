@@ -2,7 +2,8 @@
 
 // Settings → Personalize Tenant Domain. Everyone sees the status; Tenant Administrators change it
 // (save → confirm by typing the domain again → TXT record → verify). The identity API enforces all of it.
-(function () {
+// Runs on every visit to the page, also after partial navigation (nav.js); `scope` ends with the page.
+window.myStock.page(function (scope) {
   const { api } = window.myStock;
 
   // Same rules as the identity service, so most mistakes are caught before the confirm step.
@@ -19,7 +20,7 @@
   const fmt = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—');
   const STATUS = { none: ['Not set', 'muted'], pending: ['Pending verification', 'warn'], verified: ['Verified', 'ok'] };
 
-  document.addEventListener('DOMContentLoaded', () => {
+  (() => {
     const root = document.getElementById('tenant-domain');
     if (!root) return;
     const isAdmin = root.dataset.admin === 'true';
@@ -160,5 +161,5 @@
     }
 
     load();
-  });
-})();
+  })();
+});

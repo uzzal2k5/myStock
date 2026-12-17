@@ -22,13 +22,15 @@ class OutboundAttachment:
 
 def build_message(*, sender: str, to: list[str], cc: list[str], subject: str, body_text: str | None,
                   body_html: str | None = None, attachments: list[OutboundAttachment] | None = None,
-                  link: tuple[str, uuid.UUID] | None = None) -> EmailMessage:
+                  link: tuple[str, uuid.UUID] | None = None, reply_to: str | None = None) -> EmailMessage:
     msg = EmailMessage(policy=policy.SMTP)  # SMTP policy rejects CR/LF header injection
     msg["From"] = sender
     msg["To"] = ", ".join(to)
     if cc:
         msg["Cc"] = ", ".join(cc)
     msg["Subject"] = subject
+    if reply_to:
+        msg["Reply-To"] = reply_to
     domain = sender.rsplit("@", 1)[-1] if "@" in sender else None
     msg["Message-ID"] = make_msgid(domain=domain)
     if link:

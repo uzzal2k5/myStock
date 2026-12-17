@@ -66,6 +66,7 @@ function createApp(config, { sessionStore, identityClient } = {}) {
   // browsers never keep running an older app.js against newer pages.
   const assetVersion = hashDirectory(path.join(__dirname, 'static'));
   app.locals.asset = (file) => `/static/${file}?v=${assetVersion}`;
+  app.locals.assetVersion = assetVersion;
   app.locals.icon = icon;
   app.locals.developer = config.developer || { name: 'PipaOps', contactUrl: '' };
   app.locals.notificationPollSeconds = config.notificationPollSeconds || 60;
@@ -100,6 +101,10 @@ function createApp(config, { sessionStore, identityClient } = {}) {
     res.locals.auth = null;
     res.locals.can = () => false;
     res.locals.year = new Date().getFullYear();
+    // Partial navigation (static/js/nav.js): render only the page body. The response differs by this
+    // header, so caches must keep the two apart.
+    res.locals.partial = req.get('x-mystock-nav') === 'partial';
+    res.vary('X-myStock-Nav');
     next();
   });
 
