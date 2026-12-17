@@ -32,6 +32,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/system/settings/{category}:
+    put:
+      tags:
+      - system
+      summary: Update Category
+      operationId: update_category_api_v1_system_settings__category__put
+      parameters:
+      - name: category
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9_.\-]{0,99}$
+          title: Category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/system/settings/{category}/{key}:
     put:
       tags:
@@ -101,6 +134,101 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/system/audit:
+    get:
+      tags:
+      - system
+      summary: Config Audit
+      operationId: config_audit_api_v1_system_audit_get
+      parameters:
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^[a-z0-9][a-z0-9_.\-]{0,99}$
+          - type: 'null'
+          title: Category
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 1-based page number
+          default: 1
+          title: Page
+        description: 1-based page number
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size
+          default: 25
+          title: Limit
+        description: Page size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigAuditPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/system/me/smtp:
+    get:
+      tags:
+      - system
+      summary: Get My Smtp
+      operationId: get_my_smtp_api_v1_system_me_smtp_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MySmtpResponse'
+    put:
+      tags:
+      - system
+      summary: Put My Smtp
+      operationId: put_my_smtp_api_v1_system_me_smtp_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MySmtpUpdate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MySmtpResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - system
+      summary: Delete My Smtp
+      operationId: delete_my_smtp_api_v1_system_me_smtp_delete
+      responses:
+        '204':
+          description: Successful Response
   /api/v1/system/search:
     get:
       tags:
@@ -150,6 +278,93 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
+    CategoryUpdate:
+      properties:
+        values:
+          additionalProperties:
+            type: string
+          type: object
+          maxProperties: 100
+          title: Values
+        remove:
+          items:
+            type: string
+          type: array
+          maxItems: 100
+          title: Remove
+      additionalProperties: false
+      type: object
+      title: CategoryUpdate
+      description: Save a settings form. Empty secret values keep the stored secret;
+        other empty values remove the key.
+    ConfigAuditEntryResponse:
+      properties:
+        audit_id:
+          type: string
+          format: uuid
+          title: Audit Id
+        action:
+          type: string
+          title: Action
+        category:
+          type: string
+          title: Category
+        changes:
+          additionalProperties: true
+          type: object
+          title: Changes
+        actor_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Actor Id
+        actor_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor Email
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - audit_id
+      - action
+      - category
+      - changes
+      - actor_id
+      - actor_email
+      - created_at
+      title: ConfigAuditEntryResponse
+    ConfigAuditPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ConfigAuditEntryResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        pages:
+          type: integer
+          title: Pages
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - limit
+      - pages
+      title: ConfigAuditPage
     HTTPValidationError:
       properties:
         detail:
@@ -159,6 +374,72 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    MySmtpResponse:
+      properties:
+        allowed:
+          type: boolean
+          title: Allowed
+        configured:
+          type: boolean
+          title: Configured
+        values:
+          additionalProperties:
+            type: string
+          type: object
+          title: Values
+      type: object
+      required:
+      - allowed
+      - configured
+      - values
+      title: MySmtpResponse
+    MySmtpUpdate:
+      properties:
+        host:
+          anyOf:
+          - type: string
+            maxLength: 253
+          - type: 'null'
+          title: Host
+        port:
+          anyOf:
+          - type: string
+            maxLength: 5
+          - type: 'null'
+          title: Port
+        username:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Username
+        password:
+          anyOf:
+          - type: string
+            maxLength: 1024
+          - type: 'null'
+          title: Password
+        security:
+          anyOf:
+          - type: string
+            maxLength: 10
+          - type: 'null'
+          title: Security
+        from_address:
+          anyOf:
+          - type: string
+            maxLength: 254
+          - type: 'null'
+          title: From Address
+        from_name:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: From Name
+      additionalProperties: false
+      type: object
+      title: MySmtpUpdate
     SearchResponse:
       properties:
         query:
@@ -274,6 +555,12 @@ components:
             type: string
           type: object
           title: Known Categories
+        admin_categories:
+          items:
+            type: string
+          type: array
+          title: Admin Categories
+          default: []
       type: object
       required:
       - items

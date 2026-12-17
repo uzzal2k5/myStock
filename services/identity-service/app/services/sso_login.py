@@ -16,6 +16,7 @@ from app.models.auth_provider import AuthProvider
 from app.services.ports import DirectorySettingsReader, OidcClient
 from app.services.session_service import SessionService
 from app.services.authenticate_user import LoginResult
+from app.services.tenant_lookup import resolve_tenant
 
 SAML_PROVIDERS = {"saml"}
 
@@ -27,13 +28,19 @@ def _pkce_pair() -> tuple[str, str]:
 
 
 class StartSsoLogin:
-    def __init__(self, oidc: OidcClient, sessions: SessionService):
+    def __init__(self, uow_factory: Callable[[uuid.UUID | None], IdentityUnitOfWork], oidc: OidcClient,
+                 sessions: SessionService):
+        self.uow_factory = uow_factory
         self.oidc = oidc
         self.sessions = sessions
 
-    async def execute(self, tenant_id: uuid.UUID, provider: str) -> str:
+    async def execute(self, tenant_ref: str | uuid.UUID, provider: str) -> str:
         if provider in SAML_PROVIDERS:
             raise NotImplementedFeatureError("SAML 2.0 is not available yet; configure an OIDC provider")
+        tenant = await resolve_tenant(self.uow_factory, tenant_ref)
+        if tenant is None or not tenant.is_active:
+            raise UnauthorizedError("Unknown tenant")
+        tenant_id = tenant.tenant_id
         state = secrets.token_urlsafe(32)
         verifier, challenge = _pkce_pair()
         url = await self.oidc.authorization_url(tenant_id, provider, state, challenge)
@@ -75,4 +82,4 @@ class CompleteSsoLogin:
 
         async with self.uow_factory(tenant_id) as uow:
             role = await uow.roles.get(user.role_id) if user.role_id else None
-        return LoginResult(await self.sessions.issue(user, role), user, role)
+        return LoginResult(await self.sessions.issue(user, role, tenant.slug), user, role, tenant)

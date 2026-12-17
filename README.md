@@ -53,9 +53,23 @@ services/web-frontend/app/
 
 ## How tenancy and access control work
 
-* **JWT** (HS256) carries `sub`, `tenant_id`, `role`, flattened `permissions`
-  (`module:action`) and a permission version. Every request must send
-  `X-Tenant-ID`, and it must match the token.
+* **Tenant ID**: every tenant has a plain-text Tenant ID such as `acme-corp` (lowercase
+  letters, digits and hyphens). People type it at sign-in and it is shown across the app.
+  It never changes; the display name can. Internally each tenant also keeps a UUID that
+  the databases use, and `X-Tenant-ID` accepts either form.
+* **Tenant roles**: every user is a **Tenant Administrator** or a **Tenant User**.
+  Administrators hold every permission plus `tenant:admin`, which no role can grant; it
+  guards Active Directory, LDAP, SSO, global SMTP and IMAP settings, administrator
+  assignments, the organisation name and the audit log. Tenant Users get the permissions
+  of their assigned role. Only an administrator can create, promote, demote or edit an
+  administrator, and a tenant always keeps at least one active administrator.
+* **Audit log**: every change to users, roles, the tenant profile (identity
+  `admin_audit_log`) and settings (system `config_audit_log`) is written in the same
+  transaction as the change. Secret values are never recorded. Administrators see both
+  on the Settings page (`GET /api/v1/identity/audit`, `GET /api/v1/system/audit`).
+* **JWT** (HS256) carries `sub`, `tenant_id`, `tenant` (the Tenant ID), `tenant_role`,
+  `role`, flattened `permissions` (`module:action`) and a permission version. Every
+  request must send `X-Tenant-ID`, and it must match the token.
 * **Immediate revocation**: changing a user's role, deactivating them or editing a role
   bumps `tenant:{tid}:user:{uid}:perm_v` in Redis; older tokens fail at once. If the key
   is missing the request is refused (fail closed).
@@ -68,6 +82,12 @@ services/web-frontend/app/
 * **Zero hardcoding**: SMTP/IMAP, AD/LDAP, SSO and storage paths are per-tenant settings
   held by the System gateway (secrets Fernet-encrypted) and read through
   `DynamicConfigManager` with a Redis cache. `scripts/check-hardcoding.py` runs in CI.
+  AD, LDAP, SSO and SMTP keys are validated per field (`PUT /api/v1/system/settings/<category>`
+  saves a whole form at once; an empty secret keeps the saved one).
+* **SMTP**: the tenant's global SMTP server sends everything by default. When an
+  administrator turns on `smtp.allow_user_override`, each user can save their own server
+  under Settings → My SMTP server (`/api/v1/system/me/smtp`); mail they send from the
+  mailbox then uses it, while alerts and notifications keep using the global server.
 
 ## Quick start (Podman or Docker)
 
@@ -81,12 +101,12 @@ open http://localhost:3000 # sign in with the Tenant ID, Email and Password it p
 ```
 
 The last step of `setup-local.sh` (also `make local-account`) creates a default **local
-development** tenant with a Tenant Admin, and prints its sign-in:
+development** tenant with a Tenant Administrator, and prints its sign-in:
 
 ```
 ================ Local sign-in (development only) ================
   URL        http://localhost:3000
-  Tenant ID  1b4e...-...
+  Tenant ID  local-dev
   Email      admin@example.com
   Password   Local-3f9a1c2b7d4e-Aa1!
 ==================================================================
@@ -100,20 +120,21 @@ line in `.env` before the first run:
 | Variable | Default |
 | --- | --- |
 | `LOCAL_TENANT_NAME` | `Local Dev` |
-| `LOCAL_TENANT_SUBDOMAIN` | `local` |
+| `LOCAL_TENANT_ID` | `local-dev` (an older `.env` with a UUID here keeps its `LOCAL_TENANT_SUBDOMAIN`) |
 | `LOCAL_ADMIN_NAME` | `Local Admin` |
 | `LOCAL_ADMIN_EMAIL` | `admin@example.com` |
 | `LOCAL_ADMIN_PASSWORD` | random (12+ chars, upper, lower, digit, symbol) |
 | `IDENTITY_URL` / `WEB_URL` | `http://localhost:8001` / `http://localhost:3000` |
 
 `SKIP_LOCAL_ACCOUNT=1 ./scripts/setup-local.sh` only builds and migrates. To add more tenants,
-call the onboarding API with the platform key:
+call the onboarding API with the platform key (`slug` is the Tenant ID; leave it out to
+derive it from the name):
 
 ```bash
 curl -X POST localhost:8001/api/v1/identity/tenants \
   -H "X-Platform-Admin-Key: $(grep ^PLATFORM_ADMIN_KEY .env | cut -d= -f2)" \
   -H 'content-type: application/json' \
-  -d '{"name":"Acme","subdomain":"acme","admin_full_name":"Acme Admin","admin_email":"admin@acme-corp.com","admin_password":"Change-me-123!"}'
+  -d '{"name":"Acme Corp","slug":"acme-corp","admin_full_name":"Acme Admin","admin_email":"admin@acme-corp.com","admin_password":"Change-me-123!"}'
 ```
 
 `scripts/compose.sh` passes any arguments through, e.g. `./scripts/compose.sh ps` or
@@ -164,5 +185,12 @@ where you can create databases; Redis is faked.
   from the Blueprint. The "System & Search Gateway" is `system-search-gateway`.
 * Services read tenant settings through the System gateway's internal API instead of
   a shared `tenant_settings` table, to keep database-per-service.
-* Login takes the tenant from the `X-Tenant-ID` header. OIDC (Azure AD / Google) is
-  implemented; SAML returns 501 for now.
+* Login takes the Tenant ID in the body (`{"tenant": "acme-corp", ...}`); the
+  `X-Tenant-ID` header still works. OIDC (Azure AD / Google / any OIDC provider) is
+  implemented; SAML returns 501 for now. AD/LDAP sign-in binds directly with a DN
+  template, or binds a read-only service account, searches for the user and binds as them.
+* Upgrading: identity migration `002` renames `tenants.subdomain` to `slug` (existing
+  subdomains become the Tenant IDs), makes holders of the old built-in `Tenant_Admin` role
+  Tenant Administrators and everyone else Tenant Users, and renames the built-in roles to
+  "Tenant Administrator" and "Tenant User". Run `make local-account` once after migrating
+  to update `LOCAL_TENANT_ID` in `.env`.

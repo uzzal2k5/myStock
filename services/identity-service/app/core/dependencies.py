@@ -15,6 +15,7 @@ from app.services.session_service import SessionService
 from app.services.authenticate_user import LoginUser, RefreshSession
 from app.services.directory_lookup import DirectoryLookup
 from app.services.manage_roles import RoleAdministration
+from app.services.manage_tenant import TenantAdministration
 from app.services.manage_users import UserAdministration
 from app.services.onboard_tenant import OnboardTenant
 from app.services.sso_login import CompleteSsoLogin, StartSsoLogin
@@ -56,7 +57,7 @@ def refresh_uc(request: Request) -> RefreshSession:
 
 def sso_start_uc(request: Request) -> StartSsoLogin:
     c = container(request)
-    return StartSsoLogin(c.oidc, c.sessions)
+    return StartSsoLogin(uow_factory(c.db), c.oidc, c.sessions)
 
 
 def sso_complete_uc(request: Request) -> CompleteSsoLogin:
@@ -76,3 +77,7 @@ def roles_uc(request: Request) -> RoleAdministration:
 
 def lookup_uc(request: Request) -> DirectoryLookup:
     return DirectoryLookup(uow_factory(container(request).db))
+
+
+def tenant_admin_uc(request: Request) -> TenantAdministration:
+    return TenantAdministration(uow_factory(container(request).db))

@@ -20,6 +20,12 @@ class AuthContext:
     email: str | None
     permissions: frozenset[str] = field(default_factory=frozenset)
     perm_v: int = 0
+    tenant_slug: str | None = None  # human-readable Tenant ID, e.g. "acme-corp"
+    tenant_role: str | None = None  # "tenant_admin" | "tenant_user"
+
+    @property
+    def is_tenant_admin(self) -> bool:
+        return "tenant:admin" in self.permissions
 
     @property
     def actor(self) -> str:
@@ -42,11 +48,14 @@ class TokenService:
         self.access_ttl_seconds = access_ttl_seconds
 
     def issue_access_token(self, *, user_id: Any, tenant_id: Any, role_id: Any, role: str | None,
-                           email: str | None, permissions: list[str], perm_v: int) -> str:
+                           email: str | None, permissions: list[str], perm_v: int,
+                           tenant_slug: str | None = None, tenant_role: str | None = None) -> str:
         now = datetime.now(timezone.utc)
         claims = {
             "sub": str(user_id),
             "tenant_id": str(tenant_id),
+            "tenant": tenant_slug,
+            "tenant_role": tenant_role,
             "role_id": str(role_id) if role_id else None,
             "role": role,
             "email": email,
@@ -86,6 +95,8 @@ class TokenService:
                 email=claims.get("email"),
                 permissions=frozenset(claims.get("permissions") or []),
                 perm_v=int(claims.get("perm_v") or 0),
+                tenant_slug=claims.get("tenant") or None,
+                tenant_role=claims.get("tenant_role") or None,
             )
         except (ValueError, TypeError) as exc:
             raise UnauthorizedError("Malformed token claims") from exc

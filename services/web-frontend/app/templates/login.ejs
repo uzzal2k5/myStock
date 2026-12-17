@@ -10,7 +10,9 @@
     <% if (error) { %><p class="error" role="alert"><%= error %></p><% } %>
     <form method="post" action="/login" autocomplete="on">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <label>Tenant ID <input name="tenant_id" required value="<%= form.tenant_id || '' %>" pattern="[0-9a-fA-F\-]{36}"></label>
+      <label>Tenant ID <input name="tenant" required value="<%= form.tenant || '' %>" placeholder="e.g. acme-corp"
+        autocomplete="organization" autocapitalize="none" spellcheck="false" maxlength="63"
+        pattern="[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?" title="Your organisation's Tenant ID, for example acme-corp"></label>
       <label>Email <input name="email" type="email" required value="<%= form.email || '' %>" autocomplete="username"></label>
       <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
       <label>Sign in with

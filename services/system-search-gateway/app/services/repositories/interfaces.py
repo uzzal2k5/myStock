@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import uuid
 from abc import ABC, abstractmethod
+from typing import Any
 
+from app.models.config_audit import ConfigAuditEntry
 from app.models.tenant_setting import SearchDocument, SearchHit, TenantSetting
 
 
@@ -20,6 +22,14 @@ class SettingsRepository(ABC):
     async def list(self, category: str | None = None) -> list[TenantSetting]: ...
 
 
+class ConfigAuditRepository(ABC):
+    @abstractmethod
+    async def append(self, entry: ConfigAuditEntry) -> None: ...
+
+    @abstractmethod
+    async def list(self, offset: int, limit: int, filters: dict[str, Any]) -> tuple[list[ConfigAuditEntry], int]: ...
+
+
 class SearchIndex(ABC):
     @abstractmethod
     async def upsert(self, doc: SearchDocument) -> None: ...
@@ -34,6 +44,7 @@ class SearchIndex(ABC):
 
 class SystemUnitOfWork(ABC):
     settings: SettingsRepository
+    audit: ConfigAuditRepository
 
     async def __aenter__(self) -> "SystemUnitOfWork":
         return self

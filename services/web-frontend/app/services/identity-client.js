@@ -21,8 +21,8 @@ function createIdentityClient(baseUrl, timeoutMs) {
     return data;
   }
   return {
-    login: (tenantId, email, password, provider) =>
-      post('/api/v1/identity/auth/login', { email, password, provider }, { 'x-tenant-id': tenantId }),
+    login: (tenant, email, password, provider) =>
+      post('/api/v1/identity/auth/login', { tenant, email, password, provider }),
     refresh: (refreshToken) => post('/api/v1/identity/auth/refresh', { refresh_token: refreshToken }),
   };
 }

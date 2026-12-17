@@ -3,7 +3,8 @@
 const express = require('express');
 const { storeTokens } = require('../core/session-auth');
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// The Tenant ID people type is plain text such as "acme-corp" (older UUIDs still work).
+const TENANT_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
 
 function createAuthRouter(identityClient) {
   const router = express.Router();
@@ -14,9 +15,10 @@ function createAuthRouter(identityClient) {
   });
 
   router.post('/login', express.urlencoded({ extended: false, limit: '16kb' }), async (req, res) => {
-    const { tenant_id: tenantId = '', email = '', password = '', provider = 'local' } = req.body;
-    const form = { tenant_id: tenantId, email, provider };
-    if (!UUID_RE.test(tenantId) || !email || !password || !['local', 'ad', 'ldap'].includes(provider)) {
+    const { tenant = '', email = '', password = '', provider = 'local' } = req.body;
+    const tenantId = String(tenant).trim();
+    const form = { tenant: tenantId, email, provider };
+    if (!TENANT_RE.test(tenantId) || !email || !password || !['local', 'ad', 'ldap'].includes(provider)) {
       return res.status(400).render('login', { error: 'Enter a valid tenant ID, email and password.', form });
     }
     try {

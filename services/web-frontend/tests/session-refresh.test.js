@@ -69,7 +69,7 @@ async function login() {
   const keep = (res) => { const c = res.headers.get('set-cookie'); if (c) cookie = c.split(';')[0]; return res; };
   const html = await (await keep(await fetch(`${base}/login`))).text();
   const csrf = /name="_csrf" value="([0-9a-f]+)"/.exec(html)[1];
-  const form = new URLSearchParams({ _csrf: csrf, tenant_id: TENANT, email: 'a@b.co', password: 'pw', provider: 'local' });
+  const form = new URLSearchParams({ _csrf: csrf, tenant: 'acme-corp', email: 'a@b.co', password: 'pw', provider: 'local' });
   keep(await fetch(`${base}/login`, {
     method: 'POST', body: form, redirect: 'manual',
     headers: { 'content-type': 'application/x-www-form-urlencoded', cookie },

@@ -1,6 +1,99 @@
-<%- include('partials/header', { title: 'Settings' }) %>
-<h1>Tenant settings</h1>
-<p class="muted">SMTP/IMAP, directory, SSO and storage paths are configured here per tenant. Secret values are encrypted and never shown again.</p>
+<%- include('partials/header', { title: 'Settings', active: 'settings', scripts: [asset('js/tenant-admin.js')] }) %>
+<h1>Settings</h1>
+
+<section class="card" id="tenant-card" data-endpoint="/api/v1/identity/tenant">
+  <h2>Organisation</h2>
+  <dl class="facts">
+    <dt>Tenant ID</dt><dd><code id="tenant-slug"><%= auth.tenant %></code>
+      <span class="muted small">people type this when they sign in; it never changes</span></dd>
+    <dt>Your access</dt><dd><%= isTenantAdmin ? 'Tenant Administrator' : 'Tenant User' %><%= auth.role && !isTenantAdmin && auth.role !== 'Tenant User' ? ` · role: ${auth.role}` : '' %></dd>
+  </dl>
+  <form id="tenant-form">
+    <label>Organisation name <input name="name" required minlength="2" maxlength="255" value="<%= auth.tenantName %>" <%= isTenantAdmin ? '' : 'readonly' %>></label>
+    <% if (isTenantAdmin) { %><button type="submit" class="primary">Save name</button> <span class="muted" role="status" data-status></span><% } %>
+    <p class="error" role="alert" hidden data-error></p>
+  </form>
+</section>
+
+<% if (isTenantAdmin) { %>
+<h2 class="section-title">Sign-in: Active Directory, LDAP and SSO</h2>
+<p class="muted">Only Tenant Administrators can see or change these. Passwords and client secrets are encrypted and never shown again; leave a secret blank to keep the saved one.</p>
+<% for (const form of directoryForms) { %>
+<section class="card">
+  <h3><%= form.title %></h3>
+  <form class="config-form" data-category="<%= form.category %>">
+    <div class="form-grid">
+      <% for (const field of form.fields) { %><div><%- include('partials/config-field', { field, prefix: form.category, readonly: false }) %></div><% } %>
+    </div>
+    <button type="submit" class="primary">Save <%= form.title %></button>
+    <span class="muted" role="status" data-status></span>
+    <p class="error" role="alert" hidden data-error></p>
+  </form>
+</section>
+<% } %>
+
+<section class="card">
+  <h3>Single sign-on (OpenID Connect)</h3>
+  <form class="config-form" data-category="auth_sso" data-sso data-presets="<%= JSON.stringify(Object.fromEntries(ssoProviders.map((p) => [p.id, p.preset]))) %>">
+    <label>Provider
+      <select name="__provider" data-sso-provider>
+        <% for (const p of ssoProviders) { %><option value="<%= p.id %>"><%= p.name %></option><% } %>
+      </select>
+    </label>
+    <p class="muted small">Users sign in with the provider at <code>/api/v1/identity/auth/sso/&lt;provider&gt;/authorize?tenant=<%= auth.tenant %></code>. SAML 2.0 is not available yet.
+      <button type="button" class="link" data-sso-preset>Fill in the provider's standard endpoints</button></p>
+    <div class="form-grid">
+      <% for (const field of ssoFields) { %><div><%- include('partials/config-field', { field, prefix: 'sso', readonly: false }) %></div><% } %>
+    </div>
+    <button type="submit" class="primary">Save provider</button>
+    <span class="muted" role="status" data-status></span>
+    <p class="error" role="alert" hidden data-error></p>
+  </form>
+</section>
+
+<h2 class="section-title">Email (SMTP)</h2>
+<section class="card">
+  <h3>Global SMTP settings</h3>
+  <p class="muted">Used for every message the tenant sends: alerts, task notifications and mailbox mail.</p>
+  <form class="config-form" data-category="smtp">
+    <div class="form-grid">
+      <% for (const field of smtpFields) { %><div><%- include('partials/config-field', { field, prefix: 'smtp', readonly: false }) %></div><% } %>
+    </div>
+    <button type="submit" class="primary">Save SMTP settings</button>
+    <span class="muted" role="status" data-status></span>
+    <p class="error" role="alert" hidden data-error></p>
+  </form>
+</section>
+<% } %>
+
+<section class="card" id="my-smtp" data-endpoint="/api/v1/system/me/smtp">
+  <h3>My SMTP server</h3>
+  <p class="muted" data-my-smtp-note>Loading…</p>
+  <form id="my-smtp-form" hidden>
+    <div class="form-grid">
+      <% for (const field of userSmtpFields) { %><div><%- include('partials/config-field', { field, prefix: 'mysmtp', readonly: false }) %></div><% } %>
+    </div>
+    <button type="submit" class="primary">Save my SMTP server</button>
+    <button type="button" data-my-smtp-clear>Stop using my own server</button>
+    <span class="muted" role="status" data-status></span>
+    <p class="error" role="alert" hidden data-error></p>
+  </form>
+</section>
+
+<% if (isTenantAdmin) { %>
+<h2 class="section-title">Audit log</h2>
+<section class="card" id="audit-log" data-endpoints="/api/v1/identity/audit,/api/v1/system/audit">
+  <p class="muted">Every change to users, roles, sign-in, SMTP and other settings. Secret values are never recorded.</p>
+  <table class="grid">
+    <thead><tr><th>When</th><th>Who</th><th>What</th><th>Details</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="error" role="alert" hidden data-error></p>
+</section>
+<% } %>
+
+<% if (canRead) { %>
+<h2 class="section-title">Other settings</h2>
 <table class="grid" id="settings" data-endpoint="/api/v1/system/settings">
   <thead><tr><th>Category</th><th>Key</th><th>Value</th><th>Secret</th></tr></thead>
   <tbody></tbody>
@@ -9,14 +102,15 @@
 <section class="card">
   <h2>Set a value</h2>
   <form id="settings-form">
-    <label>Category <input name="category" required pattern="[a-z0-9_]+" placeholder="smtp"></label>
-    <label>Key <input name="key" required pattern="[a-z0-9_.]+" placeholder="host"></label>
+    <label>Category <input name="category" required pattern="[a-z0-9_]+" placeholder="storage_paths"></label>
+    <label>Key <input name="key" required pattern="[a-z0-9_.]+" placeholder="email_attachments_dir"></label>
     <label>Value <input name="value" required autocomplete="off"></label>
     <label class="inline"><input name="is_secret" type="checkbox"> Secret</label>
     <button type="submit">Save</button>
     <p class="error" id="settings-error" role="alert" hidden></p>
   </form>
 </section>
+<% } %>
 <% } %>
 <% if (canVmOs) { %>
 <section class="card" id="vm-os-settings" data-endpoint="<%= osApi %>">

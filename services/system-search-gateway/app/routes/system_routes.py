@@ -1,17 +1,37 @@
 from fastapi import APIRouter, Depends
-from tenant_auth import require_internal_service, require_permission
+from tenant_auth import require_authenticated, require_internal_service, require_permission, require_tenant_admin
 
 from app.routes import system_controllers as c
-from app.schemas.system_dtos import InternalSettings, SearchResponse, SettingResponse, SettingsList
+from app.schemas.system_dtos import (
+    ConfigAuditPage,
+    InternalSettings,
+    MySmtpResponse,
+    SearchResponse,
+    SettingResponse,
+    SettingsList,
+)
 
 router = APIRouter(prefix="/api/v1/system", tags=["system"])
 
 router.add_api_route("/settings", c.list_settings, methods=["GET"], response_model=SettingsList,
                      dependencies=[Depends(require_permission("settings", "read"))])
+# Whole-form save. AD/LDAP/SSO/SMTP/IMAP additionally require a Tenant Administrator (checked in the use case).
+router.add_api_route("/settings/{category}", c.update_category, methods=["PUT"], response_model=SettingsList,
+                     dependencies=[Depends(require_permission("settings", "write"))])
 router.add_api_route("/settings/{category}/{key}", c.upsert_setting, methods=["PUT"], response_model=SettingResponse,
                      dependencies=[Depends(require_permission("settings", "write"))])
 router.add_api_route("/settings/{category}/{key}", c.delete_setting, methods=["DELETE"], status_code=204,
                      dependencies=[Depends(require_permission("settings", "write"))])
+router.add_api_route("/audit", c.config_audit, methods=["GET"], response_model=ConfigAuditPage,
+                     dependencies=[Depends(require_tenant_admin())])
+
+# The signed-in user's own SMTP server (only when the tenant allows personal SMTP)
+router.add_api_route("/me/smtp", c.get_my_smtp, methods=["GET"], response_model=MySmtpResponse,
+                     dependencies=[Depends(require_authenticated)])
+router.add_api_route("/me/smtp", c.put_my_smtp, methods=["PUT"], response_model=MySmtpResponse,
+                     dependencies=[Depends(require_authenticated)])
+router.add_api_route("/me/smtp", c.delete_my_smtp, methods=["DELETE"], status_code=204,
+                     dependencies=[Depends(require_authenticated)])
 router.add_api_route("/search", c.search, methods=["GET"], response_model=SearchResponse,
                      dependencies=[Depends(require_permission("inventory", "read"))])
 
