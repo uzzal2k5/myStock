@@ -16,16 +16,15 @@
 %>
 <% for (const name of Object.keys(icons)) { %><template id="icon-<%= name %>"><%- svg(name) %></template><% } %>
 
-<div class="vault-head">
+<div class="page-head">
   <h1>Vault Service</h1>
   <p class="muted small">Encrypted credentials for your organisation. Click any value to copy it. Passwords stay masked, and every reveal or copy of a password is recorded in the audit log.</p>
 </div>
 
-<div id="vault" class="vault-layout<%= canWrite ? '' : ' list-only' %>" data-api="<%= api %>"
+<div id="vault" class="split<%= canWrite ? ' collapsed' : ' list-only' %>" data-split data-api="<%= api %>"
      data-can-write="<%= canWrite %>" data-can-reveal="<%= canReveal %>" data-can-delete="<%= canDelete %>">
   <% if (canWrite) { %>
-  <section class="card vault-add" aria-labelledby="vault-add-title">
-    <h2 id="vault-add-title">Add new credential</h2>
+  <%- include('partials/split-add-start', { id: 'vault-add', title: 'Add new credential' }) %>
     <form id="vault-create" class="vault-form" autocomplete="off" novalidate>
       <label>Title <span class="req">*</span>
         <input name="title" required maxlength="255" placeholder="e.g. Core switch admin">
@@ -52,11 +51,11 @@
       </div>
       <p class="error" id="create-error" role="alert" hidden></p>
     </form>
-  </section>
+  <%- include('partials/split-add-end') %>
   <% } %>
 
-  <section class="card vault-list" aria-labelledby="vault-list-title">
-    <div class="vault-list-head">
+  <section class="card split-list vault-list" aria-labelledby="vault-list-title">
+    <div class="list-head">
       <h2 id="vault-list-title">Saved credentials <span class="count" id="vault-count"></span></h2>
       <label class="vault-search"><span class="sr-only">Search credentials</span><%- svg('search') %>
         <input type="search" id="vault-q" placeholder="Search title, URL, username…" maxlength="100">

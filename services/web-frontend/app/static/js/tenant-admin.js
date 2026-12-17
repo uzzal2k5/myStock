@@ -90,6 +90,12 @@
         else values[s.config_key] = s.config_value;
       }
       fillForm(form, values, secrets);
+      // SMTP page: show at a glance whether the organisation server is set up.
+      const badge = form.closest('.card') && form.closest('.card').querySelector('[data-smtp-badge]');
+      if (badge) {
+        badge.textContent = values.host ? `Configured · ${values.host}${values.port ? `:${values.port}` : ''}` : 'Not configured';
+        badge.className = `badge ${values.host ? 'on' : 'off'}`;
+      }
     }
 
     async function load() {
@@ -433,23 +439,42 @@
     return [who, ...changes].filter(Boolean).join(' · ');
   }
 
+  const AREAS = { identity: 'Users & sign-in', system: 'Settings', procurement: 'Procurement' };
   async function initAudit() {
     const card = document.getElementById('audit-log');
     if (!card) return;
-    try {
-      // A service that is down or not reachable must not hide the other audit sources.
-      const pages = await Promise.all(card.dataset.endpoints.split(',').map((u) => api(`${u}?limit=100`).catch(() => ({ items: [] }))));
-      const entries = pages.flatMap((p) => p.items).sort((a, b) => b.created_at.localeCompare(a.created_at));
-      const body = card.querySelector('tbody');
+    const body = card.querySelector('tbody');
+    const q = card.querySelector('[data-audit-q]');
+    const source = card.querySelector('[data-audit-source]');
+    const count = card.querySelector('[data-audit-count]');
+    let entries = [];
+    function render() {
+      const needle = q ? q.value.trim().toLowerCase() : '';
+      const area = source ? source.value : '';
+      const shown = entries.filter((e) => (!area || e.area === area) && (!needle || e.text.includes(needle))).slice(0, 300);
       body.replaceChildren();
-      for (const e of entries.slice(0, 100)) {
+      for (const e of shown) {
         const tr = el('tr');
-        tr.append(el('td', new Date(e.created_at).toLocaleString()), el('td', e.actor_email || 'system'),
-          el('td', ACTIONS[e.action] || e.action), el('td', describe(e), { class: 'wrap' }));
+        tr.append(el('td', new Date(e.created_at).toLocaleString(), { class: 'nowrap' }), el('td', e.actor_email || 'system'),
+          el('td', AREAS[e.area] || e.area, { class: 'nowrap muted' }), el('td', ACTIONS[e.action] || e.action), el('td', describe(e), { class: 'wrap' }));
         body.append(tr);
       }
-      if (!entries.length) body.append(el('tr')).append(el('td', 'No changes yet', { colspan: '4' }));
+      if (count) count.textContent = String(shown.length);
+      if (!shown.length) body.append(el('tr')).append(el('td', entries.length ? 'Nothing matches these filters' : 'No changes yet', { colspan: '5', class: 'muted' }));
+    }
+    try {
+      // A service that is down or not reachable must not hide the other audit sources.
+      const urls = card.dataset.endpoints.split(',');
+      const pages = await Promise.all(urls.map((u) => api(`${u}?limit=100`).catch(() => ({ items: [] }))));
+      entries = pages.flatMap((p, i) => {
+        const area = (urls[i].match(/\/api\/v1\/([a-z]+)\//) || [])[1] || '';
+        return p.items.map((e) => Object.assign({}, e, { area }));
+      }).sort((a, b) => b.created_at.localeCompare(a.created_at));
+      for (const e of entries) e.text = [e.actor_email, ACTIONS[e.action] || e.action, describe(e)].join(' ').toLowerCase();
+      render();
     } catch (err) { error(card, err.message); }
+    if (q) q.addEventListener('input', render);
+    if (source) source.addEventListener('change', render);
   }
 
   // ---- Users & roles ----

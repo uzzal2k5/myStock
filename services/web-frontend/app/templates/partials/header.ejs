@@ -36,7 +36,13 @@
   <% } } %>
   <% if (can('email:read')) { %><a href="/mailbox">Mailbox</a><% } %>
   <% if (can('users:read')) { %><a href="/users" class="<%= typeof active !== 'undefined' && active === 'users' ? 'active' : '' %>">Users &amp; roles</a><% } %>
-  <a href="/settings" class="<%= typeof active !== 'undefined' && active === 'settings' ? 'active' : '' %>">Settings</a>
+  <% const onSettings = typeof active !== 'undefined' && String(active).startsWith('settings'); %>
+  <a href="/settings" class="nav-parent<%= onSettings ? ' open' : '' %><%= onSettings && active === 'settings' ? ' active' : '' %>">Settings</a>
+  <div class="subnav" aria-label="Settings">
+    <% for (const sec of settingsSections) { if (sec.key !== 'general' && (!sec.permission || can(sec.permission))) { %>
+      <a href="<%= sec.path %>" class="<%= typeof active !== 'undefined' && active === 'settings:' + sec.key ? 'active' : '' %>"><%= sec.title %></a>
+    <% } } %>
+  </div>
 </nav>
 <% } else { %>
 <div class="login-theme"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch between dark and light mode" title="Switch between dark and light mode"><span class="when-dark" aria-hidden="true">☀</span><span class="when-light" aria-hidden="true">☾</span></button></div>

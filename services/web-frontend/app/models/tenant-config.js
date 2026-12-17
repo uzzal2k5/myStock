@@ -69,16 +69,16 @@ const SIGNIN_METHODS = [
 ];
 
 const SMTP_FIELDS = [
-  { key: 'host', label: 'SMTP server', placeholder: 'smtp.office365.com', required: true },
-  { key: 'port', label: 'Port', type: 'number', min: 1, max: 65535, placeholder: '587' },
-  { key: 'security', label: 'Encryption', type: 'select',
+  { key: 'host', group: 'Server', label: 'SMTP server', placeholder: 'smtp.office365.com', required: true },
+  { key: 'port', group: 'Server', label: 'Port', type: 'number', min: 1, max: 65535, placeholder: '587' },
+  { key: 'security', group: 'Server', label: 'Encryption', type: 'select',
     options: [['starttls', 'STARTTLS (587)'], ['ssl', 'SSL/TLS (465)'], ['none', 'None (not recommended)']] },
-  { key: 'username', label: 'Username', autocomplete: 'off' },
-  { key: 'password', label: 'Password', type: 'password', secret: true },
-  { key: 'from_address', label: 'From address', type: 'email', placeholder: 'it-ops@example.com', required: true }, // hardcoding: allow (form placeholder)
-  { key: 'from_name', label: 'From name', placeholder: 'IT Operations' },
-  { key: 'reply_to', label: 'Reply-to address', type: 'email' },
-  { key: 'allow_user_override', label: 'Let users send their own mail through their own SMTP server', type: 'checkbox' },
+  { key: 'username', group: 'Authentication', label: 'Username', autocomplete: 'off' },
+  { key: 'password', group: 'Authentication', label: 'Password', type: 'password', secret: true },
+  { key: 'from_address', group: 'Sender', label: 'From address', type: 'email', placeholder: 'it-ops@example.com', required: true }, // hardcoding: allow (form placeholder)
+  { key: 'from_name', group: 'Sender', label: 'From name', placeholder: 'IT Operations' },
+  { key: 'reply_to', group: 'Sender', label: 'Reply-to address', type: 'email' },
+  { key: 'allow_user_override', group: 'Personal SMTP servers', label: 'Let users send their own mail through their own SMTP server', type: 'checkbox' },
 ];
 
 const USER_SMTP_FIELDS = SMTP_FIELDS.filter((f) => !['reply_to', 'allow_user_override'].includes(f.key));

@@ -1,41 +1,100 @@
 <%- include('partials/header', { title: mod.title, active: key }) %>
-<h1><%= mod.title %></h1>
-<div id="module" data-api="<%= api %>" data-id-field="<%= mod.idField %>"
-     data-columns="<%= JSON.stringify(mod.columns) %>" data-can-reveal="<%= canReveal %>"
-     data-detail-base="<%= mod.detail ? '/modules/' + key + '/' : '' %>">
-  <div class="toolbar">
-    <button type="button" data-action="prev">‹ Prev</button>
-    <span id="page-info"></span>
-    <button type="button" data-action="next">Next ›</button>
-  </div>
-  <table class="grid">
-    <thead><tr><% for (const c of mod.columns) { %><th><%= c.replace(/_/g, ' ') %></th><% } %><th></th></tr></thead>
-    <tbody></tbody>
-  </table>
-  <p class="error" id="module-error" role="alert" hidden></p>
+<% for (const name of ['chevron', 'close', 'calendar', 'user']) { %><template id="icon-<%= name %>"><%- icon(name) %></template><% } %>
+<% const createFields = mod.fields.filter((f) => !f.editOnly);
+   const columnLabel = (c) => ({ ip_address: 'IP address', os_name: 'OS', vcpu: 'vCPU', ram_gb: 'RAM (GB)', ssl_tls: 'SSL/TLS',
+     registrar_or_ca: 'Registrar / CA', item_type: 'Type', record_type: 'Type', duration_minutes: 'Minutes' })[c] || c.replace(/_/g, ' '); %>
+
+<div class="page-head">
+  <h1><%= mod.title %></h1>
+  <% if (mod.description) { %><p class="muted small"><%= mod.description %></p><% } %>
 </div>
-<% if (canWrite) { %>
-<section class="card">
-  <h2>Add</h2>
-  <form id="create-form" data-api="<%= api %>">
-    <% for (const f of mod.fields) { %>
-      <label><%= f.name.replace(/_/g, ' ') %><%= f.required ? ' *' : '' %>
-        <% if (f.type === 'select') { %>
-          <select name="<%= f.name %>" data-type="select" <%= f.required ? 'required' : '' %>>
-            <% for (const o of f.options) { %><option value="<%= o %>"><%= o || '—' %></option><% } %>
-          </select>
-        <% } else if (f.type === 'os-select') { %>
-          <%- include('partials/os-picker', { name: f.name, osApi, value: '' }) %>
-        <% } else if (f.type === 'textarea' || f.type === 'json') { %>
-          <textarea name="<%= f.name %>" data-type="<%= f.type %>" placeholder="<%= f.placeholder || '' %>" <%= f.required ? 'required' : '' %>></textarea>
-        <% } else { %>
-          <input name="<%= f.name %>" type="<%= f.type %>" data-type="<%= f.type %>" <%= f.required ? 'required' : '' %> autocomplete="off">
+
+<div id="module" class="split<%= canWrite ? ' collapsed' : ' list-only' %>" data-split
+     data-api="<%= api %>" data-id-field="<%= mod.idField %>" data-key="<%= key %>"
+     data-columns="<%= JSON.stringify(mod.columns) %>" data-optional="<%= JSON.stringify(mod.optional || []) %>" data-fields="<%= JSON.stringify(mod.fields) %>"
+     data-singular="<%= mod.singular || 'record' %>" data-can-reveal="<%= canReveal %>"
+     data-can-write="<%= canWrite %>" data-can-delete="<%= canDelete %>"
+     data-detail-base="<%= mod.detail ? '/modules/' + key + '/' : '' %>"
+     <% if (mod.chips) { %>data-chips="<%= JSON.stringify(mod.chips) %>"<% } %>
+     data-people-api="<%= peopleApi %>" data-me-id="<%= auth.userId %>" data-me-email="<%= auth.email %>">
+  <% if (canWrite) { %>
+  <%- include('partials/split-add-start', { id: 'create', title: mod.addTitle || 'Add new' }) %>
+    <form id="create-form" class="vault-form form-2col" data-api="<%= api %>" autocomplete="off" novalidate>
+      <% for (const f of createFields) { %><%- include('partials/module-field', { f, osApi, mode: 'create' }) %><% } %>
+      <div class="vault-actions wide">
+        <button type="submit" class="primary">Save <%= mod.singular || '' %></button>
+        <button type="reset" class="link">Clear</button>
+        <span class="muted small" id="create-status" role="status"></span>
+      </div>
+      <p class="error wide" id="create-error" role="alert" hidden></p>
+    </form>
+  <%- include('partials/split-add-end') %>
+  <% } %>
+
+  <section class="card split-list" aria-labelledby="list-title">
+    <div class="list-head">
+      <h2 id="list-title"><%= mod.listTitle || mod.title %> <span class="count" id="list-count"></span></h2>
+      <div class="list-tools">
+        <label class="vault-search"><span class="sr-only">Search</span><%- icon('search') %>
+          <input type="search" id="list-q" placeholder="<%= mod.search || 'Search…' %>" maxlength="100">
+        </label>
+        <% for (const flt of mod.filters || []) { %>
+        <label class="sr-only" for="flt-<%= flt.name %>"><%= flt.label %></label>
+        <select id="flt-<%= flt.name %>" class="mini" data-filter="<%= flt.name %>">
+          <option value=""><%= flt.label %></option>
+          <% for (const o of flt.options) { %><option value="<%= o %>"><%= o.replace(/_/g, ' ') %></option><% } %>
+        </select>
         <% } %>
-      </label>
-    <% } %>
-    <button type="submit">Save</button>
-    <p class="error" id="create-error" role="alert" hidden></p>
+      </div>
+    </div>
+    <% if (mod.chips) { %><ol class="pipeline chips" id="list-chips" aria-label="Filter by <%= mod.chips.name %>"></ol><% } %>
+    <div class="table-wrap">
+      <table class="list-table">
+        <thead><tr><% for (const c of mod.columns) { %><th class="<%= (mod.optional || []).includes(c) ? 'col-opt' : '' %>"><%= columnLabel(c) %></th><% } %><th class="act"><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="muted list-empty" id="list-empty" hidden>Nothing here yet.</p>
+    <div class="list-pager">
+      <button type="button" class="link" data-action="prev">‹ Prev</button>
+      <span id="page-info" class="muted small"></span>
+      <button type="button" class="link" data-action="next">Next ›</button>
+    </div>
+    <p class="error" id="module-error" role="alert" hidden></p>
+  </section>
+</div>
+
+<% if (!mod.detail) { %>
+<!-- Record details: view, update and delete -->
+<dialog id="record-dialog" class="vault-dialog" aria-labelledby="rd-title">
+  <form method="dialog" class="vd-head">
+    <h2 id="rd-title"></h2>
+    <button type="submit" class="icon-btn" aria-label="Close" title="Close"><%- icon('close') %></button>
   </form>
-</section>
+  <div id="rd-view">
+    <dl class="vd-fields" id="rd-fields"></dl>
+    <p class="muted small vd-meta" id="rd-meta"></p>
+    <div class="vault-actions">
+      <% if (canWrite) { %><button type="button" class="primary" id="rd-edit">Update</button><% } %>
+      <% if (canDelete) { %><button type="button" class="danger" id="rd-delete">Delete</button><% } %>
+    </div>
+    <div class="vd-confirm" id="rd-confirm" hidden>
+      <p>Delete <strong id="rd-confirm-name"></strong>? This cannot be undone.</p>
+      <button type="button" class="danger" id="rd-delete-yes">Delete permanently</button>
+      <button type="button" class="link" id="rd-delete-no">Cancel</button>
+    </div>
+  </div>
+  <% if (canWrite) { %>
+  <form id="rd-edit-form" class="vault-form form-2col" autocomplete="off" novalidate hidden>
+    <% for (const f of mod.fields) { %><%- include('partials/module-field', { f, osApi, mode: 'edit' }) %><% } %>
+    <div class="vault-actions wide">
+      <button type="submit" class="primary">Save changes</button>
+      <button type="button" class="link" id="rd-edit-cancel">Cancel</button>
+    </div>
+  </form>
+  <% } %>
+  <p class="error" id="rd-error" role="alert" hidden></p>
+</dialog>
 <% } %>
+<div class="toast" id="module-toast" role="status" aria-live="polite" hidden></div>
 <%- include('partials/footer') %>
