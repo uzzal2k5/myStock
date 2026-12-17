@@ -66,7 +66,8 @@ services/web-frontend/app/
 * **Audit log**: every change to users, roles, the tenant profile (identity
   `admin_audit_log`) and settings (system `config_audit_log`) is written in the same
   transaction as the change. Secret values are never recorded. Administrators see both
-  on the Settings page (`GET /api/v1/identity/audit`, `GET /api/v1/system/audit`).
+  on Settings › Audit log (`/settings/audit`, fed by `GET /api/v1/identity/audit`,
+  `GET /api/v1/system/audit` and `GET /api/v1/procurement/audit`).
 * **JWT** (HS256) carries `sub`, `tenant_id`, `tenant` (the Tenant ID), `tenant_role`,
   `role`, flattened `permissions` (`module:action`) and a permission version. Every
   request must send `X-Tenant-ID`, and it must match the token.

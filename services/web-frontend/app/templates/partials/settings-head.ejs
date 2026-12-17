@@ -1,0 +1,8 @@
+<%#
+  Shared head of every Settings page. Params: section (models/settings-sections.js).
+%>
+<div class="page-head">
+  <p class="crumbs"><a href="/settings">Settings</a><% if (section.key !== 'general') { %> ›<% } %></p>
+  <h1><%= section.key === 'general' ? 'Settings' : section.title %></h1>
+  <p class="muted small"><%= section.summary %></p>
+</div>

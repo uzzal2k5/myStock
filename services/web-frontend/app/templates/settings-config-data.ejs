@@ -1,0 +1,56 @@
+<%- include('partials/header', { title: 'Configuration data', active: 'settings:configuration-data', scripts: [asset('js/config-data.js')] }) %>
+<%- include('partials/settings-head', { section }) %>
+<% for (const name of ['up', 'down', 'edit', 'trash', 'check', 'close']) { %><template id="icon-<%= name %>"><%- icon(name) %></template><% } %>
+
+<div class="seg cfg-cats" role="tablist" aria-label="Configuration data category">
+  <button type="button" role="tab" class="on" aria-selected="true" aria-controls="vm-os-settings">VM operating systems</button>
+</div>
+
+<div id="vm-os-settings" class="split<%= canWrite ? ' collapsed' : ' list-only' %>" data-split role="tabpanel"
+     data-endpoint="<%= osApi %>" data-can-write="<%= canWrite %>">
+  <% if (canWrite) { %>
+  <%- include('partials/split-add-start', { id: 'os-add', title: 'Add new operating system' }) %>
+    <form id="vm-os-add" class="vault-form" autocomplete="off" novalidate>
+      <label>Operating system name <span class="req">*</span>
+        <input name="name" required maxlength="255" placeholder="e.g. Ubuntu Server 26.04 LTS" spellcheck="false">
+      </label>
+      <label>Position
+        <select name="position">
+          <option value="end">At the end of the list</option>
+          <option value="start">At the top of the list</option>
+        </select>
+      </label>
+      <div class="vault-actions">
+        <button type="submit" class="primary">Add operating system</button>
+        <button type="reset" class="link">Clear</button>
+      </div>
+      <p class="error" id="vm-os-add-error" role="alert" hidden></p>
+    </form>
+  <%- include('partials/split-add-end') %>
+  <% } %>
+
+  <section class="card split-list" aria-labelledby="vm-os-title">
+    <div class="list-head">
+      <h2 id="vm-os-title">VM operating systems <span class="count" id="vm-os-count"></span></h2>
+      <div class="list-tools">
+        <label class="vault-search"><span class="sr-only">Search operating systems</span><%- icon('search') %>
+          <input type="search" id="vm-os-q" placeholder="Search operating systems…" maxlength="100">
+        </label>
+        <% if (canWrite) { %><button type="button" class="link small" id="vm-os-reset">Restore defaults</button><% } %>
+      </div>
+    </div>
+    <p class="muted small">These appear in the OS name dropdown for virtual machines, in this order. People can still pick “Other” and type a name.
+      <span id="vm-os-source"></span></p>
+    <ol class="cfg-list" id="vm-os-list" aria-label="VM operating systems"></ol>
+    <p class="muted list-empty" id="vm-os-empty" hidden>No operating systems match.</p>
+    <div class="vd-confirm" id="vm-os-reset-confirm" hidden>
+      <p>Replace your list with the built-in defaults? Names you added will be removed.</p>
+      <button type="button" class="danger" id="vm-os-reset-yes">Restore defaults</button>
+      <button type="button" class="link" id="vm-os-reset-no">Cancel</button>
+    </div>
+    <p class="muted small" id="vm-os-status" role="status"></p>
+    <p class="error" id="vm-os-error" role="alert" hidden></p>
+  </section>
+</div>
+<div class="toast" id="cfg-toast" role="status" aria-live="polite" hidden></div>
+<%- include('partials/footer') %>

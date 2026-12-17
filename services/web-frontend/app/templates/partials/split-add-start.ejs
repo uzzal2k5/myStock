@@ -1,0 +1,10 @@
+<%#
+  Shared "Add new" panel for the standard split layout (.split): collapsible, on the left of the listing,
+  collapsed by default. app.js wires the toggle for every [data-split]; close with split-add-end.
+  Params: id (unique prefix), title.
+%>
+<section class="card split-add" aria-labelledby="<%= id %>-title">
+  <button type="button" class="split-toggle" data-split-toggle aria-expanded="false" aria-controls="<%= id %>-body" title="<%= title %>">
+    <%- icon('plus') %><span id="<%= id %>-title"><%= title %></span><span class="chev"><%- icon('chevron') %></span>
+  </button>
+  <div id="<%= id %>-body" class="split-body" hidden>

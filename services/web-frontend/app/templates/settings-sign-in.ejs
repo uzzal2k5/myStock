@@ -1,0 +1,68 @@
+<%- include('partials/header', { title: 'Sign-in configuration', active: 'settings:sign-in', scripts: [asset('js/tenant-admin.js')] }) %>
+<%- include('partials/settings-head', { section }) %>
+<section class="card" id="sign-in-config" data-endpoint="/api/v1/identity/sign-in">
+  <p class="signin-summary">Active sign-in method: <strong data-active-method>Loading…</strong></p>
+  <p class="muted">Choose a method to configure it. Only one can be enabled at a time; enabling one switches the others off.
+    Once a method is enabled, regular users must use it and their portal passwords stop working.
+    Local Tenant Administrators can always sign in with their portal password, so a directory or provider outage never locks you out.
+    Passwords and client secrets are encrypted and never shown again; leave a secret blank to keep the saved one.</p>
+  <p class="error" role="alert" hidden data-error></p>
+  <% for (const m of signInMethods) { %>
+  <details class="signin-panel" data-method="<%= m.method %>" name="sign-in-method">
+    <summary>
+      <span class="signin-title"><%= m.title %></span>
+      <span class="badge" data-badge>Disabled</span>
+    </summary>
+    <p class="muted"><%= m.summary %></p>
+    <form class="signin-form" data-method="<%= m.method %>" <% if (!m.directory) { %>data-presets="<%= JSON.stringify(Object.fromEntries(ssoProviders.map((p) => [p.id, p.preset]))) %>"<% } %>>
+      <% if (m.directory) { %>
+        <h4>Connection</h4>
+        <div class="form-grid">
+          <% for (const field of directoryFields) { %><div><%- include('partials/config-field', { field, prefix: m.method, readonly: false }) %></div><% } %>
+        </div>
+        <h4>Group-based access</h4>
+        <div class="form-grid">
+          <% for (const field of groupFields) { %><div><%- include('partials/config-field', { field, prefix: m.method, readonly: false }) %></div><% } %>
+        </div>
+        <div class="group-map" data-group-map>
+          <p class="field-label">Group to role mapping <span class="muted small">(Tenant Users in these groups get the role; the first match wins)</span></p>
+          <input type="hidden" name="group_role_map" data-kind="text">
+          <div data-group-rows></div>
+          <button type="button" class="link" data-add-group>+ Add a group mapping</button>
+        </div>
+      <% } else { %>
+        <h4>Identity provider</h4>
+        <div class="form-grid">
+          <div><label for="sso-provider">Provider <span class="req" aria-hidden="true">*</span>
+            <select id="sso-provider" name="provider" data-kind="text" data-sso-provider required>
+              <% for (const p of ssoProviders) { %><option value="<%= p.id %>"><%= p.name %></option><% } %>
+            </select></label>
+            <p class="muted small"><button type="button" class="link" data-sso-preset>Fill in this provider's standard endpoints</button></p></div>
+          <% for (const field of ssoFields) { %><div><%- include('partials/config-field', { field, prefix: m.method, readonly: false }) %></div><% } %>
+        </div>
+      <% } %>
+      <% if (m.directory) { %>
+      <details class="test-user">
+        <summary>Test with a user account (optional)</summary>
+        <p class="muted small">Signs this user in during the test and lists their groups. The password is not saved.</p>
+        <div class="form-grid">
+          <div><label for="<%= m.method %>-test-email">Test user email <input id="<%= m.method %>-test-email" type="email" data-test-email autocomplete="off"></label></div>
+          <div><label for="<%= m.method %>-test-password">Test user password <input id="<%= m.method %>-test-password" type="password" data-test-password autocomplete="new-password"></label></div>
+        </div>
+      </details>
+      <% } %>
+      <div class="signin-actions">
+        <label class="inline enable-toggle"><input type="checkbox" data-enabled> Enable <%= m.title %> sign-in</label>
+        <button type="button" data-test>Test connection</button>
+        <button type="submit" class="primary">Save</button>
+        <span class="muted" role="status" data-status></span>
+      </div>
+      <p class="muted small">Saving with Enable ticked runs the connection test first and only enables the method if it passes.</p>
+      <ul class="test-result" data-test-result hidden></ul>
+      <p class="success" role="status" hidden data-success></p>
+      <p class="error" role="alert" hidden data-error></p>
+    </form>
+  </details>
+  <% } %>
+</section>
+<%- include('partials/footer') %>

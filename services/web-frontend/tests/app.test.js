@@ -183,6 +183,9 @@ test('Vault Service page shows the add form, update and delete only with permiss
   assert.equal(res.status, 200);
   const html = await res.text();
   assert.match(html, /<h1>Vault Service<\/h1>/);
+  // shared layout: the add form sits in a collapsible panel, collapsed by default
+  assert.match(html, /class="split collapsed" data-split/);
+  assert.match(html, /data-split-toggle aria-expanded="false" aria-controls="vault-add-body"/);
   assert.doesNotMatch(html, /Credential Vault/);
   for (const id of ['vault-create', 'vd-edit-form', 'vd-delete', 'vd-eye', 'vd-copy-pw']) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(html, /data-pw-toggle/);
@@ -191,7 +194,7 @@ test('Vault Service page shows the add form, update and delete only with permiss
   const readOnly = new Agent();
   await readOnly.login('correct-horse', 'vault-ro@acme.com');
   const ro = await (await readOnly.req('/modules/credentials')).text();
-  assert.match(ro, /class="vault-layout list-only"/);
+  assert.match(ro, /class="split list-only" data-split/);
   for (const id of ['vault-create', 'vd-edit-form', 'vd-delete', 'vd-eye']) assert.doesNotMatch(ro, new RegExp(`id="${id}"`), id);
   assert.match(ro, /No permission to reveal/);
 });
@@ -202,7 +205,8 @@ test('Procurement page: collapsed add panel for writers, list-only for readers',
   const res = await buyer.req('/modules/procurement');
   assert.equal(res.status, 200);
   const html = await res.text();
-  assert.match(html, /class="proc-layout collapsed"/);
+  assert.match(html, /class="split collapsed" data-split/);
+  assert.match(html, /aria-controls="proc-add-body"/);
   for (const id of ['proc-track', 'pr-create', 'po-create', 'proc-detail', 'export-menu', 'pd-add-item']) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
@@ -212,7 +216,7 @@ test('Procurement page: collapsed add panel for writers, list-only for readers',
   const reader = new Agent();
   await reader.login('correct-horse', 'proc-ro@acme.com');
   const ro = await (await reader.req('/modules/procurement')).text();
-  assert.match(ro, /class="proc-layout list-only"/);
+  assert.match(ro, /class="split list-only" data-split/);
   for (const id of ['pr-create', 'po-create', 'pd-edit-pr', 'pd-add-item']) assert.doesNotMatch(ro, new RegExp(`id="${id}"`), id);
 
   const none = new Agent();
@@ -228,7 +232,8 @@ test('module pages honour permissions from the token', async () => {
   assert.match(await vms.text(), /create-form/);
   assert.equal((await agent.req('/modules/credentials')).status, 403);
   assert.equal((await agent.req('/modules/nope')).status, 404);
-  for (const page of ['/', '/mailbox', '/search?q=lap', '/settings']) {
+  for (const page of ['/', '/mailbox', '/search?q=lap', '/settings', '/settings/smtp', '/settings/configuration-data',
+    '/settings/advanced']) {
     assert.equal((await agent.req(page)).status, 200, page);
   }
 });
@@ -313,13 +318,34 @@ test('VM list links to a detail page with security fields, mount points and the 
   assert.equal((await agent.req('/modules/vms/../x')).status, 404);
 });
 
-test('settings page shows the VM operating system list editor read-only without settings:write', async () => {
+test('configuration data lists VM operating systems read-only without settings:write', async () => {
   const agent = new Agent();
   await agent.login();
-  const html = await (await agent.req('/settings')).text();
-  assert.match(html, /id="vm-os-settings" data-endpoint="\/api\/v1\/inventory\/vm-os-options"/);
-  assert.match(html, /<textarea name="items" rows="12" readonly>/);
-  assert.doesNotMatch(html, /id="vm-os-reset"/);
+  const html = await (await agent.req('/settings/configuration-data')).text();
+  assert.match(html, /id="vm-os-settings" class="split list-only" data-split role="tabpanel"\s+data-endpoint="\/api\/v1\/inventory\/vm-os-options" data-can-write="false"/);
+  assert.match(html, /VM operating systems/);
+  assert.match(html, /js\/config-data\.js/);
+  for (const id of ['vm-os-add', 'vm-os-reset']) assert.doesNotMatch(html, new RegExp(`id="${id}"`), id);
+
+  const admin = new Agent();
+  await admin.login('correct-horse', 'admin@acme.com');
+  const rw = await (await admin.req('/settings/configuration-data')).text();
+  assert.match(rw, /class="split collapsed" data-split/);
+  for (const id of ['vm-os-add', 'vm-os-reset', 'os-add-body']) assert.match(rw, new RegExp(`id="${id}"`), id);
+  assert.match(rw, /Add new operating system/);
+});
+
+test('every list module uses the shared split layout with a collapsed add panel', async () => {
+  const agent = new Agent();
+  await agent.login();
+  const html = await (await agent.req('/modules/vms')).text();
+  assert.match(html, /<div id="module" class="split collapsed" data-split/);
+  assert.match(html, /aria-controls="create-body" title="Add new VM"/);
+  assert.match(html, /id="create-body" class="split-body" hidden/);
+  assert.match(html, /<select id="flt-status" class="mini" data-filter="status">/);
+  assert.match(html, /id="list-q"/);
+  // VMs open their own detail page, so there is no details dialog
+  assert.doesNotMatch(html, /id="record-dialog"/);
 });
 
 test('sign-in takes the plain-text Tenant ID and sends it to the identity service', async () => {
@@ -341,33 +367,46 @@ test('sign-in takes the plain-text Tenant ID and sends it to the identity servic
   assert.match(home, /class="tenant-chip">Acme Corp</);
 });
 
-test('settings shows AD/LDAP/SSO and SMTP only to Tenant Administrators', async () => {
+test('settings pages: sign-in, SMTP, audit each on their own page, admin-only where needed', async () => {
   const user = new Agent();
   await user.login();
   const userHtml = await (await user.req('/settings')).text();
   assert.match(userHtml, /<code id="tenant-slug">acme-corp<\/code>/);
-  assert.match(userHtml, /id="my-smtp" data-endpoint="\/api\/v1\/system\/me\/smtp"/);
-  for (const hidden of ['id="sign-in-config"', 'data-method="ad"', 'data-method="sso"',
-    'data-category="smtp"', 'id="audit-log"']) {
-    assert.doesNotMatch(userHtml, new RegExp(hidden), hidden);
-  }
   assert.match(userHtml, /name="name"[^>]*readonly/);
+  // the sidebar lists only the settings pages this user may open
+  assert.match(userHtml, /<a href="\/settings\/smtp"/);
+  for (const hidden of ['href="/settings/sign-in"', 'href="/settings/audit"']) assert.ok(!userHtml.includes(hidden), hidden);
+  assert.equal((await user.req('/settings/sign-in')).status, 403);
+  assert.equal((await user.req('/settings/audit')).status, 403);
+  const userSmtp = await (await user.req('/settings/smtp')).text();
+  assert.match(userSmtp, /id="my-smtp" data-endpoint="\/api\/v1\/system\/me\/smtp"/);
+  for (const hidden of ['data-category="smtp"', 'id="org-smtp"']) assert.ok(!userSmtp.includes(hidden), hidden);
   assert.equal((await user.req('/users')).status, 403);
 
   const admin = new Agent();
   await admin.login('correct-horse', 'admin@acme.com');
-  const html = await (await admin.req('/settings')).text();
+  const home = await (await admin.req('/settings')).text();
+  for (const link of ['/settings/sign-in', '/settings/smtp', '/settings/configuration-data', '/settings/audit', '/settings/advanced']) {
+    assert.ok(home.includes(`<a href="${link}"`), link);
+  }
+  const html = await (await admin.req('/settings/sign-in')).text();
   for (const shown of ['id="sign-in-config" data-endpoint="/api/v1/identity/sign-in"',
     '<details class="signin-panel" data-method="ad" name="sign-in-method">',
     '<details class="signin-panel" data-method="ldap" name="sign-in-method">',
     '<details class="signin-panel" data-method="sso" name="sign-in-method">',
     'name="allowed_group_cn"', 'name="admin_group_cn"', 'name="group_role_map"', 'data-test>Test connection',
     'data-enabled> Enable Microsoft Active Directory sign-in', 'name="client_secret" data-kind="secret"',
-    'data-category="smtp"', 'name="allow_user_override"', 'name="bind_password" data-kind="secret"',
-    'id="audit-log" data-endpoints="/api/v1/identity/audit,/api/v1/system/audit,/api/v1/procurement/audit"']) {
+    'name="bind_password" data-kind="secret"']) {
     assert.ok(html.includes(shown), shown);
   }
   assert.match(html, /src="\/static\/js\/tenant-admin\.js\?v=[0-9a-f]{12}"/);
+  const smtp = await (await admin.req('/settings/smtp')).text();
+  for (const shown of ['data-category="smtp"', 'name="allow_user_override"', '<legend>Server</legend>', 'id="my-smtp"']) {
+    assert.ok(smtp.includes(shown), shown);
+  }
+  const audit = await (await admin.req('/settings/audit')).text();
+  assert.ok(audit.includes('id="audit-log" data-endpoints="/api/v1/identity/audit,/api/v1/system/audit,/api/v1/procurement/audit"'));
+  assert.match(audit, /<a href="\/settings\/audit" class="active">Audit log<\/a>/);
   assert.equal((await admin.req('/static/js/tenant-admin.js')).status, 200);
 });
 
@@ -396,7 +435,7 @@ test('users page lets only Tenant Administrators grant administrator access', as
 test('sign-in configuration panels start collapsed', async () => {
   const admin = new Agent();
   await admin.login('correct-horse', 'admin@acme.com');
-  const html = await (await admin.req('/settings')).text();
+  const html = await (await admin.req('/settings/sign-in')).text();
   assert.equal((html.match(/<details class="signin-panel"/g) || []).length, 3);
   assert.doesNotMatch(html, /<details class="signin-panel"[^>]*\bopen\b/);
   // no "create users on first sign-in" option in any panel

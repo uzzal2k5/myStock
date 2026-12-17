@@ -9,6 +9,8 @@ const session = require('express-session');
 const helmet = require('helmet');
 
 const { MODULES } = require('./models/modules');
+const { icon } = require('./models/icons');
+const { SETTINGS_SECTIONS } = require('./models/settings-sections');
 const { csrfProtection } = require('./core/csrf');
 const { makeRequireLogin } = require('./core/session-auth');
 const { createIdentityClient } = require('./services/identity-client');
@@ -64,6 +66,7 @@ function createApp(config, { sessionStore, identityClient } = {}) {
   // browsers never keep running an older app.js against newer pages.
   const assetVersion = hashDirectory(path.join(__dirname, 'static'));
   app.locals.asset = (file) => `/static/${file}?v=${assetVersion}`;
+  app.locals.icon = icon;
   app.use('/static', (req, res, next) => {
     res.locals.versioned = req.query.v === assetVersion;
     next();
@@ -86,6 +89,7 @@ function createApp(config, { sessionStore, identityClient } = {}) {
     const theme = /(?:^|;\s*)mystock_theme=(light|dark)(?:;|$)/.exec(req.headers.cookie || '');
     res.locals.theme = theme ? theme[1] : 'dark';
     res.locals.modules = MODULES;
+    res.locals.settingsSections = SETTINGS_SECTIONS;
     res.locals.auth = null;
     res.locals.can = () => false;
     next();

@@ -1,0 +1,29 @@
+<%- include('partials/header', { title: 'Audit log', active: 'settings:audit', scripts: [asset('js/tenant-admin.js')] }) %>
+<%- include('partials/settings-head', { section }) %>
+
+<section class="card" id="audit-log" data-endpoints="<%= auditEndpoints %>">
+  <div class="list-head">
+    <h2>Recent changes <span class="count" data-audit-count></span></h2>
+    <div class="list-tools">
+      <label class="vault-search"><span class="sr-only">Search the audit log</span><%- icon('search') %>
+        <input type="search" data-audit-q placeholder="Search who, what, details…" maxlength="100">
+      </label>
+      <label class="sr-only" for="audit-source">Area</label>
+      <select id="audit-source" class="mini" data-audit-source>
+        <option value="">All areas</option>
+        <option value="identity">Users, roles &amp; sign-in</option>
+        <option value="system">Settings</option>
+        <option value="procurement">Procurement</option>
+      </select>
+    </div>
+  </div>
+  <p class="muted small">Only Tenant Administrators can see this page. Secret values are never recorded. Showing the latest 100 entries from each area.</p>
+  <div class="table-wrap">
+    <table class="list-table audit-table">
+      <thead><tr><th>When</th><th>Who</th><th>Area</th><th>What</th><th>Details</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="error" role="alert" hidden data-error></p>
+</section>
+<%- include('partials/footer') %>

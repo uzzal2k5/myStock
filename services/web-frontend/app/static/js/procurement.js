@@ -228,18 +228,13 @@
   }
   document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
 
-  // ---- add panel (collapsed by default) ----
-  const toggle = $('proc-add-toggle');
-  function setPanel(open) {
-    root.classList.toggle('collapsed', !open);
-    toggle.setAttribute('aria-expanded', String(open));
-    $('proc-add-body').hidden = !open;
-    if (open) {
-      for (const s of root.querySelectorAll('.proc-add select[data-people]')) if (!s.dataset.filled) { s.dataset.filled = '1'; fillPeople(s); }
-      if (!$('pr-create').querySelector('.item-row')) addItemRow();
-      if (addTab === 'po') loadApprovedPrs();
-    }
-  }
+  // ---- add panel (shared collapsible split layout, wired by app.js; collapsed by default) ----
+  root.addEventListener('split:toggle', (e) => {
+    if (!e.detail.open) return;
+    for (const s of root.querySelectorAll('.split-add select[data-people]')) if (!s.dataset.filled) { s.dataset.filled = '1'; fillPeople(s); }
+    if (!$('pr-create').querySelector('.item-row')) addItemRow();
+    if (addTab === 'po') loadApprovedPrs();
+  });
   let addTab = 'pr';
   function setAddTab(tab) {
     addTab = tab;
@@ -250,10 +245,7 @@
     for (const f of root.querySelectorAll('[data-add-pane]')) f.hidden = f.dataset.addPane !== tab;
     if (tab === 'po') loadApprovedPrs();
   }
-  if (toggle) {
-    toggle.addEventListener('click', () => setPanel(root.classList.contains('collapsed')));
-    for (const b of root.querySelectorAll('[data-add-tab]')) b.addEventListener('click', () => setAddTab(b.dataset.addTab));
-  }
+  for (const b of root.querySelectorAll('[data-add-tab]')) b.addEventListener('click', () => setAddTab(b.dataset.addTab));
 
   function addItemRow() {
     const wrap = $('pr-create').querySelector('[data-item-rows]');
