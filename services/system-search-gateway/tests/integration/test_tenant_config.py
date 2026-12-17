@@ -15,7 +15,7 @@ LDAP_FORM = {
     "enabled": "true", "server_uri": "ldaps://dc01.acme.local:636",
     "bind_dn": "CN=svc-mystock,OU=Service,DC=acme,DC=local", "bind_password": "Svc#Bind!2026",
     "user_search_base": "OU=Staff,DC=acme,DC=local", "user_search_filter": "(userPrincipalName={username})",
-    "username_source": "email", "jit_provision": "false",
+    "username_source": "email", "group_search_base": "OU=Groups,DC=acme,DC=local",
 }
 
 
@@ -59,9 +59,9 @@ async def test_admin_saves_directory_form_and_secret_is_encrypted(client, env, t
     assert "Svc#Bind" not in audit_text
 
     # re-save with an empty secret keeps the stored one; empty plain value removes the key
-    resp = await _save_signin(client, tid, "auth_ad", {"bind_password": "", "jit_provision": "", "connect_timeout": "8"})
+    resp = await _save_signin(client, tid, "auth_ad", {"bind_password": "", "group_search_base": "", "connect_timeout": "8"})
     items = resp.json()["settings"]
-    assert "bind_password" in items and "jit_provision" not in items and items["connect_timeout"]["value"] == "8"
+    assert "bind_password" in items and "group_search_base" not in items and items["connect_timeout"]["value"] == "8"
     assert (await _save_signin(client, tid, "auth_ad", {"connect_timeout": "900"})).status_code == 400
     assert (await _save_signin(client, tid, "auth_ad", {})).status_code == 400
     assert (await _save_signin(client, tid, "smtp", {"host": "x.com"})).status_code == 400

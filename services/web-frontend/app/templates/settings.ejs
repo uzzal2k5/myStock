@@ -58,10 +58,6 @@
           <% for (const field of ssoFields) { %><div><%- include('partials/config-field', { field, prefix: m.method, readonly: false }) %></div><% } %>
         </div>
       <% } %>
-      <h4>New users</h4>
-      <div class="form-grid">
-        <% for (const field of provisionFields) { %><div><%- include('partials/config-field', { field, prefix: m.method, readonly: false }) %></div><% } %>
-      </div>
       <% if (m.directory) { %>
       <details class="test-user">
         <summary>Test with a user account (optional)</summary>

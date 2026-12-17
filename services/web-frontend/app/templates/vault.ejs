@@ -1,0 +1,147 @@
+<%- include('partials/header', { title: mod.title, active: 'credentials', scripts: [asset('js/vault.js')] }) %>
+<%
+  // Small stroke icons, cloned by vault.js (CSP allows no inline script or style, inline SVG markup is fine).
+  const icons = {
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    'eye-off': '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.9 0 3.6-.6 5-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+    check: '<path d="M5 12l5 5L20 7"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+    key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M17 6l3 3M15 8l2 2"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  };
+  const svg = (name) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icons[name]}</svg>`;
+%>
+<% for (const name of Object.keys(icons)) { %><template id="icon-<%= name %>"><%- svg(name) %></template><% } %>
+
+<div class="vault-head">
+  <h1>Vault Service</h1>
+  <p class="muted small">Encrypted credentials for your organisation. Click any value to copy it. Passwords stay masked, and every reveal or copy of a password is recorded in the audit log.</p>
+</div>
+
+<div id="vault" class="vault-layout<%= canWrite ? '' : ' list-only' %>" data-api="<%= api %>"
+     data-can-write="<%= canWrite %>" data-can-reveal="<%= canReveal %>" data-can-delete="<%= canDelete %>">
+  <% if (canWrite) { %>
+  <section class="card vault-add" aria-labelledby="vault-add-title">
+    <h2 id="vault-add-title">Add new credential</h2>
+    <form id="vault-create" class="vault-form" autocomplete="off" novalidate>
+      <label>Title <span class="req">*</span>
+        <input name="title" required maxlength="255" placeholder="e.g. Core switch admin">
+      </label>
+      <label>Target URL / IP address
+        <input name="target_url" maxlength="2048" placeholder="https://host or 10.0.0.1" spellcheck="false">
+      </label>
+      <label>Username
+        <input name="username" maxlength="255" placeholder="admin" spellcheck="false" autocomplete="off">
+      </label>
+      <label>Password <span class="req">*</span>
+        <span class="pw-field">
+          <input name="password" type="password" required maxlength="8192" autocomplete="new-password" spellcheck="false">
+          <button type="button" class="icon-btn" data-pw-toggle aria-label="Show password" title="Show password"><%- svg('eye') %></button>
+        </span>
+      </label>
+      <label>Notes
+        <textarea name="notes" rows="2" maxlength="4000" placeholder="Optional"></textarea>
+      </label>
+      <div class="vault-actions">
+        <button type="submit" class="primary">Save credential</button>
+        <button type="reset" class="link">Clear</button>
+        <span class="muted small" id="create-status" role="status"></span>
+      </div>
+      <p class="error" id="create-error" role="alert" hidden></p>
+    </form>
+  </section>
+  <% } %>
+
+  <section class="card vault-list" aria-labelledby="vault-list-title">
+    <div class="vault-list-head">
+      <h2 id="vault-list-title">Saved credentials <span class="count" id="vault-count"></span></h2>
+      <label class="vault-search"><span class="sr-only">Search credentials</span><%- svg('search') %>
+        <input type="search" id="vault-q" placeholder="Search title, URL, username…" maxlength="100">
+      </label>
+    </div>
+    <div class="vault-cols" aria-hidden="true"><span>Title</span><span>Target URL / IP</span><span>Username</span><span>Password</span><span></span></div>
+    <ul id="vault-items" class="vault-items"></ul>
+    <p class="muted vault-empty" id="vault-empty" hidden>No credentials yet.</p>
+    <div class="vault-pager">
+      <button type="button" class="link" data-action="prev">‹ Prev</button>
+      <span id="page-info" class="muted small"></span>
+      <button type="button" class="link" data-action="next">Next ›</button>
+    </div>
+    <p class="error" id="module-error" role="alert" hidden></p>
+  </section>
+</div>
+
+<div class="toast" id="vault-toast" role="status" aria-live="polite" hidden></div>
+
+<!-- Credential details: view, copy, reveal, update and delete -->
+<dialog id="vault-detail" class="vault-dialog" aria-labelledby="vd-title">
+  <form method="dialog" class="vd-head">
+    <h2 id="vd-title"></h2>
+    <button type="submit" class="icon-btn" aria-label="Close" title="Close"><%- svg('close') %></button>
+  </form>
+
+  <div id="vd-view">
+    <dl class="vd-fields">
+      <dt>Title</dt><dd><span class="vd-value" data-f="title"></span><button type="button" class="icon-btn" data-copy-f="title" aria-label="Copy title" title="Copy"><%- svg('copy') %></button></dd>
+      <dt>Target URL / IP</dt><dd><span class="vd-value mono" data-f="target_url"></span><button type="button" class="icon-btn" data-copy-f="target_url" aria-label="Copy target URL or IP" title="Copy"><%- svg('copy') %></button></dd>
+      <dt>Username</dt><dd><span class="vd-value mono" data-f="username"></span><button type="button" class="icon-btn" data-copy-f="username" aria-label="Copy username" title="Copy"><%- svg('copy') %></button></dd>
+      <dt>Password</dt><dd><span class="vd-value mono" id="vd-password">••••••••</span>
+        <% if (canReveal) { %>
+        <button type="button" class="icon-btn" id="vd-eye" aria-label="Show password" title="Show password"><%- svg('eye') %></button>
+        <button type="button" class="icon-btn" id="vd-copy-pw" aria-label="Copy password" title="Copy password"><%- svg('copy') %></button>
+        <% } else { %><span class="muted small">No permission to reveal</span><% } %>
+      </dd>
+      <dt>Notes</dt><dd><span class="vd-value notes" data-f="notes"></span></dd>
+    </dl>
+    <p class="muted small vd-meta" id="vd-meta"></p>
+    <div class="vault-actions">
+      <% if (canWrite) { %><button type="button" class="primary" id="vd-edit">Update</button><% } %>
+      <% if (canDelete) { %><button type="button" class="danger" id="vd-delete">Delete</button><% } %>
+    </div>
+    <div class="vd-confirm" id="vd-confirm" hidden>
+      <p>Delete <strong id="vd-confirm-name"></strong>? This cannot be undone.</p>
+      <button type="button" class="danger" id="vd-delete-yes">Delete permanently</button>
+      <button type="button" class="link" id="vd-delete-no">Cancel</button>
+    </div>
+  </div>
+
+  <% if (canWrite) { %>
+  <form id="vd-edit-form" class="vault-form" autocomplete="off" novalidate hidden>
+    <label>Title <span class="req">*</span><input name="title" required maxlength="255"></label>
+    <label>Target URL / IP address<input name="target_url" maxlength="2048" spellcheck="false"></label>
+    <label>Username<input name="username" maxlength="255" spellcheck="false" autocomplete="off"></label>
+    <label>New password
+      <span class="pw-field">
+        <input name="password" type="password" maxlength="8192" autocomplete="new-password" spellcheck="false" placeholder="Leave blank to keep the current password">
+        <button type="button" class="icon-btn" data-pw-toggle aria-label="Show password" title="Show password"><%- svg('eye') %></button>
+      </span>
+    </label>
+    <label>Notes<textarea name="notes" rows="3" maxlength="4000"></textarea></label>
+    <div class="vault-actions">
+      <button type="submit" class="primary">Save changes</button>
+      <button type="button" class="link" id="vd-edit-cancel">Cancel</button>
+    </div>
+  </form>
+  <% } %>
+  <p class="error" id="vd-error" role="alert" hidden></p>
+</dialog>
+
+<!-- Asked before a password is revealed or copied; the vault records the reason. -->
+<dialog id="vault-reason" class="vault-dialog narrow" aria-labelledby="vr-title">
+  <form id="vr-form" novalidate>
+    <h2 id="vr-title">Reason for access</h2>
+    <p class="muted small">The vault records who revealed or copied a password, and why.</p>
+    <label>Reason <span class="req">*</span>
+      <input name="reason" required minlength="5" maxlength="1000" placeholder="e.g. INC-1234 switch maintenance">
+    </label>
+    <p class="error" id="vr-error" role="alert" hidden></p>
+    <div class="vault-actions">
+      <button type="submit" class="primary" id="vr-ok">Continue</button>
+      <button type="button" class="link" id="vr-cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+<%- include('partials/footer') %>

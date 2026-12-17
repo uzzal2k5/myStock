@@ -74,9 +74,8 @@ class CompleteSsoLogin:
             # Directory accounts and local break-glass administrators are not taken over by SSO.
             await record_failure(self.uow_factory, tenant_id, email, "sso", "provider_mismatch")
             raise UnauthorizedError("No active SSO account is linked to this identity")
-        jit = await self.directory_settings.jit_settings(tenant_id, "sso")
         user = await link_external_user(self.uow_factory, self.sessions, tenant, AuthProvider.SSO, email, user,
-                                        None, jit)
+                                        None)
         if user is None:
             await record_failure(self.uow_factory, tenant_id, email, "sso", "no_account")
             raise UnauthorizedError("No platform account is linked to this SSO identity")

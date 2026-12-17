@@ -1,4 +1,4 @@
-"""Migration 003: one SSO provider per tenant (plain keys) and at most one enabled sign-in method."""
+"""Migrations 003/004: one SSO provider per tenant (plain keys) and at most one enabled sign-in method."""
 
 import shutil
 import uuid
@@ -27,7 +27,8 @@ async def test_migration_keeps_one_sso_provider_and_one_enabled_method(tmp_path)
             ("auth_sso", "okta.client_id", "ok"), ("auth_sso", "okta.enabled", "true"),
             ("auth_sso", "okta.token_endpoint", "https://ok/token"), ("auth_ad", "enabled", "true"),
             ("auth_ldap", "enabled", "true")],
-        b: [("auth_sso", "google.client_id", "g"), ("auth_ldap", "enabled", "true")],
+        b: [("auth_sso", "google.client_id", "g"), ("auth_ldap", "enabled", "true"),
+            ("auth_ldap", "jit_provision", "true"), ("auth_sso", "google.default_role_id", str(uuid.uuid4()))],
     }
     try:
         conn = await asyncpg.connect(db.app_dsn)
@@ -43,6 +44,8 @@ async def test_migration_keeps_one_sso_provider_and_one_enabled_method(tmp_path)
             await conn.close()
 
         shutil.copy(MIGRATIONS / "003_single_sign_in_method.sql", tmp_path)
+        # 004: the "create users on first sign-in" option and its role are gone
+        shutil.copy(MIGRATIONS / "004_remove_sign_in_auto_create.sql", tmp_path)
         await apply_migrations(db.app_dsn, str(tmp_path))
 
         conn = await asyncpg.connect(db.app_dsn)

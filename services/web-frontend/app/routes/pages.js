@@ -3,7 +3,7 @@
 const express = require('express');
 const { MODULES, apiBase, SECURITY_AGENT_STATUSES, OS_OPTIONS_API } = require('../models/modules');
 const {
-  SIGNIN_METHODS, DIRECTORY_FIELDS, GROUP_FIELDS, PROVISION_FIELDS, SSO_FIELDS, SSO_PROVIDERS, SMTP_FIELDS, USER_SMTP_FIELDS,
+  SIGNIN_METHODS, DIRECTORY_FIELDS, GROUP_FIELDS, SSO_FIELDS, SSO_PROVIDERS, SMTP_FIELDS, USER_SMTP_FIELDS,
 } = require('../models/tenant-config');
 const { hasPermission } = require('../core/session-auth');
 
@@ -48,6 +48,21 @@ function createPagesRouter(config) {
     });
   });
 
+  // Vault Service has its own two-column screen (add form + saved credentials, details dialog).
+  router.get('/modules/credentials', (req, res) => {
+    const mod = MODULES.credentials;
+    if (!hasPermission(req.session, mod.permission)) {
+      return res.status(403).render('error', { message: 'You do not have access to this module' });
+    }
+    return res.render('vault', {
+      mod,
+      api: apiBase(mod),
+      canWrite: hasPermission(req.session, 'vault:write'),
+      canReveal: hasPermission(req.session, 'vault:reveal'),
+      canDelete: hasPermission(req.session, 'vault:delete'),
+    });
+  });
+
   router.get('/modules/:module', (req, res) => {
     const mod = MODULES[req.params.module];
     if (!mod) return res.status(404).render('error', { message: 'Module not found' });
@@ -76,7 +91,6 @@ function createPagesRouter(config) {
       signInMethods: SIGNIN_METHODS,
       directoryFields: DIRECTORY_FIELDS,
       groupFields: GROUP_FIELDS,
-      provisionFields: PROVISION_FIELDS,
       ssoFields: SSO_FIELDS,
       ssoProviders: SSO_PROVIDERS,
       smtpFields: SMTP_FIELDS,

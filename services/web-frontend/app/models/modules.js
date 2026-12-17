@@ -65,7 +65,7 @@ const MODULES = {
     ],
   },
   credentials: {
-    title: 'Credential Vault', service: 'vault', path: '/credentials', idField: 'vault_id', permission: 'vault:read',
+    title: 'Vault Service', service: 'vault', path: '/credentials', idField: 'vault_id', permission: 'vault:read',
     columns: ['title', 'target_url', 'username', 'password_masked', 'linked_asset_type'],
     reveal: true,
     fields: [

@@ -59,9 +59,13 @@ before(async () => {
           return json(401, { error_code: 'INVALID_CREDENTIALS' });
         }
         const admin = email.startsWith('admin@');
-        const perms = admin
+        const VAULT_PERMS = {
+          'vault@acme.com': ['vault:read', 'vault:write', 'vault:reveal', 'vault:delete'],
+          'vault-ro@acme.com': ['vault:read'],
+        };
+        const perms = VAULT_PERMS[email] || (admin
           ? ['vm:read', 'vm:write', 'settings:read', 'settings:write', 'users:read', 'users:write', 'tenant:admin']
-          : ['vm:read', 'vm:write', 'settings:read'];
+          : ['vm:read', 'vm:write', 'settings:read']);
         res.writeHead(200, { 'content-type': 'application/json' });
         return res.end(JSON.stringify({
           access_token: fakeJwt(perms), refresh_token: 'r'.repeat(40), token_type: 'bearer', expires_in: 900,
@@ -168,6 +172,26 @@ test('proxy requires CSRF token on writes and blocks traversal and auth routes',
   });
   assert.equal(ok.status, 200);
   assert.deepEqual(JSON.parse(seen.at(-1).body), { hostname: 'web-01' });
+});
+
+test('Vault Service page shows the add form, update and delete only with permission', async () => {
+  const full = new Agent();
+  await full.login('correct-horse', 'vault@acme.com');
+  const res = await full.req('/modules/credentials');
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /<h1>Vault Service<\/h1>/);
+  assert.doesNotMatch(html, /Credential Vault/);
+  for (const id of ['vault-create', 'vd-edit-form', 'vd-delete', 'vd-eye', 'vd-copy-pw']) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.match(html, /data-pw-toggle/);
+  assert.match(html, /js\/vault\.js/);
+
+  const readOnly = new Agent();
+  await readOnly.login('correct-horse', 'vault-ro@acme.com');
+  const ro = await (await readOnly.req('/modules/credentials')).text();
+  assert.match(ro, /class="vault-layout list-only"/);
+  for (const id of ['vault-create', 'vd-edit-form', 'vd-delete', 'vd-eye']) assert.doesNotMatch(ro, new RegExp(`id="${id}"`), id);
+  assert.match(ro, /No permission to reveal/);
 });
 
 test('module pages honour permissions from the token', async () => {
@@ -349,6 +373,8 @@ test('sign-in configuration panels start collapsed', async () => {
   const html = await (await admin.req('/settings')).text();
   assert.equal((html.match(/<details class="signin-panel"/g) || []).length, 3);
   assert.doesNotMatch(html, /<details class="signin-panel"[^>]*\bopen\b/);
+  // no "create users on first sign-in" option in any panel
+  assert.doesNotMatch(html, /name="jit_provision"|name="default_role_id"|<h4>New users<\/h4>/);
 });
 
 test('login page adapts to the tenant\'s sign-in method', async () => {

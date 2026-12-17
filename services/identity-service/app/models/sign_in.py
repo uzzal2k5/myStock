@@ -26,7 +26,6 @@ class GroupPolicy:
     allowed_group: str | None = None
     admin_group: str | None = None
     role_map: tuple[tuple[str, uuid.UUID], ...] = ()
-    default_role_id: uuid.UUID | None = None
 
     @property
     def group_based(self) -> bool:
@@ -44,11 +43,7 @@ class GroupPolicy:
                 role_map.append((str(row["group"]).strip().lower(), uuid.UUID(str(row["role_id"]))))
         except (ValueError, KeyError, TypeError):
             role_map = []
-        try:
-            default = uuid.UUID(values["default_role_id"]) if values.get("default_role_id") else None
-        except ValueError:
-            default = None
-        return cls(cn("allowed_group_cn"), cn("admin_group_cn"), tuple(role_map), default)
+        return cls(cn("allowed_group_cn"), cn("admin_group_cn"), tuple(role_map))
 
 
 @dataclass(frozen=True)
@@ -71,7 +66,7 @@ def decide_access(policy: GroupPolicy, groups: frozenset[str]) -> GroupDecision:
         allowed = mapped is not None
     if not allowed:
         return GroupDecision(False)
-    role_id = mapped[1] if mapped else policy.default_role_id
+    role_id = mapped[1] if mapped else None  # None: the built-in Tenant User role
     matched = tuple(g for g in (policy.allowed_group, mapped[0] if mapped else None) if g and g in groups)
     return GroupDecision(True, TenantRole.USER, role_id, matched)
 

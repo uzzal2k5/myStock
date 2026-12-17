@@ -15,7 +15,6 @@ class DirectoryAuthenticator(Protocol):
 
 
 class DirectorySettingsReader(Protocol):
-    async def jit_settings(self, tenant_id: uuid.UUID, provider: str) -> tuple[bool, uuid.UUID | None]: ...
 
     async def method_settings(self, tenant_id: uuid.UUID, method: str) -> dict[str, str]: ...
 
