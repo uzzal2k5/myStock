@@ -1,0 +1,46 @@
+<%- include('partials/header', { title: 'SMTP configuration', active: 'settings:smtp', scripts: [asset('js/tenant-admin.js')] }) %>
+<%- include('partials/settings-head', { section }) %>
+<% const groups = (fields) => fields.reduce((acc, f) => { (acc[f.group] = acc[f.group] || []).push(f); return acc; }, {}); %>
+
+<% if (isTenantAdmin) { %>
+<section class="card smtp-card" id="org-smtp" aria-labelledby="org-smtp-title">
+  <div class="card-head">
+    <h2 id="org-smtp-title">Organisation SMTP server</h2>
+    <span class="badge off" data-smtp-badge>Not configured</span>
+  </div>
+  <p class="muted small">Used for every message the tenant sends: alerts, task notifications and mailbox mail.
+    The password is encrypted and never shown again; leave it blank to keep the saved one.</p>
+  <form class="config-form smtp-form" data-category="smtp">
+    <% for (const [group, fields] of Object.entries(groups(smtpFields))) { %>
+    <fieldset class="cfg-group">
+      <legend><%= group %></legend>
+      <div class="form-grid">
+        <% for (const field of fields) { %><div><%- include('partials/config-field', { field, prefix: 'smtp', readonly: false }) %></div><% } %>
+      </div>
+    </fieldset>
+    <% } %>
+    <div class="vault-actions">
+      <button type="submit" class="primary">Save SMTP settings</button>
+      <span class="muted small" role="status" data-status></span>
+    </div>
+    <p class="error" role="alert" hidden data-error></p>
+  </form>
+</section>
+<% } %>
+
+<section class="card" id="my-smtp" data-endpoint="/api/v1/system/me/smtp">
+  <div class="card-head"><h2>My SMTP server</h2></div>
+  <p class="muted small" data-my-smtp-note>Loading…</p>
+  <form id="my-smtp-form" hidden>
+    <div class="form-grid">
+      <% for (const field of userSmtpFields) { %><div><%- include('partials/config-field', { field, prefix: 'mysmtp', readonly: false }) %></div><% } %>
+    </div>
+    <div class="vault-actions">
+      <button type="submit" class="primary">Save my SMTP server</button>
+      <button type="button" data-my-smtp-clear>Stop using my own server</button>
+      <span class="muted small" role="status" data-status></span>
+    </div>
+    <p class="error" role="alert" hidden data-error></p>
+  </form>
+</section>
+<%- include('partials/footer') %>

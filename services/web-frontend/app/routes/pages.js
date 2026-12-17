@@ -6,6 +6,7 @@ const {
   SIGNIN_METHODS, DIRECTORY_FIELDS, GROUP_FIELDS, SSO_FIELDS, SSO_PROVIDERS, SMTP_FIELDS, USER_SMTP_FIELDS,
 } = require('../models/tenant-config');
 const { hasPermission } = require('../core/session-auth');
+const { SETTINGS_SECTIONS } = require('../models/settings-sections');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -90,36 +91,56 @@ function createPagesRouter(config) {
       return res.status(403).render('error', { message: 'You do not have access to this module' });
     }
     const writePermission = mod.permission.replace(/:read$/, ':write');
+    const deletePermission = mod.permission.replace(/:read$/, ':delete');
     return res.render('module', {
       key: req.params.module,
       mod,
       api: apiBase(mod),
       canWrite: hasPermission(req.session, writePermission),
+      canDelete: Boolean(mod.deletable) && hasPermission(req.session, deletePermission),
       canReveal: Boolean(mod.reveal) && hasPermission(req.session, 'vault:reveal'),
+      // Person pickers (task assignee) list the tenant's users when the user may read them.
+      peopleApi: hasPermission(req.session, 'users:read') ? '/api/v1/identity/users' : '',
       osApi: OS_OPTIONS_API,
     });
   });
 
   router.get('/mailbox', (req, res) => res.render('mailbox'));
   router.get('/search', (req, res) => res.render('search', { q: String(req.query.q || '').slice(0, 200) }));
-  // Everyone can open Settings (their own SMTP server, the Tenant ID); sections are shown by role.
-  router.get('/settings', (req, res) => {
-    const isTenantAdmin = hasPermission(req.session, 'tenant:admin');
-    return res.render('settings', {
-      isTenantAdmin,
-      canRead: hasPermission(req.session, 'settings:read'),
-      signInMethods: SIGNIN_METHODS,
-      directoryFields: DIRECTORY_FIELDS,
-      groupFields: GROUP_FIELDS,
-      ssoFields: SSO_FIELDS,
-      ssoProviders: SSO_PROVIDERS,
-      smtpFields: SMTP_FIELDS,
-      userSmtpFields: USER_SMTP_FIELDS,
-      canWrite: hasPermission(req.session, 'settings:write'),
-      canVmOs: hasPermission(req.session, 'vm:read'),
-      osApi: OS_OPTIONS_API,
+  // ---- Settings: one dedicated page per section (models/settings-sections.js) ----
+  const section = (key) => SETTINGS_SECTIONS.find((sec) => sec.key === key);
+  function settingsPage(key, view, locals) {
+    const sec = section(key);
+    router.get(sec.path, (req, res) => {
+      if (sec.permission && !hasPermission(req.session, sec.permission)) {
+        return res.status(403).render('error', { message: 'You do not have access to this settings page' });
+      }
+      const isTenantAdmin = hasPermission(req.session, 'tenant:admin');
+      return res.render(view, {
+        section: sec,
+        isTenantAdmin,
+        canWrite: hasPermission(req.session, 'settings:write'),
+        ...locals(req, isTenantAdmin),
+      });
     });
-  });
+  }
+
+  // Everyone can open General (Tenant ID) and SMTP (their own server); other pages by role.
+  settingsPage('general', 'settings', () => ({}));
+  settingsPage('sign-in', 'settings-sign-in', () => ({
+    signInMethods: SIGNIN_METHODS,
+    directoryFields: DIRECTORY_FIELDS,
+    groupFields: GROUP_FIELDS,
+    ssoFields: SSO_FIELDS,
+    ssoProviders: SSO_PROVIDERS,
+  }));
+  settingsPage('smtp', 'settings-smtp', () => ({ smtpFields: SMTP_FIELDS, userSmtpFields: USER_SMTP_FIELDS }));
+  settingsPage('configuration-data', 'settings-config-data', () => ({ osApi: OS_OPTIONS_API }));
+  // Audit log: Tenant Administrators only (the audit APIs enforce tenant:admin as well).
+  settingsPage('audit', 'settings-audit', () => ({
+    auditEndpoints: '/api/v1/identity/audit,/api/v1/system/audit,/api/v1/procurement/audit',
+  }));
+  settingsPage('advanced', 'settings-advanced', () => ({}));
 
   return router;
 }

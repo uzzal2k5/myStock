@@ -1,0 +1,31 @@
+<%- include('partials/header', { title: 'Advanced settings', active: 'settings:advanced' }) %>
+<%- include('partials/settings-head', { section }) %>
+
+<div class="split<%= canWrite ? ' collapsed' : ' list-only' %>" data-split>
+  <% if (canWrite) { %>
+  <%- include('partials/split-add-start', { id: 'setting-add', title: 'Set a value' }) %>
+    <form id="settings-form" class="vault-form" autocomplete="off">
+      <label>Category <span class="req">*</span><input name="category" required pattern="[a-z0-9_]+" placeholder="storage_paths"></label>
+      <label>Key <span class="req">*</span><input name="key" required pattern="[a-z0-9_.]+" placeholder="email_attachments_dir"></label>
+      <label>Value <span class="req">*</span><input name="value" required autocomplete="off"></label>
+      <label class="check"><input name="is_secret" type="checkbox"> Secret (encrypted, never shown again)</label>
+      <div class="vault-actions">
+        <button type="submit" class="primary">Save value</button>
+        <button type="reset" class="link">Clear</button>
+      </div>
+      <p class="error" id="settings-error" role="alert" hidden></p>
+    </form>
+  <%- include('partials/split-add-end') %>
+  <% } %>
+  <section class="card split-list" aria-labelledby="adv-title">
+    <div class="list-head"><h2 id="adv-title">Other settings</h2></div>
+    <p class="muted small">Sign-in, SMTP and configuration data have their own pages; this table lists every other setting.</p>
+    <div class="table-wrap">
+      <table class="list-table" id="settings" data-endpoint="/api/v1/system/settings">
+        <thead><tr><th>Category</th><th>Key</th><th>Value</th><th>Secret</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<%- include('partials/footer') %>

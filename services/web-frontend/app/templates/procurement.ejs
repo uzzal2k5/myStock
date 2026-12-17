@@ -17,7 +17,7 @@
 %>
 <% for (const name of Object.keys(icons)) { %><template id="icon-<%= name %>"><%- svg(name) %></template><% } %>
 
-<div class="vault-head">
+<div class="page-head">
   <h1>Procurement (PR/PO)</h1>
   <p class="muted small">Purchase requisitions and the purchase order raised for each one. A PO always belongs to an approved PR, and every change is recorded in the audit trail.</p>
 </div>
@@ -38,16 +38,12 @@
   </div>
 </details>
 
-<div id="proc" class="proc-layout<%= canWrite ? ' collapsed' : ' list-only' %>" data-api="/api/v1/procurement"
+<div id="proc" class="split<%= canWrite ? ' collapsed' : ' list-only' %>" data-split data-api="/api/v1/procurement"
      data-can-write="<%= canWrite %>" data-can-review="<%= canReview %>" data-can-approve="<%= canApprove %>"
      data-can-assign="<%= canAssign %>" data-me-id="<%= me.id %>" data-me-email="<%= me.email %>">
   <% if (canWrite) { %>
   <!-- 7. Add new PR/PO: collapsible left panel, collapsed by default -->
-  <section class="card proc-add" aria-labelledby="proc-add-title">
-    <button type="button" class="proc-add-toggle" id="proc-add-toggle" aria-expanded="false" aria-controls="proc-add-body" title="Add new PR/PO">
-      <%- svg('plus') %><span id="proc-add-title">Add new PR/PO</span><span class="chev"><%- svg('chevron') %></span>
-    </button>
-    <div id="proc-add-body" class="proc-add-body" hidden>
+  <%- include('partials/split-add-start', { id: 'proc-add', title: 'Add new PR/PO' }) %>
       <div class="seg proc-tabs" role="tablist">
         <button type="button" role="tab" class="on" data-add-tab="pr" aria-selected="true">New PR</button>
         <button type="button" role="tab" data-add-tab="po" aria-selected="false">New PO for a PR</button>
@@ -95,13 +91,12 @@
         </div>
         <p class="error" role="alert" hidden data-error></p>
       </form>
-    </div>
-  </section>
+  <%- include('partials/split-add-end') %>
   <% } %>
 
   <!-- 8. Records list -->
-  <section class="card proc-list" aria-labelledby="proc-list-title">
-    <div class="vault-list-head">
+  <section class="card split-list proc-list" aria-labelledby="proc-list-title">
+    <div class="list-head">
       <h2 id="proc-list-title">PR/PO records <span class="count" id="proc-count"></span></h2>
       <div class="proc-tools">
         <label class="vault-search"><span class="sr-only">Search records</span><%- svg('search') %>
