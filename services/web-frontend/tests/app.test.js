@@ -62,6 +62,8 @@ before(async () => {
         const VAULT_PERMS = {
           'vault@acme.com': ['vault:read', 'vault:write', 'vault:reveal', 'vault:delete'],
           'vault-ro@acme.com': ['vault:read'],
+          'buyer@acme.com': ['procurement:read', 'procurement:write'],
+          'proc-ro@acme.com': ['procurement:read'],
         };
         const perms = VAULT_PERMS[email] || (admin
           ? ['vm:read', 'vm:write', 'settings:read', 'settings:write', 'users:read', 'users:write', 'tenant:admin']
@@ -192,6 +194,30 @@ test('Vault Service page shows the add form, update and delete only with permiss
   assert.match(ro, /class="vault-layout list-only"/);
   for (const id of ['vault-create', 'vd-edit-form', 'vd-delete', 'vd-eye']) assert.doesNotMatch(ro, new RegExp(`id="${id}"`), id);
   assert.match(ro, /No permission to reveal/);
+});
+
+test('Procurement page: collapsed add panel for writers, list-only for readers', async () => {
+  const buyer = new Agent();
+  await buyer.login('correct-horse', 'buyer@acme.com');
+  const res = await buyer.req('/modules/procurement');
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /class="proc-layout collapsed"/);
+  for (const id of ['proc-track', 'pr-create', 'po-create', 'proc-detail', 'export-menu', 'pd-add-item']) {
+    assert.match(html, new RegExp(`id="${id}"`), id);
+  }
+  assert.match(html, /data-can-assign="false"/);
+  assert.match(html, /js\/procurement\.js/);
+
+  const reader = new Agent();
+  await reader.login('correct-horse', 'proc-ro@acme.com');
+  const ro = await (await reader.req('/modules/procurement')).text();
+  assert.match(ro, /class="proc-layout list-only"/);
+  for (const id of ['pr-create', 'po-create', 'pd-edit-pr', 'pd-add-item']) assert.doesNotMatch(ro, new RegExp(`id="${id}"`), id);
+
+  const none = new Agent();
+  await none.login('correct-horse', 'vault-ro@acme.com');
+  assert.equal((await none.req('/modules/procurement')).status, 403);
 });
 
 test('module pages honour permissions from the token', async () => {
@@ -338,7 +364,7 @@ test('settings shows AD/LDAP/SSO and SMTP only to Tenant Administrators', async 
     'name="allowed_group_cn"', 'name="admin_group_cn"', 'name="group_role_map"', 'data-test>Test connection',
     'data-enabled> Enable Microsoft Active Directory sign-in', 'name="client_secret" data-kind="secret"',
     'data-category="smtp"', 'name="allow_user_override"', 'name="bind_password" data-kind="secret"',
-    'id="audit-log" data-endpoints="/api/v1/identity/audit,/api/v1/system/audit"']) {
+    'id="audit-log" data-endpoints="/api/v1/identity/audit,/api/v1/system/audit,/api/v1/procurement/audit"']) {
     assert.ok(html.includes(shown), shown);
   }
   assert.match(html, /src="\/static\/js\/tenant-admin\.js\?v=[0-9a-f]{12}"/);

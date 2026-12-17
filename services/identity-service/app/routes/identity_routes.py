@@ -81,6 +81,8 @@ internal_router = APIRouter(prefix="/internal/v1", tags=["internal"], include_in
                             dependencies=[Depends(require_internal_service)])
 internal_router.add_api_route("/tenants/active", c.internal_active_tenants, methods=["GET"],
                               response_model=list[InternalTenant])
+internal_router.add_api_route("/users", c.internal_list_users, methods=["GET"],
+                              response_model=list[InternalUser])
 internal_router.add_api_route("/users/{user_id}", c.internal_get_user, methods=["GET"],
                               response_model=InternalUser)
 

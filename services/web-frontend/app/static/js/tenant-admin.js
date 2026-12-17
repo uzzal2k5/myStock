@@ -394,6 +394,11 @@
     'auth.login_failed': 'Failed sign-in',
     'user.provisioned': 'User created at sign-in',
     'user.synced_from_directory': 'User access synced from directory',
+    'pr.created': 'PR created', 'pr.updated': 'PR changed', 'pr.status_changed': 'PR status changed',
+    'po.created': 'PO raised', 'po.updated': 'PO changed', 'po.status_changed': 'PO status changed',
+    'item.added': 'PR/PO item added', 'item.updated': 'PR/PO item changed', 'item.status_changed': 'PR/PO item status changed',
+    'quote.uploaded': 'Vendor quote attached', 'po.converted': 'PO items added to inventory',
+    'report.exported': 'PR/PO report downloaded', 'record.migrated': 'PR/PO record upgraded',
   };
   const METHOD_NAMES = { local: 'portal password', ad: 'Active Directory', ldap: 'LDAP', sso: 'SSO' };
   const REASONS = {
@@ -424,7 +429,7 @@
     }
     const changes = d.changes ? Object.entries(d.changes).map(([k, c]) => (
       c && typeof c === 'object' && 'to' in c ? `${k}: ${JSON.stringify(c.from)} → ${JSON.stringify(c.to)}` : `${k}: ${c}`)) : [];
-    const who = d.email || d.name || e.target_id || '';
+    const who = d.email || d.name || [d.pr_number, d.po_number].filter(Boolean).join(' / ') || e.target_id || '';
     return [who, ...changes].filter(Boolean).join(' · ');
   }
 
@@ -432,7 +437,8 @@
     const card = document.getElementById('audit-log');
     if (!card) return;
     try {
-      const pages = await Promise.all(card.dataset.endpoints.split(',').map((u) => api(`${u}?limit=100`)));
+      // A service that is down or not reachable must not hide the other audit sources.
+      const pages = await Promise.all(card.dataset.endpoints.split(',').map((u) => api(`${u}?limit=100`).catch(() => ({ items: [] }))));
       const entries = pages.flatMap((p) => p.items).sort((a, b) => b.created_at.localeCompare(a.created_at));
       const body = card.querySelector('tbody');
       body.replaceChildren();

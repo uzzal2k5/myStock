@@ -114,8 +114,8 @@
 
 <% if (isTenantAdmin) { %>
 <h2 class="section-title">Audit log</h2>
-<section class="card" id="audit-log" data-endpoints="/api/v1/identity/audit,/api/v1/system/audit">
-  <p class="muted">Every change to users, roles, sign-in, SMTP and other settings. Secret values are never recorded.</p>
+<section class="card" id="audit-log" data-endpoints="/api/v1/identity/audit,/api/v1/system/audit,/api/v1/procurement/audit">
+  <p class="muted">Every change to users, roles, sign-in, SMTP, other settings and procurement (PR/PO) records. Secret values are never recorded.</p>
   <table class="grid">
     <thead><tr><th>When</th><th>Who</th><th>What</th><th>Details</th></tr></thead>
     <tbody></tbody>

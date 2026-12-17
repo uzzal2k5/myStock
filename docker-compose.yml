@@ -119,6 +119,7 @@ services:
       <<: *common-env
       DATABASE_URL: postgresql+asyncpg://procurement_svc:${PROCUREMENT_DB_PASSWORD}@citus:5432/procurement_db
       INVENTORY_SERVICE_URL: http://inventory-service:8002
+      IDENTITY_SERVICE_URL: http://identity-service:8001
     volumes: [saas_storage:/var/lib/saas_storage]
     ports: ["8004:8004"]
 

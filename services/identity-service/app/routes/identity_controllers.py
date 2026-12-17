@@ -251,6 +251,12 @@ async def internal_get_user(user_id: uuid.UUID, tenant_id: uuid.UUID = Depends(i
                         is_active=u.is_active)
 
 
+async def internal_list_users(q: str | None = Query(None, max_length=100), limit: int = Query(200, ge=1, le=500),
+                              tenant_id: uuid.UUID = Depends(internal_tenant_id),
+                              uc: DirectoryLookup = Depends(lookup_uc)) -> list[InternalUser]:
+    return [InternalUser(user_id=u.user_id, tenant_id=u.tenant_id, email=u.email, full_name=u.full_name,
+                         is_active=u.is_active) for u in await uc.active_users(tenant_id, q, limit)]
+
 
 # ---- sign-in configuration (Tenant Administrator) ------------------------------------------------
 def _test_dto(report: ConnectionTest) -> SignInTestResponse:
