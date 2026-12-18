@@ -3,7 +3,7 @@ tenant settings (categories ``smtp``, ``imap``, ``alerts``, ``storage_paths``) r
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import EmailStr, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +27,14 @@ class Settings(BaseSettings):
     alert_dedup_seconds: int = 86400
     imap_fetch_limit: int = 50
     otel_exporter_otlp_endpoint: str | None = None
+    # PipaOps Contact page: inquiries are always stored; they are also mailed here when it is set.
+    pipaops_inquiry_email: EmailStr | None = None
+    inquiry_hourly_limit: int = Field(5, ge=1, le=100)
+
+    @field_validator("pipaops_inquiry_email", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
 
 
 @lru_cache

@@ -2,7 +2,8 @@
 
 // Mailbox: standard split layout (compose panel + messages list + details dialog).
 // Mail is untrusted: everything is written with textContent; HTML bodies are never rendered.
-(function () {
+// Runs on every visit to the page, also after partial navigation (nav.js); `scope` ends with the page.
+window.myStock.page(function (scope) {
   const { api, el } = window.myStock;
   const TONE = { sent: 'ok', received: 'ok', queued: 'info', sending: 'info', failed: 'bad' };
 
@@ -144,5 +145,5 @@
     load();
   }
 
-  document.addEventListener('DOMContentLoaded', initMailbox);
-}());
+  initMailbox();
+});

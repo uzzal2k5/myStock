@@ -1,0 +1,1612 @@
+openapi: 3.1.0
+info:
+  title: myeye-service
+  version: 1.0.0
+paths:
+  /api/v1/myeye/roles:
+    get:
+      tags:
+      - admin
+      summary: Roles
+      operationId: roles_api_v1_myeye_roles_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Roles Api V1 Myeye Roles Get
+  /api/v1/myeye/operators:
+    get:
+      tags:
+      - admin
+      summary: List Operators
+      operationId: list_operators_api_v1_myeye_operators_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response List Operators Api V1 Myeye Operators Get
+    post:
+      tags:
+      - admin
+      summary: Create Operator
+      operationId: create_operator_api_v1_myeye_operators_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Create Operator Api V1 Myeye Operators Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/operators/{operator_id}:
+    patch:
+      tags:
+      - admin
+      summary: Update Operator
+      operationId: update_operator_api_v1_myeye_operators__operator_id__patch
+      parameters:
+      - name: operator_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Operator Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Update Operator Api V1 Myeye Operators  Operator Id  Patch
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/channels:
+    get:
+      tags:
+      - admin
+      summary: List Channels
+      operationId: list_channels_api_v1_myeye_channels_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response List Channels Api V1 Myeye Channels Get
+    post:
+      tags:
+      - admin
+      summary: Create Channel
+      operationId: create_channel_api_v1_myeye_channels_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Create Channel Api V1 Myeye Channels Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/channels/{channel_id}:
+    patch:
+      tags:
+      - admin
+      summary: Update Channel
+      operationId: update_channel_api_v1_myeye_channels__channel_id__patch
+      parameters:
+      - name: channel_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Channel Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Update Channel Api V1 Myeye Channels  Channel Id  Patch
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - admin
+      summary: Delete Channel
+      operationId: delete_channel_api_v1_myeye_channels__channel_id__delete
+      parameters:
+      - name: channel_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Channel Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/channels/{channel_id}/test:
+    post:
+      tags:
+      - admin
+      summary: Test Channel
+      operationId: test_channel_api_v1_myeye_channels__channel_id__test_post
+      parameters:
+      - name: channel_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Channel Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Test Channel Api V1 Myeye Channels  Channel Id  Test
+                  Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/audit:
+    get:
+      tags:
+      - admin
+      summary: Audit Log
+      operationId: audit_log_api_v1_myeye_audit_get
+      parameters:
+      - name: actor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor
+      - name: action
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Action
+      - name: since
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Since
+      - name: until
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Until
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Audit Log Api V1 Myeye Audit Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/alerts:
+    get:
+      tags:
+      - alerts
+      summary: Alerts
+      operationId: alerts_api_v1_myeye_alerts_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Alerts Api V1 Myeye Alerts Get
+  /api/v1/myeye/silences:
+    get:
+      tags:
+      - alerts
+      summary: Silences
+      operationId: silences_api_v1_myeye_silences_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Silences Api V1 Myeye Silences Get
+    post:
+      tags:
+      - alerts
+      summary: Create Silence
+      operationId: create_silence_api_v1_myeye_silences_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SilenceCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Create Silence Api V1 Myeye Silences Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/silences/{silence_id}:
+    delete:
+      tags:
+      - alerts
+      summary: Expire Silence
+      operationId: expire_silence_api_v1_myeye_silences__silence_id__delete
+      parameters:
+      - name: silence_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Silence Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/thresholds:
+    get:
+      tags:
+      - alerts
+      summary: Thresholds
+      operationId: thresholds_api_v1_myeye_thresholds_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Thresholds Api V1 Myeye Thresholds Get
+  /api/v1/myeye/thresholds/{key}:
+    put:
+      tags:
+      - alerts
+      summary: Set Threshold
+      operationId: set_threshold_api_v1_myeye_thresholds__key__put
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThresholdUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Set Threshold Api V1 Myeye Thresholds  Key  Put
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/logs:
+    get:
+      tags:
+      - alerts
+      summary: Search Logs
+      operationId: search_logs_api_v1_myeye_logs_get
+      parameters:
+      - name: service
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+          default: []
+          title: Service
+      - name: level
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+          default: []
+          title: Level
+      - name: contains
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Contains
+      - name: exclude
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Exclude
+      - name: regex
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Regex
+      - name: correlation_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Correlation Id
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: From
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: To
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 2000
+          minimum: 1
+          default: 200
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Search Logs Api V1 Myeye Logs Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/logs/services:
+    get:
+      tags:
+      - alerts
+      summary: Log Services
+      operationId: log_services_api_v1_myeye_logs_services_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Log Services Api V1 Myeye Logs Services Get
+  /api/v1/myeye/auth/login:
+    post:
+      tags:
+      - auth
+      summary: Login
+      operationId: login_api_v1_myeye_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Login Api V1 Myeye Auth Login Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/auth/logout:
+    post:
+      tags:
+      - auth
+      summary: Logout
+      operationId: logout_api_v1_myeye_auth_logout_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  type: string
+                type: object
+                title: Response Logout Api V1 Myeye Auth Logout Post
+  /api/v1/myeye/auth/me:
+    get:
+      tags:
+      - auth
+      summary: Me
+      operationId: me_api_v1_myeye_auth_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Me Api V1 Myeye Auth Me Get
+  /api/v1/myeye/auth/password:
+    post:
+      tags:
+      - auth
+      summary: Change Password
+      operationId: change_password_api_v1_myeye_auth_password_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  type: string
+                type: object
+                title: Response Change Password Api V1 Myeye Auth Password Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/incidents:
+    get:
+      tags:
+      - incidents
+      summary: List Incidents
+      operationId: list_incidents_api_v1_myeye_incidents_get
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - open
+            - acknowledged
+            - resolved
+            - unresolved
+            type: string
+          - type: 'null'
+          title: Status
+      - name: component
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Component
+      - name: severity
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Severity
+      - name: since
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Since
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Incidents Api V1 Myeye Incidents Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - incidents
+      summary: Create Incident
+      operationId: create_incident_api_v1_myeye_incidents_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Create Incident Api V1 Myeye Incidents Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/incidents/{incident_id}:
+    get:
+      tags:
+      - incidents
+      summary: Get Incident
+      operationId: get_incident_api_v1_myeye_incidents__incident_id__get
+      parameters:
+      - name: incident_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Incident Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Incident Api V1 Myeye Incidents  Incident Id  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/incidents/{incident_id}/events:
+    post:
+      tags:
+      - incidents
+      summary: Incident Event
+      operationId: incident_event_api_v1_myeye_incidents__incident_id__events_post
+      parameters:
+      - name: incident_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Incident Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentAction'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Incident Event Api V1 Myeye Incidents  Incident Id  Events
+                  Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/downtimes:
+    get:
+      tags:
+      - incidents
+      summary: List Downtimes
+      operationId: list_downtimes_api_v1_myeye_downtimes_get
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: From
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: To
+      - name: component
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Component
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          default: 200
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Downtimes Api V1 Myeye Downtimes Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/sla:
+    get:
+      tags:
+      - incidents
+      summary: Sla Report
+      operationId: sla_report_api_v1_myeye_sla_get
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: From
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: To
+      - name: component
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Component
+      - name: format
+        in: query
+        required: false
+        schema:
+          enum:
+          - json
+          - csv
+          type: string
+          default: json
+          title: Format
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/maintenance:
+    get:
+      tags:
+      - incidents
+      summary: List Maintenance
+      operationId: list_maintenance_api_v1_myeye_maintenance_get
+      parameters:
+      - name: include_past
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Include Past
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Maintenance Api V1 Myeye Maintenance Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - incidents
+      summary: Create Maintenance
+      operationId: create_maintenance_api_v1_myeye_maintenance_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Create Maintenance Api V1 Myeye Maintenance Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/maintenance/{window_id}:
+    delete:
+      tags:
+      - incidents
+      summary: Delete Maintenance
+      operationId: delete_maintenance_api_v1_myeye_maintenance__window_id__delete
+      parameters:
+      - name: window_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Window Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/overview:
+    get:
+      tags:
+      - status
+      summary: Overview
+      operationId: overview_api_v1_myeye_overview_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Overview Api V1 Myeye Overview Get
+  /api/v1/myeye/components:
+    get:
+      tags:
+      - status
+      summary: Components
+      operationId: components_api_v1_myeye_components_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Components Api V1 Myeye Components Get
+  /api/v1/myeye/components/{name}:
+    get:
+      tags:
+      - status
+      summary: Component
+      operationId: component_api_v1_myeye_components__name__get
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Name
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Component Api V1 Myeye Components  Name  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/components/{name}/history:
+    get:
+      tags:
+      - status
+      summary: History
+      operationId: history_api_v1_myeye_components__name__history_get
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Name
+      - name: window
+        in: query
+        required: false
+        schema:
+          enum:
+          - 1h
+          - 6h
+          - 24h
+          - 7d
+          - 30d
+          type: string
+          default: 24h
+          title: Window
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response History Api V1 Myeye Components  Name  History Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/components/{name}/resources:
+    get:
+      tags:
+      - status
+      summary: Resources
+      operationId: resources_api_v1_myeye_components__name__resources_get
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Name
+      - name: metric
+        in: query
+        required: false
+        schema:
+          type: string
+          default: cpu_cores
+          title: Metric
+      - name: window
+        in: query
+        required: false
+        schema:
+          enum:
+          - 1h
+          - 6h
+          - 24h
+          - 7d
+          - 30d
+          type: string
+          default: 24h
+          title: Window
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Resources Api V1 Myeye Components  Name  Resources
+                  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/components/{name}/health-check:
+    post:
+      tags:
+      - status
+      summary: Run Health Check
+      operationId: run_health_check_api_v1_myeye_components__name__health_check_post
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Name
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Run Health Check Api V1 Myeye Components  Name  Health
+                  Check Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/health-check:
+    post:
+      tags:
+      - status
+      summary: Run All Health Checks
+      operationId: run_all_health_checks_api_v1_myeye_health_check_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Run All Health Checks Api V1 Myeye Health Check Post
+  /api/v1/myeye/components/{name}/actions:
+    post:
+      tags:
+      - status
+      summary: Service Action
+      operationId: service_action_api_v1_myeye_components__name__actions_post
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceActionRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Service Action Api V1 Myeye Components  Name  Actions
+                  Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/myeye/actions:
+    get:
+      tags:
+      - status
+      summary: Action History
+      operationId: action_history_api_v1_myeye_actions_get
+      parameters:
+      - name: component
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Component
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Action History Api V1 Myeye Actions Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    ChannelCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+        kind:
+          type: string
+          enum:
+          - email
+          - webhook
+          - slack
+          - teams
+          title: Kind
+        target:
+          type: string
+          maxLength: 2000
+          minLength: 3
+          title: Target
+        min_severity:
+          type: string
+          enum:
+          - critical
+          - warning
+          - info
+          title: Min Severity
+          default: warning
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+      type: object
+      required:
+      - name
+      - kind
+      - target
+      title: ChannelCreate
+    ChannelUpdate:
+      properties:
+        target:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            minLength: 3
+          - type: 'null'
+          title: Target
+        min_severity:
+          anyOf:
+          - type: string
+            enum:
+            - critical
+            - warning
+            - info
+          - type: 'null'
+          title: Min Severity
+        enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Enabled
+      type: object
+      title: ChannelUpdate
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    IncidentAction:
+      properties:
+        action:
+          type: string
+          enum:
+          - acknowledge
+          - resolve
+          - reopen
+          - note
+          title: Action
+        note:
+          anyOf:
+          - type: string
+            maxLength: 5000
+          - type: 'null'
+          title: Note
+      type: object
+      required:
+      - action
+      title: IncidentAction
+    IncidentCreate:
+      properties:
+        title:
+          type: string
+          maxLength: 300
+          minLength: 3
+          title: Title
+        severity:
+          type: string
+          enum:
+          - critical
+          - warning
+          - info
+          title: Severity
+          default: warning
+        component:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Component
+        summary:
+          anyOf:
+          - type: string
+            maxLength: 5000
+          - type: 'null'
+          title: Summary
+      type: object
+      required:
+      - title
+      title: IncidentCreate
+    LoginRequest:
+      properties:
+        username:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Username
+        password:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Password
+      type: object
+      required:
+      - username
+      - password
+      title: LoginRequest
+    MaintenanceCreate:
+      properties:
+        component:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Component
+        starts_at:
+          type: string
+          format: date-time
+          title: Starts At
+        ends_at:
+          type: string
+          format: date-time
+          title: Ends At
+        reason:
+          type: string
+          maxLength: 2000
+          minLength: 5
+          title: Reason
+      type: object
+      required:
+      - starts_at
+      - ends_at
+      - reason
+      title: MaintenanceCreate
+    OperatorCreate:
+      properties:
+        username:
+          type: string
+          pattern: ^[a-zA-Z0-9._-]{3,64}$
+          title: Username
+        display_name:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Display Name
+        email:
+          anyOf:
+          - type: string
+            format: email
+          - type: 'null'
+          title: Email
+        role:
+          type: string
+          enum:
+          - viewer
+          - operator
+          - admin
+          title: Role
+        password:
+          type: string
+          maxLength: 256
+          minLength: 12
+          title: Password
+      type: object
+      required:
+      - username
+      - display_name
+      - role
+      - password
+      title: OperatorCreate
+    OperatorUpdate:
+      properties:
+        display_name:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+          - type: 'null'
+          title: Display Name
+        email:
+          anyOf:
+          - type: string
+            format: email
+          - type: 'null'
+          title: Email
+        role:
+          anyOf:
+          - type: string
+            enum:
+            - viewer
+            - operator
+            - admin
+          - type: 'null'
+          title: Role
+        active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Active
+        password:
+          anyOf:
+          - type: string
+            maxLength: 256
+            minLength: 12
+          - type: 'null'
+          title: Password
+        unlock:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Unlock
+      type: object
+      title: OperatorUpdate
+    PasswordChange:
+      properties:
+        current_password:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Current Password
+        new_password:
+          type: string
+          maxLength: 256
+          minLength: 12
+          title: New Password
+      type: object
+      required:
+      - current_password
+      - new_password
+      title: PasswordChange
+    ServiceActionRequest:
+      properties:
+        action:
+          type: string
+          enum:
+          - restart
+          - redeploy
+          - scale
+          title: Action
+        reason:
+          type: string
+          maxLength: 2000
+          minLength: 10
+          title: Reason
+        replicas:
+          anyOf:
+          - type: integer
+            maximum: 100.0
+            minimum: 0.0
+          - type: 'null'
+          title: Replicas
+        confirm:
+          type: boolean
+          const: true
+          title: Confirm
+      type: object
+      required:
+      - action
+      - reason
+      - confirm
+      title: ServiceActionRequest
+    SilenceCreate:
+      properties:
+        alertname:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Alertname
+        component:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Component
+        hours:
+          type: number
+          maximum: 168.0
+          exclusiveMinimum: 0.0
+          title: Hours
+        comment:
+          type: string
+          maxLength: 1000
+          minLength: 5
+          title: Comment
+      type: object
+      required:
+      - hours
+      - comment
+      title: SilenceCreate
+    ThresholdUpdate:
+      properties:
+        value:
+          type: number
+          title: Value
+      type: object
+      required:
+      - value
+      title: ThresholdUpdate
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

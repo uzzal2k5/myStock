@@ -1,0 +1,82 @@
+# Grafana Loki (simple-scalable: 3 write, 3 read, 3 backend replicas) on S3-compatible storage.
+#   helm repo add grafana https://grafana.github.io/helm-charts
+#   helm upgrade --install loki grafana/loki -n myeye -f infrastructure/myeye/kubernetes/helm/loki.values.yaml
+# Secret myeye-loki-s3 (keys AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY) must exist in namespace myeye;
+# with IRSA / workload identity remove extraEnvFrom and the keys.
+deploymentMode: SimpleScalable
+
+loki:
+  auth_enabled: false
+  schemaConfig:
+    configs:
+      - from: "2026-01-01"
+        store: tsdb
+        object_store: s3
+        schema: v13
+        index: {prefix: loki_index_, period: 24h}
+  storage:
+    type: s3
+    bucketNames: {chunks: mystock-loki-chunks, ruler: mystock-loki-ruler, admin: mystock-loki-admin}
+    s3:
+      region: eu-west-1
+      s3ForcePathStyle: false
+  limits_config:
+    retention_period: 720h
+    reject_old_samples: true
+    reject_old_samples_max_age: 168h
+    ingestion_rate_mb: 16
+    ingestion_burst_size_mb: 32
+    max_query_length: 721h
+    allow_structured_metadata: true
+  compactor:
+    retention_enabled: true
+    delete_request_store: s3
+  # Log-based alerts (same rules as loki/rules in the compose stack) go to the HA Alertmanager.
+  rulerConfig:
+    alertmanager_url: http://monitoring-alertmanager.myeye.svc.cluster.local:9093
+    enable_api: true
+  analytics: {reporting_enabled: false}
+
+write:
+  replicas: 3
+  priorityClassName: myeye-monitoring
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 2Gi}
+  extraEnvFrom: [{secretRef: {name: myeye-loki-s3}}]
+  extraArgs: [-config.expand-env=true]
+read:
+  replicas: 3
+  priorityClassName: myeye-monitoring
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 2Gi}
+  extraEnvFrom: [{secretRef: {name: myeye-loki-s3}}]
+  extraArgs: [-config.expand-env=true]
+backend:
+  replicas: 3
+  priorityClassName: myeye-monitoring
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 2Gi}
+  extraEnvFrom: [{secretRef: {name: myeye-loki-s3}}]
+  extraArgs: [-config.expand-env=true]
+gateway:
+  replicas: 2
+  priorityClassName: myeye-monitoring
+
+# Not needed with real object storage.
+minio: {enabled: false}
+chunksCache: {enabled: true, allocatedMemory: 1024}
+resultsCache: {enabled: true}
+lokiCanary: {enabled: false}
+test: {enabled: false}
+monitoring:
+  serviceMonitor: {enabled: true}
+# Loads ConfigMaps labelled loki_rule (generated/config-maps.yaml: myeye-loki-rules) into the ruler.
+sidecar:
+  rules:
+    enabled: true
+    label: loki_rule
+    labelValue: "1"
+    searchNamespace: myeye

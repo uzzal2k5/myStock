@@ -1,0 +1,154 @@
+# kube-prometheus-stack for myEye (HA Prometheus, HA Alertmanager, Grafana, kube-state-metrics,
+# node-exporter). Install into namespace myeye:
+#   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+#   helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+#     -n myeye -f infrastructure/myeye/kubernetes/helm/kube-prometheus-stack.values.yaml
+# Secrets expected in namespace myeye: myeye-alertmanager-webhook (key token),
+# myeye-grafana-admin (keys admin-user, admin-password).
+fullnameOverride: monitoring
+
+prometheus:
+  prometheusSpec:
+    replicas: 2                     # two identical scrapers; Alertmanager deduplicates their alerts
+    priorityClassName: myeye-monitoring   # isolation.yaml: below myStock, never preempts
+    replicaExternalLabelName: prometheus_replica
+    externalLabels: {cluster: mystock}
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 15d
+    retentionSize: 45GB
+    # Pick up the ServiceMonitors, Probes and PrometheusRules from infrastructure/myeye/kubernetes
+    # (they carry no Helm release label).
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    podAntiAffinity: hard
+    resources:
+      requests: {cpu: 500m, memory: 2Gi}
+      limits: {memory: 6Gi}
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: {requests: {storage: 50Gi}}
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      fsGroup: 2000
+
+alertmanager:
+  alertmanagerSpec:
+    replicas: 3                     # gossip cluster: notifications survive a node loss
+    priorityClassName: myeye-monitoring
+    podAntiAffinity: hard
+    secrets: [myeye-alertmanager-webhook]   # mounted at /etc/alertmanager/secrets/<name>/
+    storage:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: {requests: {storage: 2Gi}}
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 256Mi}
+  # Same routing as infrastructure/myeye/alertmanager/alertmanager.yml: everything goes to myEye,
+  # which opens incidents and fans out to its notification channels.
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      receiver: myeye
+      group_by: [alertname, component, namespace]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        - matchers: [alertname = "Watchdog"]
+          receiver: "null"
+        - matchers: [alertname = "InfoInhibitor"]
+          receiver: "null"
+    inhibit_rules:
+      - source_matchers: [severity = "critical"]
+        target_matchers: [severity = "warning"]
+        equal: [alertname, component]
+      - source_matchers: [alertname =~ "PostgresDown|RedisDown"]
+        target_matchers: [alertname =~ "ApiHighErrorRate|ApiHighLatency|HealthCheckSlow"]
+    receivers:
+      - name: "null"
+      - name: myeye
+        webhook_configs:
+          - url: http://myeye-service.myeye.svc.cluster.local:8008/api/v1/myeye/webhooks/alertmanager
+            send_resolved: true
+            max_alerts: 100
+            http_config:
+              authorization:
+                credentials_file: /etc/alertmanager/secrets/myeye-alertmanager-webhook/token
+    templates: []
+
+grafana:
+  replicas: 2
+  priorityClassName: myeye-monitoring
+  admin:
+    existingSecret: myeye-grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  # Two replicas need a shared database for sessions and preferences: point at the myeye-db
+  # cluster (database "grafana", created by myeye-db.yaml) through env vars.
+  envFromSecret: myeye-grafana-db
+  grafana.ini:
+    database:
+      type: postgres
+      ssl_mode: require
+    server:
+      root_url: https://grafana.myeye.example.com
+    auth.anonymous: {enabled: false}
+    users: {allow_sign_up: false}
+    security:
+      cookie_secure: true
+      disable_gravatar: true
+  sidecar:
+    datasources:
+      uid: prometheus
+      alertmanager: {uid: alertmanager}
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: myeye
+      folderAnnotation: grafana_folder
+      provider: {foldersFromFilesStructure: true}
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki-gateway.myeye.svc.cluster.local
+      jsonData: {maxLines: 2000}
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+
+kube-state-metrics:
+  replicas: 2
+  priorityClassName: myeye-monitoring
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}
+prometheus-node-exporter:
+  priorityClassName: myeye-monitoring
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {cpu: 250m, memory: 128Mi}
+  hostRootFsMount: {enabled: true, mountPropagation: HostToContainer}
+
+# myEye's own rules cover these; keep the chart's defaults for Kubernetes internals.
+defaultRules:
+  create: true
+  rules:
+    node: false                     # replaced by myeye-host (with configurable thresholds)
+
+prometheusOperator:
+  priorityClassName: myeye-monitoring
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}

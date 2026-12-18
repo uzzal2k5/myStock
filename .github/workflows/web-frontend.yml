@@ -3,9 +3,9 @@ name: web-frontend
 on:
   push:
     branches: [main]
-    paths: ["services/web-frontend/**", ".github/workflows/web-frontend.yml"]
+    paths: ["services/web-frontend/**", ".github/workflows/web-frontend.yml", "scripts/ci-junit-summary.py"]
   pull_request:
-    paths: ["services/web-frontend/**", ".github/workflows/web-frontend.yml"]
+    paths: ["services/web-frontend/**", ".github/workflows/web-frontend.yml", "scripts/ci-junit-summary.py"]
 
 permissions:
   contents: read
@@ -24,5 +24,17 @@ jobs:
           cache: npm
           cache-dependency-path: services/web-frontend/package-lock.json
       - run: npm ci
-      - run: npm test
+      - name: Tests
+        run: npm run test:ci
+      - name: Test summary
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: python3 scripts/ci-junit-summary.py "web-frontend tests" services/web-frontend/test-results.xml
+      - name: Keep the test report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-frontend-test-results
+          path: services/web-frontend/test-results.xml
+          if-no-files-found: ignore
       - run: docker build -t web-frontend:ci .

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>myEye · myStock monitoring</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/myeye.css">
+  <script src="/static/myeye.js" defer></script>
+</head>
+<body>
+  <div id="login" class="login" hidden>
+    <form id="login-form" class="login-card" autocomplete="on">
+      <div class="brand big"><span class="eye" aria-hidden="true"></span><span>my<b>Eye</b></span></div>
+      <p class="muted">Monitoring and operations for myStock</p>
+      <label>Username <input name="username" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <button class="btn primary" type="submit">Sign in</button>
+    </form>
+  </div>
+
+  <div id="shell" class="shell" hidden>
+    <aside class="sidebar">
+      <div class="brand"><span class="eye" aria-hidden="true"></span><span>my<b>Eye</b></span></div>
+      <nav id="nav" aria-label="Sections"></nav>
+      <div class="sidebar-foot">
+        <div id="who" class="who"></div>
+        <button id="theme" class="btn ghost small" type="button">Light theme</button>
+        <button id="logout" class="btn ghost small" type="button">Sign out</button>
+      </div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <h1 id="title">Overview</h1>
+        <div class="topbar-right">
+          <span id="overall" class="pill"></span>
+          <span id="updated" class="muted small"></span>
+          <a id="grafana-link" class="btn ghost small" target="_blank" rel="noopener noreferrer" hidden>Open Grafana</a>
+        </div>
+      </header>
+      <section id="view" class="view" aria-live="polite"></section>
+    </main>
+  </div>
+
+  <dialog id="dialog" class="dialog">
+    <form method="dialog" id="dialog-form">
+      <h2 id="dialog-title"></h2>
+      <div id="dialog-body"></div>
+      <p id="dialog-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="btn ghost" value="cancel" type="button" id="dialog-cancel">Cancel</button>
+        <button class="btn primary" value="ok" id="dialog-ok">OK</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

@@ -31,8 +31,69 @@
     return node;
   }
 
+  // ---- Page lifecycle (used by nav.js for partial navigation) ----
+  // Page scripts register with myStock.page(init) instead of DOMContentLoaded. init runs once the page's
+  // DOM is there, and again each time nav.js swaps that page in. It gets a context whose `signal` aborts
+  // when the page is left: pass it to document/window listeners, and use page.every() for intervals,
+  // so nothing from the previous page keeps running.
+  const scriptKey = (src) => new URL(src, window.location.href).pathname;
+  const CORE_KEY = document.currentScript ? scriptKey(document.currentScript.src) : '';
+  const pageInits = new Map();
+  let pageController = new AbortController();
+
+  function pageContext() {
+    const { signal } = pageController;
+    return {
+      signal,
+      every(fn, ms) {
+        const id = setInterval(fn, ms);
+        signal.addEventListener('abort', () => clearInterval(id), { once: true });
+        return id;
+      },
+      onLeave(fn) { signal.addEventListener('abort', fn, { once: true }); },
+    };
+  }
+
+  function runInit(init) {
+    try { init(pageContext()); } catch (err) { console.error(err); } // one broken widget must not stop the page
+  }
+
+  function page(init) {
+    const script = document.currentScript;
+    if (script && script.src) pageInits.set(scriptKey(script.src), init);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => runInit(init), { once: true });
+    else runInit(init);
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve) => {
+      const node = document.createElement('script');
+      node.src = src;
+      node.dataset.pageScript = '';
+      // The script registers itself with page(), which runs it straight away.
+      node.addEventListener('load', resolve, { once: true });
+      node.addEventListener('error', resolve, { once: true });
+      document.head.append(node);
+    });
+  }
+
+  const lifecycle = {
+    // Stop everything the current page started (intervals, global listeners, pending timers it owns).
+    leave() { pageController.abort(); },
+    // Start the new page: shared widgets first, then each page script in order (loaded once, re-run after).
+    async enter(scripts) {
+      pageController = new AbortController();
+      if (pageInits.has(CORE_KEY)) runInit(pageInits.get(CORE_KEY));
+      for (const src of scripts) {
+        const key = scriptKey(src);
+        if (pageInits.has(key)) runInit(pageInits.get(key));
+        else await loadScript(src); // eslint-disable-line no-await-in-loop
+      }
+    },
+  };
+
   // Shared with page scripts such as dashboard.js.
-  window.myStock = { api, el };
+  window.myStock = { api, el, page, lifecycle };
 
   function showError(id, message) {
     const node = document.getElementById(id);
@@ -681,8 +742,13 @@
     }
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
-    initThemeToggle();
+  // The theme toggle lives in the header, which stays put during partial navigation: wire it once.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initThemeToggle, { once: true });
+  else initThemeToggle();
+
+  // Everything inside the page body is set up again for each page shown.
+  page(() => {
+    osListPromise = null; // the OS list may have been edited in Settings since the last page
     if (!document.getElementById('vm-detail')) initOsPickers();
     initSplitPanels();
     initModule();

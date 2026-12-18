@@ -1,0 +1,72 @@
+# Elasticsearch (elasticsearch_exporter).
+groups:
+  - name: myeye-elasticsearch
+    rules:
+      - alert: ElasticsearchDown
+        expr: elasticsearch_cluster_health_up == 0 or up{job="elasticsearch"} == 0
+        for: 2m
+        labels: {severity: critical, component: elasticsearch}
+        annotations:
+          summary: "Elasticsearch is unreachable"
+          description: "Global search and indexing stop."
+      - alert: ElasticsearchClusterRed
+        expr: elasticsearch_cluster_health_status{color="red"} == 1
+        for: 2m
+        labels: {severity: critical, component: elasticsearch}
+        annotations:
+          summary: "Elasticsearch cluster is RED"
+          description: "At least one primary shard is unassigned: some data cannot be searched or indexed."
+      - alert: ElasticsearchClusterYellow
+        expr: elasticsearch_cluster_health_status{color="yellow"} == 1
+        for: 30m
+        labels: {severity: warning, component: elasticsearch}
+        annotations:
+          summary: "Elasticsearch cluster is YELLOW"
+          description: "Replica shards are unassigned (expected on a single-node dev cluster with replicas > 0)."
+      - alert: ElasticsearchUnassignedShards
+        expr: elasticsearch_cluster_health_unassigned_shards > 0
+        for: 30m
+        labels: {severity: warning, component: elasticsearch}
+        annotations:
+          summary: "{{ $value }} unassigned Elasticsearch shards"
+          description: "Check disk watermarks and node count."
+      - alert: ElasticsearchNodeLost
+        expr: elasticsearch_cluster_health_number_of_nodes < max_over_time(elasticsearch_cluster_health_number_of_nodes[1h])
+        for: 5m
+        labels: {severity: critical, component: elasticsearch}
+        annotations:
+          summary: "An Elasticsearch node left the cluster"
+          description: "{{ $value }} nodes now."
+      - alert: ElasticsearchDiskHigh
+        expr: |
+          100 * (1 - elasticsearch_filesystem_data_available_bytes / elasticsearch_filesystem_data_size_bytes)
+            > on() group_left() myeye:threshold{key="es_disk_percent"}
+        for: 5m
+        labels: {severity: warning, component: elasticsearch}
+        annotations:
+          summary: "Elasticsearch node {{ $labels.name }} disk is {{ $value | printf \"%.0f\" }}% full"
+          description: "At the flood-stage watermark indices become read-only."
+      - alert: ElasticsearchHeapHigh
+        expr: |
+          100 * elasticsearch_jvm_memory_used_bytes{area="heap"} / elasticsearch_jvm_memory_max_bytes{area="heap"}
+            > on() group_left() myeye:threshold{key="es_jvm_heap_percent"}
+        for: 10m
+        labels: {severity: warning, component: elasticsearch}
+        annotations:
+          summary: "Elasticsearch node {{ $labels.name }} heap is {{ $value | printf \"%.0f\" }}% used"
+          description: "Long GC pauses and circuit-breaker errors follow."
+      - alert: ElasticsearchSearchLatencyHigh
+        expr: |
+          1000 * rate(elasticsearch_indices_search_query_time_seconds[5m]) / (rate(elasticsearch_indices_search_query_total[5m]) > 0)
+            > on() group_left() myeye:threshold{key="es_search_latency_ms"}
+        for: 10m
+        labels: {severity: warning, component: elasticsearch}
+        annotations:
+          summary: "Elasticsearch search takes {{ $value | printf \"%.0f\" }} ms on average"
+          description: "Node {{ $labels.name }}."
+      - alert: ElasticsearchIndexingRejected
+        expr: increase(elasticsearch_thread_pool_rejected_count{type="write"}[5m]) > 0
+        labels: {severity: warning, component: elasticsearch}
+        annotations:
+          summary: "Elasticsearch rejected indexing requests"
+          description: "The write thread pool queue is full on {{ $labels.name }}."

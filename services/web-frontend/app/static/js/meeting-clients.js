@@ -3,7 +3,8 @@
 // Settings → Meeting clients: Teams, Google Meet, Zoom, Slack and Calendar panels.
 // Same pattern as Sign-in configuration: one panel open at a time, Test connection, Save (which tests
 // before enabling). Values are written with .value / textContent only.
-(function () {
+// Runs on every visit to the page, also after partial navigation (nav.js); `scope` ends with the page.
+window.myStock.page(function (scope) {
   const { api, el } = window.myStock;
   const MASK = '********';
   const DIRECTORY = { ad: 'Active Directory', ldap: 'LDAP', sso: 'single sign-on (email address)' };
@@ -140,5 +141,5 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', initMeetingClients);
-}());
+  initMeetingClients();
+});

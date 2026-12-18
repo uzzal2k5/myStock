@@ -1,0 +1,51 @@
+# Alertmanager: every alert goes to myEye (incidents + notification channels). MyEyeDown and the
+# Watchdog also go to an optional fallback webhook that does not depend on myEye.
+# entrypoint.sh writes the bearer token / fallback URL files from the environment and removes the
+# "# fallback" lines when no fallback is configured.
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: myeye
+  group_by: [alertname, component, namespace]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [alertname = "Watchdog"]
+      receiver: watchdog
+      repeat_interval: 5m
+    - matchers: [alertname = "MyEyeDown"]
+      receiver: myeye-fallback
+      repeat_interval: 1h
+
+inhibit_rules:
+  # A critical alert hides warnings of the same alert for the same component.
+  - source_matchers: [severity = "critical"]
+    target_matchers: [severity = "warning"]
+    equal: [alertname, component]
+  # When a host / node is down, its other alerts are noise.
+  - source_matchers: [alertname =~ "HostExporterDown|KubeNodeNotReady"]
+    target_matchers: [component = "host"]
+    equal: [instance]
+  # A database that is down explains the services failing behind it.
+  - source_matchers: [alertname =~ "PostgresDown|RedisDown"]
+    target_matchers: [alertname =~ "ApiHighErrorRate|ApiHighLatency|HealthCheckSlow"]
+
+receivers:
+  - name: myeye
+    webhook_configs:
+      - url: http://myeye-service:8008/api/v1/myeye/webhooks/alertmanager
+        send_resolved: true
+        max_alerts: 100
+        http_config:
+          authorization:
+            credentials_file: /alertmanager/secrets/webhook-token
+  - name: myeye-fallback
+    webhook_configs: # fallback
+      - url_file: /alertmanager/secrets/fallback-url # fallback
+        send_resolved: true # fallback
+  - name: watchdog
+    webhook_configs: # fallback
+      - url_file: /alertmanager/secrets/fallback-url # fallback
+        send_resolved: false # fallback

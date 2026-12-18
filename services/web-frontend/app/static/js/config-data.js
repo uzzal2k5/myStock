@@ -3,7 +3,8 @@
 // Settings › Configuration data: VM operating systems. The API stores the whole ordered list
 // (PUT /api/v1/inventory/vm-os-options), so every add, rename, move and delete saves the new list.
 // Values are written with textContent / .value, never innerHTML.
-(function () {
+// Runs on every visit to the page, also after partial navigation (nav.js); `scope` ends with the page.
+window.myStock.page(function (scope) {
   const { api, el } = window.myStock;
   const $ = (id) => document.getElementById(id);
   const icon = (name) => $(`icon-${name}`).content.firstElementChild.cloneNode(true);
@@ -168,5 +169,5 @@
     api(root.dataset.endpoint).then(show).catch((err) => showError('vm-os-error', err.message));
   }
 
-  document.addEventListener('DOMContentLoaded', init);
-}());
+  init();
+});

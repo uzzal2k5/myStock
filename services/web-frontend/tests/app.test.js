@@ -281,10 +281,10 @@ test('login page shows the myStock brand', async () => {
 
 test('theme follows the saved cookie and assets are compressed', async () => {
   const dark = await (await new Agent().req('/login')).text();
-  assert.match(dark, /<html lang="en" data-theme="dark">/);
+  assert.match(dark, /<html lang="en" data-theme="dark" data-asset-version="[0-9a-f]{12}">/);
   assert.match(dark, /data-theme-toggle/);
   const light = await (await new Agent().req('/login', { headers: { cookie: 'mystock_theme=light' } })).text();
-  assert.match(light, /<html lang="en" data-theme="light">/);
+  assert.match(light, /<html lang="en" data-theme="light" data-asset-version="[0-9a-f]{12}">/);
   const odd = await (await new Agent().req('/login', { headers: { cookie: 'mystock_theme=<script>' } })).text();
   assert.match(odd, /data-theme="dark"/);
   const css = await fetch(`${base}/static/css/app.css`, { headers: { 'accept-encoding': 'gzip' } });
@@ -418,7 +418,7 @@ test('settings pages: sign-in, SMTP, audit each on their own page, admin-only wh
   for (const shown of ['id="audit-dialog"', 'data-ad="changes"', 'Source IP', '<option value="operations">Tasks</option>']) {
     assert.ok(audit.includes(shown), shown);
   }
-  assert.match(audit, /<a href="\/settings\/audit" class="active" aria-current="page"><svg[^]*?<span>Audit log<\/span><\/a>/);
+  assert.match(audit, /<a href="\/settings\/audit" data-nav-key="[\w:-]+" class="active" aria-current="page"><svg[^]*?<span>Audit log<\/span><\/a>/);
   assert.equal((await admin.req('/static/js/tenant-admin.js')).status, 200);
 });
 
@@ -534,7 +534,7 @@ test('meeting clients page is for Tenant Administrators only', async () => {
   const res = await admin.req('/settings/meeting-clients');
   assert.equal(res.status, 200);
   const html = await res.text();
-  assert.match(html, /<a href="\/settings\/meeting-clients" class="active" aria-current="page"><svg[^]*?<span>Meeting clients<\/span><\/a>/);
+  assert.match(html, /<a href="\/settings\/meeting-clients" data-nav-key="[\w:-]+" class="active" aria-current="page"><svg[^]*?<span>Meeting clients<\/span><\/a>/);
   assert.match(html, /id="meeting-clients" data-endpoint="\/api\/v1\/system\/integrations"/);
   for (const key of ['teams', 'google_meet', 'zoom', 'slack', 'calendar']) {
     assert.ok(html.includes(`<details class="signin-panel" data-integration="${key}" name="meeting-client">`), key);
@@ -572,7 +572,7 @@ test('mailbox uses the standard layout and its permissions', async () => {
   const html = await (await writer.req('/mailbox')).text();
   assert.match(html, /id="mailbox" class="split collapsed" data-split/);
   assert.match(html, /Compose new email/);
-  assert.match(html, /<a href="\/mailbox" class="active"><svg[^]*?<span>Mailbox<\/span><\/a>/);
+  assert.match(html, /<a href="\/mailbox" data-nav-key="[\w:-]+" class="active"><svg[^]*?<span>Mailbox<\/span><\/a>/);
   assert.match(html, /id="mail-dialog"/);
   const reader = new Agent();
   await reader.login('correct-horse', 'mail-ro@acme.com');
@@ -634,18 +634,21 @@ test('every signed-in page has the chrome: About, bell, profile panel, collapsib
   // Settings collapses (closed away from Settings, open on a Settings page) and lists General first, with icons
   assert.match(html, /class="nav-parent" data-nav-toggle="settings" aria-expanded="false" aria-controls="settings-subnav"/);
   assert.match(html, /id="settings-subnav" role="group" aria-label="Settings" hidden>/);
-  assert.match(html, /<a href="\/modules\/vms" class="active"><svg class="ico nav-ico"/);
+  assert.match(html, /<a href="\/modules\/vms" data-nav-key="[\w:-]+" class="active"><svg class="ico nav-ico"/);
   const settings = await (await admin.req('/settings')).text();
   assert.match(settings, /class="nav-parent current" data-nav-toggle="settings" aria-expanded="true"/);
-  assert.match(settings, /<a href="\/settings" class="active" aria-current="page"><svg[^]*?<span>General<\/span>/);
+  assert.match(settings, /<a href="\/settings" data-nav-key="[\w:-]+" class="active" aria-current="page"><svg[^]*?<span>General<\/span>/);
   // footer with the developer link from configuration
   const year = new Date().getFullYear();
   assert.ok(html.includes(`© ${year} myStock. All rights reserved.`));
-  assert.match(html, /<a href="https:\/\/pipaops\.example\.test\/contact" target="_blank" rel="noopener noreferrer"[^>]*>PipaOps/);
+  // signed in, PipaOps opens the in-app Contact page; the sign-in page links the configured address
+  assert.match(html, /<a href="\/pipaops" data-nav-key="pipaops" title="About and contact PipaOps">PipaOps<\/a>/);
   assert.match(html, /src="\/static\/js\/chrome\.js\?v=[0-9a-f]{12}"/);
   // the sign-in page has the footer but none of the signed-in chrome
   const login = await (await new Agent().req('/login')).text();
   assert.match(login, /class="app-footer"/);
+  assert.match(login, /<a href="https:\/\/pipaops\.example\.test\/contact" target="_blank" rel="noopener noreferrer"[^>]*>PipaOps/);
+  assert.doesNotMatch(login, /nav\.js/);
   assert.doesNotMatch(login, /data-notif-badge|chrome\.js|about-dialog/);
   // a directory user sees their sign-in method
   const user = new Agent();
@@ -675,7 +678,8 @@ test('developer contact link only accepts http(s) and mailto addresses', () => {
   for (const bad of ['javascript:alert(1)', 'not a url', '', undefined]) assert.equal(contactUrl(bad), '', String(bad));
   const env = { SESSION_SECRET: 'x'.repeat(40) };
   for (const key of ['IDENTITY', 'INVENTORY', 'VAULT', 'PROCUREMENT', 'OPERATIONS', 'COMMUNICATION', 'SYSTEM']) env[`${key}_SERVICE_URL`] = 'http://svc';
-  assert.deepEqual(loadConfig(env).developer, { name: 'PipaOps', contactUrl: '' });
+  const none = { phone: null, email: null, whatsapp: null, address: null, website: null };
+  assert.deepEqual(loadConfig(env).developer, { name: 'PipaOps', contactUrl: '', contact: none });
   assert.equal(loadConfig({ ...env, NOTIFICATION_POLL_SECONDS: '1' }).notificationPollSeconds, 15);
 });
 
@@ -687,7 +691,7 @@ test('Personalize Tenant Domain: everyone can view it, only Tenant Administrator
   for (const shown of ['id="domain-form"', 'id="domain-confirm"', 'data-dom-remove', 'data-dom-verify', 'name="confirm" required']) {
     assert.ok(html.includes(shown), shown);
   }
-  assert.match(html, /<a href="\/settings\/domain" class="active" aria-current="page"><svg[^]*?<span>Personalize Tenant Domain<\/span>/);
+  assert.match(html, /<a href="\/settings\/domain" data-nav-key="[\w:-]+" class="active" aria-current="page"><svg[^]*?<span>Personalize Tenant Domain<\/span>/);
   assert.match(html, /src="\/static\/js\/tenant-domain\.js\?v=[0-9a-f]{12}"/);
 
   const user = new Agent();
@@ -710,4 +714,103 @@ test('the sign-in page fills in the Tenant ID on a verified personal domain', as
   assert.match(await get('inventory.acme.example'), /name="tenant" required value="acme-corp"/);
   assert.match(await get('other.example'), /name="tenant" required value=""/);
   assert.match(await get('localhost'), /name="tenant" required value=""/);
+});
+
+test('partial navigation: only the page body is rendered, with its title, menu key and scripts', async () => {
+  const agent = new Agent();
+  await agent.login('correct-horse', 'admin@acme.com');
+  const full = await agent.req('/settings/domain');
+  const fullHtml = await full.text();
+  assert.match(full.headers.get('vary') || '', /X-myStock-Nav/i);
+  assert.match(fullHtml, /src="\/static\/js\/nav\.js\?v=[0-9a-f]{12}" defer/);
+  assert.match(fullHtml, /<script src="\/static\/js\/tenant-domain\.js\?v=[0-9a-f]{12}" defer data-page-script>/);
+  assert.match(fullHtml, /<main class="content" id="main">/);
+
+  const res = await agent.req('/settings/domain', { headers: { 'x-mystock-nav': 'partial' } });
+  assert.equal(res.status, 200);
+  const html = (await res.text()).trim();
+  assert.match(html, /^<div class="page-body" data-partial data-asset-version="[0-9a-f]{12}" data-title="Personalize Tenant Domain · myStock"/);
+  assert.match(html, /data-active="settings:domain"/);
+  assert.match(html, /data-scripts="\[&#34;\/static\/js\/tenant-domain\.js\?v=[0-9a-f]{12}&#34;\]"/);
+  assert.match(html, /<\/div>$/);
+  // header, sidebar, footer and page <head> are not sent again
+  assert.doesNotMatch(html, /<html|<head|class="topbar"|class="sidebar"|app-footer|about-dialog|<script/);
+  assert.match(html, /id="tenant-domain"/);
+  // errors render into the content area too
+  const missing = await (await agent.req('/modules/nope', { headers: { 'x-mystock-nav': 'partial' } })).text();
+  assert.match(missing, /^\s*<div class="page-body" data-partial[^]*Module not found/);
+  // signed out, the header is ignored and the browser gets the sign-in redirect
+  const anon = await new Agent().req('/modules/vms', { headers: { 'x-mystock-nav': 'partial' } });
+  assert.equal(anon.headers.get('location'), '/login');
+});
+
+test('PipaOps Contact page: marketing sections, inquiry form, and no contact details unless configured', async () => {
+  const agent = new Agent();
+  await agent.login('correct-horse', 'admin@acme.com');
+  const html = await (await agent.req('/pipaops')).text();
+  assert.match(html, /<title>Contact PipaOps · myStock<\/title>/);
+  assert.match(html, /Simplifying IT Operations, Securing Infrastructure, Empowering Businesses\./);
+  for (const title of ['IT Infrastructure Management', 'DevOps &amp; Automation', 'Cloud &amp; Data Center Solutions',
+    'Enterprise Software Solutions', 'Security &amp; Compliance', 'Software as a Service (SaaS)']) {
+    assert.ok(html.includes(`<h3>${title}</h3>`), title);
+  }
+  for (const cta of ['data-inquiry-action="purchase"', 'data-inquiry-action="demo"', 'data-inquiry-action="sales"']) assert.ok(html.includes(cta), cta);
+  // this test app only has the older PIPAOPS_CONTACT_URL, used as the website: no other rows are invented
+  assert.doesNotMatch(html, /href="tel:|href="mailto:|wa\.me|data-contact="(phone|email|whatsapp|address)"/);
+  assert.match(html, /<a class="contact-item" href="https:\/\/pipaops\.example\.test\/contact" target="_blank" rel="noopener noreferrer"[^>]*data-contact="website">/);
+  // the form has every field, prefilled from the signed-in person
+  for (const name of ['full_name', 'organization', 'email', 'mobile', 'service', 'subject', 'message']) {
+    assert.match(html, new RegExp(`name="${name}"`), name);
+  }
+  assert.match(html, /name="full_name" required minlength="2" maxlength="120" autocomplete="name" value="Sarah Jenkins"/);
+  assert.match(html, /name="organization" required minlength="2" maxlength="160" autocomplete="organization" value="Acme Corp"/);
+  assert.match(html, /data-api="\/api\/v1\/communications\/vendor-inquiries"/);
+  assert.match(html, /<option value="saas">Software as a Service \(SaaS\)<\/option>/);
+  assert.match(html, /src="\/static\/js\/pipaops\.js\?v=[0-9a-f]{12}" defer data-page-script/);
+});
+
+test('PipaOps contact details come from configuration and are linked for calling, mail, WhatsApp and maps', async () => {
+  const { developerContact } = require('../app/core/config');
+  const c = developerContact({
+    PIPAOPS_PHONE: '+1 (555) 010-0000', PIPAOPS_EMAIL: 'sales@pipaops.example.test', PIPAOPS_WHATSAPP: '+1 555 010 0000',
+    PIPAOPS_ADDRESS: '1 Example Street, Springfield', PIPAOPS_WEBSITE_URL: 'https://pipaops.example.test/',
+  });
+  assert.deepEqual(c.phone, { label: '+1 (555) 010-0000', href: 'tel:+15550100000' });
+  assert.deepEqual(c.email, { label: 'sales@pipaops.example.test', href: 'mailto:sales@pipaops.example.test' });
+  assert.equal(c.whatsapp.href, 'https://wa.me/15550100000');
+  assert.match(c.address.href, /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=1%20Example%20Street%2C%20Springfield$/);
+  assert.deepEqual(c.website, { label: 'pipaops.example.test', href: 'https://pipaops.example.test/' });
+  // an explicit map link wins; anything malformed is dropped (hidden), never shown as-is
+  assert.equal(developerContact({ PIPAOPS_ADDRESS: 'HQ', PIPAOPS_MAP_URL: 'https://maps.example.test/hq' }).address.href, 'https://maps.example.test/hq');
+  const bad = developerContact({ PIPAOPS_PHONE: 'call us', PIPAOPS_EMAIL: 'not-an-email', PIPAOPS_WHATSAPP: '12',
+    PIPAOPS_WEBSITE_URL: 'javascript:alert(1)', PIPAOPS_MAP_URL: 'javascript:alert(1)' });
+  assert.deepEqual(bad, { phone: null, email: null, whatsapp: null, address: null, website: null });
+
+  const env = { SESSION_SECRET: 'x'.repeat(40), COOKIE_SECURE: 'false', PIPAOPS_PHONE: '+1 (555) 010-0000', PIPAOPS_WHATSAPP: '+1 555 010 0000' };
+  for (const key of ['IDENTITY', 'INVENTORY', 'VAULT', 'PROCUREMENT', 'OPERATIONS', 'COMMUNICATION', 'SYSTEM']) env[`${key}_SERVICE_URL`] = upstreamUrl;
+  const other = await listen(createApp(loadConfig(env)));
+  try {
+    const prev = base;
+    base = `http://127.0.0.1:${other.address().port}`;
+    const agent = new Agent();
+    await agent.login('correct-horse', 'admin@acme.com');
+    const html = await (await agent.req('/pipaops')).text();
+    base = prev;
+    assert.match(html, /<a class="contact-item" href="tel:\+15550100000"[^>]*data-contact="phone">/);
+    assert.match(html, /<a class="contact-item" href="https:\/\/wa\.me\/15550100000" target="_blank" rel="noopener noreferrer"/);
+    assert.doesNotMatch(html, /data-contact="email"|data-contact="address"|data-contact="website"/);
+    assert.doesNotMatch(html, /contact details have not been added/);
+    // with nothing configured at all, the page says so instead of showing made-up details
+    const empty = await listen(createApp(loadConfig({ ...env, PIPAOPS_PHONE: '', PIPAOPS_WHATSAPP: '' })));
+    base = `http://127.0.0.1:${empty.address().port}`;
+    const viewer = new Agent();
+    await viewer.login('correct-horse', 'admin@acme.com');
+    const bare = await (await viewer.req('/pipaops')).text();
+    base = prev;
+    empty.close();
+    assert.doesNotMatch(bare, /data-contact=/);
+    assert.match(bare, /phone, email and office details have not been added/);
+  } finally {
+    other.close();
+  }
 });

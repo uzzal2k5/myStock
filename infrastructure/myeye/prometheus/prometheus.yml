@@ -1,0 +1,84 @@
+# Prometheus for the Podman / Docker compose stack (docker-compose.myeye.yml).
+# Kubernetes uses kube-prometheus-stack with ServiceMonitors instead (kubernetes/).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: mystock-compose
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs: [{targets: ["localhost:9090"]}]
+
+  - job_name: alertmanager
+    static_configs: [{targets: ["alertmanager:9093"]}]
+
+  - job_name: loki
+    static_configs: [{targets: ["loki:3100"]}]
+
+  - job_name: grafana
+    static_configs: [{targets: ["grafana:3000"]}]
+
+  - job_name: alloy
+    static_configs: [{targets: ["alloy:12345"]}]
+
+  - job_name: myeye
+    static_configs: [{targets: ["myeye-service:8008"], labels: {service: myeye-service}}]
+
+  # myStock services: every FastAPI service exposes /metrics; the BFF on its internal metrics port.
+  - job_name: mystock-services
+    static_configs:
+      - {targets: ["identity-service:8001"], labels: {service: identity-service}}
+      - {targets: ["inventory-service:8002"], labels: {service: inventory-service}}
+      - {targets: ["vault-service:8003"], labels: {service: vault-service}}
+      - {targets: ["procurement-service:8004"], labels: {service: procurement-service}}
+      - {targets: ["operations-service:8005"], labels: {service: operations-service}}
+      - {targets: ["communication-service:8006"], labels: {service: communication-service}}
+      - {targets: ["system-search-gateway:8007"], labels: {service: system-search-gateway}}
+      - {targets: ["web-frontend:9464"], labels: {service: web-frontend}}
+
+  - job_name: node
+    static_configs: [{targets: ["node-exporter:9100"]}]
+
+  # Per-container CPU / memory / network. Podman: prometheus-podman-exporter; Docker: cAdvisor
+  # (profile "docker"). DNS discovery means the engine you do not run simply has no targets.
+  - job_name: containers
+    dns_sd_configs:
+      - {names: ["podman-exporter"], type: A, port: 9882}
+  - job_name: cadvisor
+    dns_sd_configs:
+      - {names: ["cadvisor"], type: A, port: 8080}
+
+  - job_name: postgres
+    static_configs: [{targets: ["postgres-exporter:9187"], labels: {component: postgresql}}]
+
+  - job_name: redis
+    static_configs: [{targets: ["redis-exporter:9121"], labels: {component: redis}}]
+
+  - job_name: elasticsearch
+    static_configs: [{targets: ["elasticsearch-exporter:9114"], labels: {component: elasticsearch}}]
+
+  # Black-box checks from outside the services: user-facing HTTP, SMTP relay.
+  - job_name: blackbox-http
+    metrics_path: /probe
+    params: {module: [http_2xx]}
+    static_configs:
+      - {targets: ["http://web-frontend:3000/healthz"], labels: {component: web-frontend}}
+    relabel_configs: &blackbox-relabel
+      - {source_labels: [__address__], target_label: __param_target}
+      - {source_labels: [__param_target], target_label: instance}
+      - {target_label: __address__, replacement: "blackbox-exporter:9115"}
+  - job_name: blackbox-tcp
+    metrics_path: /probe
+    params: {module: [tcp_connect]}
+    static_configs:
+      - {targets: ["mailpit:1025"], labels: {component: mail}}
+    relabel_configs: *blackbox-relabel

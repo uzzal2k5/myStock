@@ -1,0 +1,26 @@
+# Loki ruler (tenant "fake" = auth disabled). Labels come from Alloy: service, level, container.
+groups:
+  - name: myeye-logs
+    rules:
+      - alert: ServiceErrorLogSpike
+        expr: |
+          sum by (service) (count_over_time({service=~".+", level=~"(?i)error|critical"}[5m])) > 50
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} logged more than 50 errors in 5 minutes"
+          description: "Open myEye > Logs filtered on this service and level ERROR to see them."
+      - alert: ServiceCriticalLogged
+        expr: |
+          sum by (service) (count_over_time({service=~".+", level=~"(?i)critical|fatal"}[5m])) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.service }} logged a CRITICAL / FATAL error"
+          description: "Check myEye > Logs."
+      - alert: UnhandledExceptions
+        expr: |
+          sum by (service) (count_over_time({service=~".+"} |= "unhandled_error" [10m])) > 5
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} raised {{ $value }} unhandled exceptions in 10 minutes"
+          description: "HTTP 500s caused by bugs; the log lines carry the stack trace and correlation ID."

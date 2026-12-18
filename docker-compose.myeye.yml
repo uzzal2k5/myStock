@@ -1,0 +1,291 @@
+# myEye: monitoring, logs, alerting and operations for myStock, as its OWN compose project ("myeye").
+# It is fully independent of the myStock project (docker-compose.yml):
+#   * separate lifecycle: make myeye-up / myeye-down / myeye-restart never start, stop or recreate
+#     a myStock container, and make up / down never touch myEye;
+#   * separate network "myeye"; only the components that must reach myStock (probes, scrapers,
+#     exporters) also join myStock's network "mystock" (created by scripts/myeye-network.sh when
+#     myStock is not running, so myEye starts on its own and shows myStock as down);
+#   * nothing in myStock depends on myEye: no depends_on, no shared database, volume or config;
+#   * hard CPU / memory / PID limits per container, a lower CPU weight than myStock and a higher
+#     OOM score, so myEye can never starve myStock of resources and is killed first under pressure;
+#   * bounded log files, its own health checks, and MyEyeDown + a fallback webhook for when myEye
+#     itself fails.
+#   make myeye-up        console http://localhost:8008   Grafana http://localhost:3001
+#                        Prometheus http://localhost:9090  Alertmanager http://localhost:9093
+# Monitoring UIs bind to 127.0.0.1 only. Secrets come from .env (scripts/myeye-env.sh fills them).
+name: myeye
+
+x-myeye: &myeye
+  restart: unless-stopped
+  networks: [myeye]
+  # myStock keeps the default CPU weight (1024): under contention it gets 4x myEye's share.
+  cpu_shares: 256
+  # Under memory pressure the kernel kills myEye processes before myStock's.
+  oom_score_adj: 500
+  pids_limit: 512
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+# Components that probe or scrape myStock also join its network (read-only access).
+x-myeye-observer: &observer
+  <<: *myeye
+  networks: [myeye, mystock]
+
+services:
+  # ---------------------------------------------------------------- myEye service + its own database
+  myeye-db:
+    <<: *myeye
+    cpus: 0.5
+    mem_limit: 512m
+    image: docker.io/library/postgres:17-alpine
+    environment:
+      POSTGRES_USER: myeye
+      POSTGRES_PASSWORD: ${MYEYE_DB_PASSWORD}
+      POSTGRES_DB: myeye
+    volumes: [myeyedb:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U myeye -d myeye"]
+      interval: 5s
+      retries: 20
+
+  myeye-service:
+    <<: *observer
+    cpus: 1.0
+    mem_limit: 512m
+    image: localhost/myeye-service
+    build: {context: ., dockerfile: services/myeye-service/Dockerfile}
+    depends_on:
+      myeye-db: {condition: service_healthy}
+    # Rootless Podman: the engine socket belongs to your user, which is root inside the container
+    # (still unprivileged on the host). setup-local.sh sets MYEYE_CONTAINER_USER=0 in that case.
+    user: "${MYEYE_CONTAINER_USER:-10001}"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - python -m tenant_db.migrate --dir /app/migrations --dsn "$$MYEYE_DATABASE_URL" &&
+        exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8008 --proxy-headers --no-server-header
+    environment:
+      MYEYE_DATABASE_URL: postgresql+asyncpg://myeye:${MYEYE_DB_PASSWORD}@myeye-db:5432/myeye
+      MYEYE_SECRET_KEY: ${MYEYE_SECRET_KEY}
+      MYEYE_ENCRYPTION_KEY: ${MYEYE_ENCRYPTION_KEY}
+      MYEYE_WEBHOOK_TOKEN: ${MYEYE_WEBHOOK_TOKEN}
+      MYEYE_COMPONENTS_FILE: /etc/myeye/components.yaml
+      MYEYE_COOKIE_SECURE: "false"   # local http only; keep "true" behind TLS
+      MYEYE_PROMETHEUS_URL: http://prometheus:9090
+      MYEYE_ALERTMANAGER_URL: http://alertmanager:9093
+      MYEYE_LOKI_URL: http://loki:3100
+      MYEYE_GRAFANA_URL: ${MYEYE_GRAFANA_URL:-http://localhost:3001}
+      MYEYE_PUBLIC_URL: ${MYEYE_PUBLIC_URL:-http://localhost:8008}
+      MYEYE_ORCHESTRATOR: ${MYEYE_ORCHESTRATOR:-podman}
+      MYEYE_CONTAINER_SOCKET: /run/engine.sock
+      MYEYE_CONTAINER_PREFIX: ${MYEYE_CONTAINER_PREFIX:-mystock_}
+      MYEYE_CONTAINER_SUFFIX: ${MYEYE_CONTAINER_SUFFIX:-_1}
+      MYEYE_SELF_CONTAINER_PREFIX: ${MYEYE_SELF_CONTAINER_PREFIX:-myeye_}
+      MYEYE_BOOTSTRAP_ADMIN_USERNAME: ${MYEYE_ADMIN_USERNAME:-admin}
+      MYEYE_BOOTSTRAP_ADMIN_PASSWORD: ${MYEYE_ADMIN_PASSWORD}
+      MYEYE_PROBE_POSTGRES_DSN: postgresql://myeye_monitor:${MYEYE_PG_MONITOR_PASSWORD}@citus:5432/postgres
+      MYEYE_PROBE_REDIS_URL: redis://redis:6379/0
+      MYEYE_PROBE_ELASTICSEARCH_URL: http://elasticsearch:9200
+      MYEYE_SMTP_HOST: ${MYEYE_SMTP_HOST:-mailpit}
+      MYEYE_SMTP_PORT: ${MYEYE_SMTP_PORT:-1025}
+      MYEYE_SMTP_STARTTLS: ${MYEYE_SMTP_STARTTLS:-false}
+      MYEYE_SMTP_USERNAME: ${MYEYE_SMTP_USERNAME:-}
+      MYEYE_SMTP_PASSWORD: ${MYEYE_SMTP_PASSWORD:-}
+      MYEYE_SMTP_FROM: ${MYEYE_SMTP_FROM:-myeye@mystock.local}
+      MYEYE_LOG_LEVEL: INFO
+    volumes:
+      - ./infrastructure/myeye/components.yaml:/etc/myeye/components.yaml:ro,z
+      - ${MYEYE_HOST_SOCKET:-/run/podman/podman.sock}:/run/engine.sock
+    ports: ["127.0.0.1:8008:8008"]
+    healthcheck:
+      # Liveness of myEye itself only: it stays healthy while myStock is down (that is what it reports).
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8008/health/live', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ---------------------------------------------------------------- metrics + alerting
+  prometheus:
+    <<: *observer
+    cpus: 1.0
+    mem_limit: 2g
+    image: docker.io/prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}
+      - --web.enable-lifecycle
+    volumes:
+      - ./infrastructure/myeye/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro,z
+      - ./infrastructure/myeye/prometheus/rules:/etc/prometheus/rules:ro,z
+      - prometheusdata:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  alertmanager:
+    <<: *myeye
+    cpus: 0.25
+    mem_limit: 128m
+    image: docker.io/prom/alertmanager:v0.35.1
+    entrypoint: ["/bin/sh", "/etc/alertmanager/entrypoint.sh"]
+    environment:
+      MYEYE_WEBHOOK_TOKEN: ${MYEYE_WEBHOOK_TOKEN}
+      MYEYE_FALLBACK_WEBHOOK_URL: ${MYEYE_FALLBACK_WEBHOOK_URL:-}
+    volumes:
+      - ./infrastructure/myeye/alertmanager:/etc/alertmanager:ro,z
+      - alertmanagerdata:/alertmanager
+    ports: ["127.0.0.1:9093:9093"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9093/-/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  blackbox-exporter:
+    <<: *observer
+    cpus: 0.25
+    mem_limit: 64m
+    image: docker.io/prom/blackbox-exporter:v0.30.0
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes: ["./infrastructure/myeye/blackbox:/etc/blackbox:ro,z"]
+
+  node-exporter:
+    <<: *myeye
+    cpus: 0.25
+    mem_limit: 64m
+    image: docker.io/prom/node-exporter:v1.13.1
+    command: ["--path.rootfs=/host", "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/containers/.+)($$|/)"]
+    pid: host
+    volumes: ["/:/host:ro,rslave"]
+
+  # Per-container metrics. Podman (default): podman-exporter reads the engine socket.
+  podman-exporter:
+    <<: *myeye
+    cpus: 0.25
+    mem_limit: 128m
+    image: quay.io/navidys/prometheus-podman-exporter:v1.21.2
+    user: "${MYEYE_CONTAINER_USER:-0}"
+    command: ["--collector.enhance-metrics", "--web.listen-address=:9882"]
+    environment:
+      CONTAINER_HOST: unix:///run/podman/podman.sock
+    volumes: ["${MYEYE_HOST_SOCKET:-/run/podman/podman.sock}:/run/podman/podman.sock"]
+    security_opt: ["label=disable"]
+    profiles: ["podman"]
+
+  # Docker engines: cAdvisor instead of podman-exporter.
+  cadvisor:
+    <<: *myeye
+    cpus: 0.5
+    mem_limit: 256m
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
+    privileged: true
+    # Docker's containerd socket: /run/containerd/containerd.sock on Docker CE; Docker installs that
+    # run their own containerd use /var/run/docker/containerd/containerd.sock (set MYEYE_CONTAINERD_SOCKET).
+    command: ["--containerd=${MYEYE_CONTAINERD_SOCKET:-/run/containerd/containerd.sock}", "--docker_only=true",
+              "--housekeeping_interval=15s", "--store_container_labels=false"]
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    profiles: ["docker"]
+
+  postgres-exporter:
+    <<: *observer
+    cpus: 0.25
+    mem_limit: 128m
+    image: docker.io/prometheuscommunity/postgres-exporter:v0.21.1
+    command: ["--collector.long_running_transactions", "--collector.stat_activity_autovacuum",
+              "--collector.database_wraparound", "--collector.postmaster"]
+    environment:
+      DATA_SOURCE_URI: citus:5432/postgres?sslmode=disable
+      DATA_SOURCE_USER: myeye_monitor
+      DATA_SOURCE_PASS: ${MYEYE_PG_MONITOR_PASSWORD}
+
+  redis-exporter:
+    <<: *observer
+    cpus: 0.25
+    mem_limit: 64m
+    image: docker.io/oliver006/redis_exporter:v1.100.0
+    environment:
+      REDIS_ADDR: redis://redis:6379
+
+  elasticsearch-exporter:
+    <<: *observer
+    cpus: 0.25
+    mem_limit: 128m
+    image: docker.io/prometheuscommunity/elasticsearch-exporter:v1.11.0
+    command: ["--es.uri=http://elasticsearch:9200", "--es.all", "--es.indices", "--es.shards", "--es.timeout=10s"]
+
+  # ---------------------------------------------------------------- logs
+  loki:
+    <<: *myeye
+    cpus: 1.0
+    mem_limit: 1g
+    image: docker.io/grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./infrastructure/myeye/loki/loki.yml:/etc/loki/loki.yml:ro,z
+      - ./infrastructure/myeye/loki/rules:/etc/loki/rules:ro,z
+      - lokidata:/loki
+
+  alloy:
+    <<: *myeye
+    cpus: 0.5
+    mem_limit: 512m
+    image: docker.io/grafana/alloy:v1.23.0
+    user: "0"
+    command: ["run", "/etc/alloy/config.alloy", "--server.http.listen-addr=0.0.0.0:12345",
+              "--storage.path=/var/lib/alloy/data"]
+    volumes:
+      - ./infrastructure/myeye/alloy/config.alloy:/etc/alloy/config.alloy:ro,z
+      - ${MYEYE_HOST_SOCKET:-/run/podman/podman.sock}:/var/run/docker.sock
+      - alloydata:/var/lib/alloy/data
+    security_opt: ["label=disable"]
+
+  # ---------------------------------------------------------------- dashboards
+  grafana:
+    <<: *myeye
+    cpus: 0.5
+    mem_limit: 512m
+    image: docker.io/grafana/grafana:13.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/myeye-overview.json
+    volumes:
+      - ./infrastructure/myeye/grafana/provisioning:/etc/grafana/provisioning:ro,z
+      - ./infrastructure/myeye/grafana/dashboards:/var/lib/grafana/dashboards:ro,z
+      - grafanadata:/var/lib/grafana
+    ports: ["127.0.0.1:3001:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  myeye:
+    name: myeye
+  # myStock's network, joined read-only by the observers above. External: myEye never creates
+  # (except via scripts/myeye-network.sh), recreates or removes it.
+  mystock:
+    name: mystock
+    external: true
+
+volumes:
+  myeyedb:
+  prometheusdata:
+  alertmanagerdata:
+  lokidata:
+  alloydata:
+  grafanadata:

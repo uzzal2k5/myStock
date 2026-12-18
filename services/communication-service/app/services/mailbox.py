@@ -58,7 +58,8 @@ class Mailbox:
                    body_text: str | None, body_html: str | None = None,
                    attachments: list[OutboundAttachment] | None = None, linked_module: str | None = None,
                    linked_record_id: uuid.UUID | None = None, actor: uuid.UUID | None = None,
-                   category: str = EmailCategory.MANUAL.value, raise_on_failure: bool = True) -> EmailRecord:
+                   category: str = EmailCategory.MANUAL.value, raise_on_failure: bool = True,
+                   reply_to: str | None = None) -> EmailRecord:
         attachments = attachments or []
         if not to:
             raise BadRequestError("At least one recipient is required")
@@ -79,7 +80,7 @@ class Mailbox:
         link = (linked_module, linked_record_id) if linked_module and linked_record_id else None
         try:
             message = build_message(sender=sender, to=to, cc=cc, subject=subject, body_text=body_text,
-                                    body_html=body_html, attachments=clean, link=link)
+                                    body_html=body_html, attachments=clean, link=link, reply_to=reply_to)
         except ValueError as exc:  # header injection, malformed address
             raise BadRequestError(f"Invalid message: {exc}") from exc
         record = EmailRecord(tenant_id=tenant_id, direction=Direction.OUTBOUND.value, sender=sender,

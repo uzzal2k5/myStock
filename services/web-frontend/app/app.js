@@ -12,6 +12,7 @@ const { MODULES } = require('./models/modules');
 const { icon } = require('./models/icons');
 const { SETTINGS_SECTIONS } = require('./models/settings-sections');
 const { csrfProtection } = require('./core/csrf');
+const { createMetrics } = require('./core/metrics');
 const { makeRequireLogin } = require('./core/session-auth');
 const { createIdentityClient } = require('./services/identity-client');
 const { createAuthRouter } = require('./routes/auth');
@@ -31,8 +32,9 @@ function hashDirectory(dir) {
   return hash.digest('hex').slice(0, 12);
 }
 
-function createApp(config, { sessionStore, identityClient } = {}) {
+function createApp(config, { sessionStore, identityClient, metrics } = {}) {
   const app = express();
+  app.locals.metrics = metrics || createMetrics('web-frontend');
   const identity = identityClient || createIdentityClient(config.services.identity, config.upstreamTimeoutMs);
 
   app.disable('x-powered-by');
@@ -53,6 +55,7 @@ function createApp(config, { sessionStore, identityClient } = {}) {
       },
     },
   }));
+  app.use(app.locals.metrics.middleware);
   app.use((req, res, next) => {
     const incoming = req.get('x-correlation-id');
     req.correlationId = incoming && /^[\w-]{8,64}$/.test(incoming) ? incoming : crypto.randomUUID();
@@ -66,6 +69,7 @@ function createApp(config, { sessionStore, identityClient } = {}) {
   // browsers never keep running an older app.js against newer pages.
   const assetVersion = hashDirectory(path.join(__dirname, 'static'));
   app.locals.asset = (file) => `/static/${file}?v=${assetVersion}`;
+  app.locals.assetVersion = assetVersion;
   app.locals.icon = icon;
   app.locals.developer = config.developer || { name: 'PipaOps', contactUrl: '' };
   app.locals.notificationPollSeconds = config.notificationPollSeconds || 60;
@@ -100,6 +104,10 @@ function createApp(config, { sessionStore, identityClient } = {}) {
     res.locals.auth = null;
     res.locals.can = () => false;
     res.locals.year = new Date().getFullYear();
+    // Partial navigation (static/js/nav.js): render only the page body. The response differs by this
+    // header, so caches must keep the two apart.
+    res.locals.partial = req.get('x-mystock-nav') === 'partial';
+    res.vary('X-myStock-Nav');
     next();
   });
 

@@ -1,0 +1,318 @@
+# myEye component registry for the Podman / Docker compose stack.
+# Every component is health-checked every MYEYE_PROBE_INTERVAL_SECONDS; ${VARS} come from the environment
+# (credentials never live in this file). Container names: podman-compose uses mystock_<service>_1,
+# Docker Compose mystock-<service>-1 (set MYEYE_CONTAINER_PREFIX / MYEYE_CONTAINER_SUFFIX accordingly).
+# myEye runs as its own compose project "myeye": its containers use MYEYE_SELF_CONTAINER_PREFIX.
+# Only "restart" is possible on a compose stack; redeploy / scale need Kubernetes.
+resource_queries:
+  match_label: name
+  cpu_cores: 'sum by (name) (rate(podman_container_cpu_seconds_total{name=~"{targets}"}[5m])) or sum by (name) (rate(container_cpu_usage_seconds_total{name=~"{targets}"}[5m]))'
+  memory_bytes: 'sum by (name) (podman_container_mem_usage_bytes{name=~"{targets}"}) or sum by (name) (container_memory_working_set_bytes{name=~"{targets}"})'
+  network_rx_bytes: 'sum by (name) (rate(podman_container_net_input_total{name=~"{targets}"}[5m])) or sum by (name) (rate(container_network_receive_bytes_total{name=~"{targets}"}[5m]))'
+  network_tx_bytes: 'sum by (name) (rate(podman_container_net_output_total{name=~"{targets}"}[5m])) or sum by (name) (rate(container_network_transmit_bytes_total{name=~"{targets}"}[5m]))'
+  restarts: 'sum by (name) (changes(podman_container_started_seconds{name=~"{targets}"}[1h]))'
+components:
+- name: identity-service
+  display_name: Identity Service
+  kind: api
+  group: Application
+  description: Sign-in, tenants, users, roles, JWT
+  critical: true
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  probe:
+    type: http
+    url: 'http://identity-service:8001/health/ready'
+    latency_warn_ms: 1000
+  runtime:
+    container: '${MYEYE_CONTAINER_PREFIX}identity-service${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: mystock[-_]identity-service[-_][0-9]+
+  actions:
+  - restart
+- name: inventory-service
+  display_name: Inventory Service
+  kind: api
+  group: Application
+  description: VMs, hardware, licenses, domains
+  critical: true
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  probe:
+    type: http
+    url: 'http://inventory-service:8002/health/ready'
+    latency_warn_ms: 1000
+  runtime:
+    container: '${MYEYE_CONTAINER_PREFIX}inventory-service${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: mystock[-_]inventory-service[-_][0-9]+
+  actions:
+  - restart
+- name: vault-service
+  display_name: Vault Service
+  kind: api
+  group: Application
+  description: Credential vault
+  critical: true
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  probe:
+    type: http
+    url: 'http://vault-service:8003/health/ready'
+    latency_warn_ms: 1000
+  runtime:
+    container: '${MYEYE_CONTAINER_PREFIX}vault-service${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: mystock[-_]vault-service[-_][0-9]+
+  actions:
+  - restart
+- name: procurement-service
+  display_name: Procurement Service
+  kind: api
+  group: Application
+  description: PR / PO workflow
+  critical: false
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  - inventory-service
+  probe:
+    type: http
+    url: 'http://procurement-service:8004/health/ready'
+    latency_warn_ms: 1000
+  runtime:
+    container: '${MYEYE_CONTAINER_PREFIX}procurement-service${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: mystock[-_]procurement-service[-_][0-9]+
+  actions:
+  - restart
+- name: operations-service
+  display_name: Operations Service
+  kind: api
+  group: Application
+  description: Dashboard summary, tasks, meetings
+  critical: false
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  probe:
+    type: http
+    url: 'http://operations-service:8005/health/ready'
+    latency_warn_ms: 1000
+  runtime:
+    container: '${MYEYE_CONTAINER_PREFIX}operations-service${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: mystock[-_]operations-service[-_][0-9]+
+  actions:
+  - restart
+- name: communication-service
+  display_name: Communication Service
+  kind: api
+  group: Application
+  description: Mailbox, notifications, expiry alerts
+  critical: false
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  - identity-service
+  probe:
+    type: http
+    url: 'http://communication-service:8006/health/ready'
+    latency_warn_ms: 1000
+  runtime:
+    container: '${MYEYE_CONTAINER_PREFIX}communication-service${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: mystock[-_]communication-service[-_][0-9]+
+  actions:
+  - restart
+- name: system-search-gateway
+  display_name: System & Search Gateway
+  kind: api
+  group: Application
+  description: Tenant settings and global search
+  critical: true
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  - elasticsearch
+  probe:
+    type: http
+    url: 'http://system-search-gateway:8007/health/ready'
+    latency_warn_ms: 1000
+  runtime:
+    container: '${MYEYE_CONTAINER_PREFIX}system-search-gateway${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: mystock[-_]system-search-gateway[-_][0-9]+
+  actions:
+  - restart
+- name: web-frontend
+  display_name: Web Frontend
+  kind: frontend
+  group: Application
+  description: Express + EJS backend-for-frontend (the UI users open)
+  critical: true
+  sla_target: 99.9
+  depends_on:
+  - identity-service
+  probe:
+    type: http
+    url: 'http://web-frontend:3000/healthz'
+    latency_warn_ms: 1000
+  runtime:
+    container: '${MYEYE_CONTAINER_PREFIX}web-frontend${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: mystock[-_]web-frontend[-_][0-9]+
+  actions:
+  - restart
+- name: communication-worker
+  display_name: Communication Worker
+  kind: worker
+  group: Workers
+  description: Sends task notifications and expiry alerts
+  critical: false
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  probe:
+    type: none
+  runtime:
+    container: '${MYEYE_CONTAINER_PREFIX}communication-worker${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: mystock[-_]communication-worker[-_][0-9]+
+  actions:
+  - restart
+- name: search-indexer
+  display_name: Search Indexer
+  kind: worker
+  group: Workers
+  description: Indexes events into Elasticsearch
+  critical: false
+  sla_target: 99.9
+  depends_on:
+  - redis
+  - elasticsearch
+  probe:
+    type: none
+  runtime:
+    container: '${MYEYE_CONTAINER_PREFIX}search-indexer${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: mystock[-_]search-indexer[-_][0-9]+
+  actions:
+  - restart
+- name: postgresql
+  display_name: PostgreSQL (Citus)
+  kind: database
+  group: Data stores
+  description: All service databases (database per service)
+  critical: true
+  sla_target: 99.9
+  probe:
+    type: postgres
+    dsn: '${MYEYE_PROBE_POSTGRES_DSN}'
+  aliases: [citus]   # compose service / log label
+  runtime:
+    container: '${MYEYE_CONTAINER_PREFIX}citus${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: mystock[-_]citus[-_][0-9]+
+- name: redis
+  display_name: Redis
+  kind: cache
+  group: Data stores
+  description: Permission versions, event bus, counters
+  critical: true
+  sla_target: 99.9
+  probe:
+    type: redis
+    dsn: '${MYEYE_PROBE_REDIS_URL}'
+  runtime:
+    container: '${MYEYE_CONTAINER_PREFIX}redis${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: mystock[-_]redis[-_][0-9]+
+- name: elasticsearch
+  display_name: Elasticsearch
+  kind: search
+  group: Data stores
+  description: Global search index
+  critical: false
+  sla_target: 99.5
+  probe:
+    type: elasticsearch
+    url: '${MYEYE_PROBE_ELASTICSEARCH_URL}'
+  runtime:
+    container: '${MYEYE_CONTAINER_PREFIX}elasticsearch${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: mystock[-_]elasticsearch[-_][0-9]+
+- name: mail
+  display_name: Mail relay (Mailpit)
+  kind: mail
+  group: Infrastructure
+  description: Development SMTP sink
+  critical: false
+  sla_target: 99.0
+  probe:
+    type: tcp
+    address: 'mailpit:1025'
+  aliases: [mailpit]
+  runtime:
+    container: '${MYEYE_CONTAINER_PREFIX}mailpit${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: mystock[-_]mailpit[-_][0-9]+
+  actions:
+  - restart
+- name: prometheus
+  display_name: Prometheus
+  kind: monitoring
+  group: Monitoring
+  description: Metrics and alert rules
+  critical: false
+  sla_target: 99.5
+  probe:
+    type: http
+    url: 'http://prometheus:9090/-/ready'
+  runtime:
+    container: '${MYEYE_SELF_CONTAINER_PREFIX}prometheus${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: myeye[-_]prometheus[-_][0-9]+
+  actions:
+  - restart
+- name: alertmanager
+  display_name: Alertmanager
+  kind: monitoring
+  group: Monitoring
+  description: Alert routing to myEye
+  critical: false
+  sla_target: 99.5
+  probe:
+    type: http
+    url: 'http://alertmanager:9093/-/ready'
+  runtime:
+    container: '${MYEYE_SELF_CONTAINER_PREFIX}alertmanager${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: myeye[-_]alertmanager[-_][0-9]+
+  actions:
+  - restart
+- name: loki
+  display_name: Loki
+  kind: monitoring
+  group: Monitoring
+  description: Central log store
+  critical: false
+  sla_target: 99.5
+  probe:
+    type: http
+    url: 'http://loki:3100/ready'
+  runtime:
+    container: '${MYEYE_SELF_CONTAINER_PREFIX}loki${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: myeye[-_]loki[-_][0-9]+
+  actions:
+  - restart
+- name: grafana
+  display_name: Grafana
+  kind: monitoring
+  group: Monitoring
+  description: Dashboards
+  critical: false
+  sla_target: 99.0
+  probe:
+    type: http
+    url: 'http://grafana:3000/api/health'
+  runtime:
+    container: '${MYEYE_SELF_CONTAINER_PREFIX}grafana${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: myeye[-_]grafana[-_][0-9]+
+  actions:
+  - restart

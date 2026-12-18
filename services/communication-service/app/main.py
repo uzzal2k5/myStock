@@ -42,6 +42,8 @@ def build_container(settings: Settings, redis: Redis, db: Database, overrides: d
         indexer=EmailIndexPublisher(EventPublisher(redis, settings.service_name)),
         max_attachment_bytes=settings.max_attachment_bytes, max_attachments=settings.max_attachments,
         imap_fetch_limit=settings.imap_fetch_limit, dedup_seconds=settings.alert_dedup_seconds,
+        inquiry_email=str(settings.pipaops_inquiry_email) if settings.pipaops_inquiry_email else None,
+        inquiry_hourly_limit=settings.inquiry_hourly_limit,
     )
 
 

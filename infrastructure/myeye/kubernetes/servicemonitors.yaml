@@ -1,0 +1,75 @@
+# Prometheus Operator (kube-prometheus-stack) scrape configuration.
+# Job names match the compose stack so the same alert rules and dashboards work in both.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: mystock-services
+  labels: {app.kubernetes.io/part-of: myeye}
+spec:
+  jobLabel: myeye-job   # absent on the Services: job falls back to this name below
+  namespaceSelector: {matchNames: [mystock]}
+  selector:
+    matchLabels: {app.kubernetes.io/part-of: mystock}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      relabelings:
+        - {targetLabel: job, replacement: mystock-services}
+        - {sourceLabels: [__meta_kubernetes_service_name], targetLabel: service}
+    # web-frontend serves metrics on its own internal port
+    - port: metrics
+      path: /metrics
+      interval: 15s
+      relabelings:
+        - {targetLabel: job, replacement: mystock-services}
+        - {sourceLabels: [__meta_kubernetes_service_name], targetLabel: service}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: myeye-service
+  labels: {app.kubernetes.io/part-of: myeye}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: myeye-service}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      relabelings:
+        - {targetLabel: job, replacement: myeye}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: myeye-exporters
+  labels: {app.kubernetes.io/part-of: myeye}
+spec:
+  selector:
+    matchExpressions:
+      - {key: app.kubernetes.io/name, operator: In, values: [postgres-exporter, redis-exporter, elasticsearch-exporter]}
+  endpoints:
+    - port: metrics
+      interval: 30s
+      relabelings:
+        - {sourceLabels: [__meta_kubernetes_service_label_component], targetLabel: component}
+        - sourceLabels: [__meta_kubernetes_service_name]
+          regex: (postgres|redis|elasticsearch)-exporter
+          targetLabel: job
+---
+# Black-box probe of the public entry point (set your real URL).
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: mystock-public
+  labels: {app.kubernetes.io/part-of: myeye}
+spec:
+  jobName: blackbox-http
+  interval: 30s
+  module: http_2xx_tls
+  prober: {url: "blackbox-exporter.myeye.svc.cluster.local:9115"}
+  targets:
+    staticConfig:
+      static: ["https://mystock.example.com/healthz"]
+      labels: {component: ingress}

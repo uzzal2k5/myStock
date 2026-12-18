@@ -48,6 +48,16 @@ const ICONS = {
   shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-4.5"/>',
   external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   box: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  // PipaOps Contact page
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  pin: '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+  chat: '<path d="M4 20l1.4-4A8 8 0 1 1 8 18.6L4 20z"/><path d="M9 10.5c.5 1.6 1.9 3 3.5 3.5l1.2-1.1 1.8.8"/>',
+  cloud: '<path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7z"/>',
+  infinity: '<path d="M7.5 15.5C5 15.5 3 13.9 3 12s2-3.5 4.5-3.5c3.5 0 5.5 7 9 7 2.5 0 4.5-1.6 4.5-3.5s-2-3.5-4.5-3.5c-3.5 0-5.5 7-9 7z"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>',
+  rocket: '<path d="M14 4c3-1 5-1 6 0 1 1 1 3 0 6l-6 6-6-6 6-6z"/><path d="M8 10l-3 1-2 3 4 1M14 16l-1 3-3 2-1-4"/><circle cx="15" cy="9" r="1.5"/>',
+  headset: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14h3v5H5a1 1 0 0 1-1-1v-4zM20 14h-3v5h2a1 1 0 0 0 1-1v-4z"/><path d="M17 19c0 1-1.5 2-4 2"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
 };
 
 function icon(name, cls = 'ico') {

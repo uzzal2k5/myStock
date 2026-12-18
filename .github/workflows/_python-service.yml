@@ -32,6 +32,17 @@ jobs:
       - name: Install shared packages and service
         run: make install SERVICE=${{ inputs.service }} PYTHON=python
       - name: Tests (85% coverage gate)
-        run: make test SERVICE=${{ inputs.service }} PYTHON=python
+        # -rfE lists every failure and error at the end of the log; the JUnit report feeds the summary.
+        run: make test SERVICE=${{ inputs.service }} PYTHON=python PYTEST_ARGS="-rfE --junitxml=test-results.xml"
+      - name: Test summary
+        if: ${{ !cancelled() }}
+        run: python scripts/ci-junit-summary.py "${{ inputs.service }} tests" services/${{ inputs.service }}/test-results.xml
+      - name: Keep the test report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.service }}-test-results
+          path: services/${{ inputs.service }}/test-results.xml
+          if-no-files-found: ignore
       - name: Build image
         run: docker build -f services/${{ inputs.service }}/Dockerfile -t ${{ inputs.service }}:ci .

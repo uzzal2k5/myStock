@@ -4,7 +4,8 @@
 // and a details dialog with show/hide password, Update and Delete.
 // Plain-text passwords only come from the audited reveal endpoint, are kept in memory for the
 // vault's clipboard TTL at most, and are never written to the DOM except into the dialog while shown.
-(function () {
+// Runs on every visit to the page, also after partial navigation (nav.js); `scope` ends with the page.
+window.myStock.page(function (scope) {
   const root = document.getElementById('vault');
   if (!root) return;
   const { api, el } = window.myStock;
@@ -388,4 +389,4 @@
   }
 
   load();
-}());
+});

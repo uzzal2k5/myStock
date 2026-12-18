@@ -23,6 +23,8 @@ done
 set_if_empty SETTINGS_ENCRYPTION_KEY "$(fernet)"
 set_if_empty INVENTORY_ENCRYPTION_KEY "$(fernet)"
 set_if_empty VAULT_MASTER_KEYS "k1:$(fernet)"
+# myEye secrets, engine socket (only fills empty values)
+./scripts/myeye-env.sh
 
 echo "Secrets written to .env"
 COMPOSE=./scripts/compose.sh   # Podman or Docker, see scripts/compose.sh

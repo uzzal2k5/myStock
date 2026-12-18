@@ -18,6 +18,7 @@ from app.services.ports import (
 from app.services.mailbox import Mailbox
 from app.services.notification_center import NotificationCenter
 from app.services.notifications import ExpirationAlertWorker, TaskAssignmentNotifier
+from app.services.vendor_inquiries import InquiryDesk
 from app.core.database import uow_factory
 
 
@@ -36,6 +37,8 @@ class Container:
     max_attachments: int
     imap_fetch_limit: int
     dedup_seconds: int
+    inquiry_email: str | None = None
+    inquiry_hourly_limit: int = 5
 
     def mailbox(self) -> Mailbox:
         return Mailbox(uow_factory(self.db), self.transport, self.reader, self.storage,
@@ -44,6 +47,10 @@ class Container:
 
     def notification_center(self) -> NotificationCenter:
         return NotificationCenter(uow_factory(self.db))
+
+    def inquiry_desk(self) -> InquiryDesk:
+        return InquiryDesk(uow_factory(self.db), self.mailbox(), self.redis, inquiry_email=self.inquiry_email,
+                           hourly_limit=self.inquiry_hourly_limit)
 
     def task_notifier(self) -> TaskAssignmentNotifier:
         return TaskAssignmentNotifier(self.mailbox(), self.directory, self.notification_center())
@@ -63,3 +70,7 @@ def notification_center(request: Request) -> NotificationCenter:
 
 def alert_worker(request: Request) -> ExpirationAlertWorker:
     return request.app.state.container.alert_worker()
+
+
+def inquiry_desk(request: Request) -> InquiryDesk:
+    return request.app.state.container.inquiry_desk()
