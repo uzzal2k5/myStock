@@ -69,7 +69,7 @@
 <dialog id="record-dialog" class="vault-dialog" aria-labelledby="rd-title">
   <form method="dialog" class="vd-head">
     <h2 id="rd-title"></h2>
-    <button type="submit" class="icon-btn" aria-label="Close" title="Close"><%- icon('close') %></button>
+    <button type="submit" class="icon-btn" aria-label="Close" title="Close" data-rd-close><%- icon('close') %></button>
   </form>
   <div id="rd-view">
     <dl class="vd-fields" id="rd-fields"></dl>
@@ -83,6 +83,7 @@
     <% } %>
     <div class="vault-actions">
       <% if (canWrite) { %><button type="button" class="primary" id="rd-edit">Update</button><% } %>
+      <button type="button" id="rd-close" data-rd-close>Close</button>
       <% if (canDelete) { %><button type="button" class="danger" id="rd-delete">Delete</button><% } %>
     </div>
     <div class="vd-confirm" id="rd-confirm" hidden>
@@ -96,9 +97,16 @@
     <% for (const f of mod.fields) { %><%- include('partials/module-field', { f, osApi, mode: 'edit' }) %><% } %>
     <div class="vault-actions wide">
       <button type="submit" class="primary">Save changes</button>
-      <button type="button" class="link" id="rd-edit-cancel">Cancel</button>
+      <button type="button" id="rd-edit-close" data-rd-close>Close</button>
+      <button type="button" class="link" id="rd-edit-cancel">Back to details</button>
     </div>
   </form>
+  <!-- Closing (or going back) with unsaved edits asks first -->
+  <div class="vd-confirm warn" id="rd-discard" role="alertdialog" aria-labelledby="rd-discard-text" hidden>
+    <p id="rd-discard-text">You have unsaved changes. Discard them?</p>
+    <button type="button" class="danger" id="rd-discard-yes">Discard changes</button>
+    <button type="button" class="link" id="rd-discard-no">Keep editing</button>
+  </div>
   <% } %>
   <p class="error" id="rd-error" role="alert" hidden></p>
 </dialog>

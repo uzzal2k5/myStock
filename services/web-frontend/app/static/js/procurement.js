@@ -60,6 +60,7 @@ window.myStock.page(function (scope) {
   function fmtDate(iso) {
     if (!iso) return '';
     const d = new Date(`${iso}T00:00:00`);
+    if (window.myStockDates) return window.myStockDates.formatIso(iso, 'date');
     return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: '2-digit' });
   }
   const money = (v, cur) => (v === null || v === undefined || v === '' ? '' : `${Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${cur ? ` ${cur}` : ''}`);
@@ -475,7 +476,7 @@ window.myStock.page(function (scope) {
         ['Vendor name', po.vendor_name], ['Price', money(po.price, po.currency)], ['Currency', po.currency],
         ['Remarks', po.remarks, 'notes'],
       ]);
-      if (po.converted_at) poView.append(el('dt', 'Inventory'), el('dd', `Added to inventory ${new Date(po.converted_at).toLocaleDateString()}`));
+      if (po.converted_at) poView.append(el('dt', 'Inventory'), el('dd', `Added to inventory ${fmtDate(po.converted_at)}`));
     } else poView.replaceChildren();
     poView.hidden = !po;
     noPo.hidden = Boolean(po);
@@ -764,7 +765,7 @@ window.myStock.page(function (scope) {
       for (const e of data.items) {
         const li = el('li');
         const head = el('div', null, { class: 'h-head' });
-        head.append(el('strong', HISTORY[e.action] || e.action), el('span', `${e.actor_email || 'system'} · ${new Date(e.created_at).toLocaleString()}`, { class: 'muted small' }));
+        head.append(el('strong', HISTORY[e.action] || e.action), el('span', `${e.actor_email || 'system'} · ${window.myStockDates ? window.myStockDates.formatIso(e.created_at) : new Date(e.created_at).toLocaleString()}`, { class: 'muted small' }));
         li.append(head);
         const text = describe(e);
         if (text) li.append(el('div', text, { class: 'small h-text' }));
