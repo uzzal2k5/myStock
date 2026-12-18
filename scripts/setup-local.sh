@@ -28,6 +28,7 @@ set_if_empty VAULT_MASTER_KEYS "k1:$(fernet)"
 
 echo "Secrets written to .env"
 COMPOSE=./scripts/compose.sh   # Podman or Docker, see scripts/compose.sh
+./scripts/check-memory.sh
 $COMPOSE build
 $COMPOSE up -d citus redis elasticsearch mailpit
 echo "Waiting for PostgreSQL..."
