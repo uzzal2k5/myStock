@@ -183,6 +183,13 @@ Podman notes:
   `podman healthcheck run mystock_redis_1` once, then `make up` again.
 * `HEALTHCHECK` lines in the Dockerfiles are ignored when Podman builds OCI images
   (a harmless warning); the compose file and Kubernetes probes cover health.
+* **Memory.** On macOS and Windows, Podman runs containers in a VM that defaults to 2 GiB,
+  which is too small: the kernel kills the biggest container, usually with
+  `Elasticsearch exited unexpectedly, with exit code 137`. myStock needs about 6 GiB, plus
+  2 GiB with myEye. `make up` and `make myeye-up` warn when it is lower. Fix it with
+  `podman machine stop && podman machine set --memory 8192 && podman machine start`
+  (Docker Desktop: Settings > Resources > Memory). Elasticsearch itself is capped by
+  `ES_HEAP` (512m) and `ES_MEM_LIMIT` (1536m) in `.env`.
 
 ## Monitoring (myEye)
 

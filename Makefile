@@ -5,13 +5,14 @@ PY_SERVICES := identity-service inventory-service vault-service procurement-serv
 PACKAGES := common-errors logger telemetry event-bus tenant-auth tenant-db dynamic-config
 
 .PHONY: help setup up down logs install install-packages test test-all test-packages test-frontend \
-        migrate contracts check-hardcoding local-account myeye-setup myeye-up myeye-down myeye-logs \
+        migrate contracts check-hardcoding check-memory local-account myeye-setup myeye-up myeye-down myeye-logs \
         myeye-db-role myeye-admin myeye-check myeye-dashboards myeye-restart myeye-status myeye-isolation-test
 
 help:
 	@echo "make setup                       # .env secrets, build, migrate, start, default local login"
 	@echo "make local-account               # create/print the default local tenant admin sign-in"
 	@echo "make up | down | logs            # compose stack (Podman or Docker; CONTAINER_ENGINE=podman|docker)"
+	@echo "make check-memory                # warn if Podman/Docker has too little memory (exit 137)"
 	@echo "make install SERVICE=<svc>       # editable install of shared packages + service (test extras)"
 	@echo "make test SERVICE=<svc>          # pytest with coverage gate for one service"
 	@echo "make test-all                    # every service, packages and the frontend"
@@ -28,10 +29,14 @@ setup:
 
 COMPOSE := ./scripts/compose.sh
 
+check-memory:
+	./scripts/check-memory.sh
+
 local-account:
 	./scripts/create-local-account.sh
 
 up:
+	@./scripts/check-memory.sh
 	$(COMPOSE) up -d --build
 
 down:
@@ -81,6 +86,7 @@ myeye-setup:
 	./scripts/myeye-network.sh
 
 myeye-up: myeye-setup
+	@MIN_ENGINE_MEMORY_MB=8192 ./scripts/check-memory.sh
 	$(MYEYE_COMPOSE) --profile $(MYEYE_PROFILE) up -d --build
 	@$(MAKE) --no-print-directory myeye-admin
 
