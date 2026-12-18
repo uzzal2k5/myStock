@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from typing import Protocol
 
 
@@ -15,3 +16,18 @@ class CounterStore(Protocol):
 
 class RateLimiter(Protocol):
     async def hit(self, key: str, limit: int, window_seconds: int) -> bool: ...
+
+
+@dataclass(frozen=True)
+class Person:
+    user_id: uuid.UUID
+    name: str
+    email: str
+
+
+class PeopleDirectory(Protocol):
+    """Active people of a tenant (Identity Service internal directory)."""
+
+    async def list_people(self, tenant_id: uuid.UUID, q: str | None) -> list[Person]: ...
+
+    async def get_person(self, tenant_id: uuid.UUID, user_id: uuid.UUID) -> Person | None: ...

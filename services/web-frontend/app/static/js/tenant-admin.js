@@ -402,7 +402,7 @@ window.myStock.page(function (scope) {
     'tenant.renamed': 'Organisation renamed',
     'user.created': 'User added',
     'user.updated': 'User changed',
-    'user.tenant_role_changed': 'Administrator access changed',
+    'user.tenant_role_changed': 'Access level changed',
     'role.created': 'Role created',
     'role.updated': 'Role changed',
     'settings.updated': 'Settings changed',
@@ -425,6 +425,10 @@ window.myStock.page(function (scope) {
     'task.commented': 'Task comment added',
     'integration.updated': 'Meeting client changed', 'integration.tested': 'Meeting client tested',
     'integration.enable_blocked': 'Meeting client enable blocked',
+    'vault.create': 'Credential added', 'vault.update': 'Credential changed', 'vault.rotate': 'Credential password changed',
+    'vault.delete': 'Credential deleted', 'vault.reveal': 'Password revealed', 'vault.copy': 'Password copied',
+    'vault.share': 'Credential shared', 'vault.unshare': 'Credential sharing revoked',
+    'vault.denied': 'Vault access refused',
   };
   const METHOD_NAMES = { local: 'portal password', ad: 'Active Directory', ldap: 'LDAP', sso: 'SSO' };
   const REASONS = {
@@ -458,6 +462,7 @@ window.myStock.page(function (scope) {
       return [title, status, other.length ? `changed ${other.join(', ')}` : '', d.comment ? `“${d.comment}”` : '']
         .filter(Boolean).join(' · ');
     }
+    if (e.target_type === 'credential') return [d.credential, d.reason].filter(Boolean).join(' · ');
     if (e.target_type === 'signin') {
       const name = { ad: 'Active Directory', ldap: 'LDAP', sso: 'SSO' }[e.target_id] || e.target_id;
       return [name, d.result, d.summary, d.test_user ? `test user ${d.test_user}` : ''].filter(Boolean).join(' · ');
@@ -468,9 +473,17 @@ window.myStock.page(function (scope) {
     return [who, ...changes].filter(Boolean).join(' · ');
   }
 
-  const AREAS = { identity: 'Users & sign-in', system: 'Settings', procurement: 'Procurement', operations: 'Tasks' };
+  const AREAS = { identity: 'Users & sign-in', system: 'Settings', procurement: 'Procurement', operations: 'Tasks', vault: 'Vault' };
   const TARGETS = { user: 'User', role: 'Role', tenant: 'Organisation', signin: 'Sign-in method', pr: 'Purchase requisition',
-    po: 'Purchase order', item: 'PR/PO item', report: 'Report', task: 'Task' };
+    po: 'Purchase order', item: 'PR/PO item', report: 'Report', task: 'Task', credential: 'Vault credential' };
+
+  // Vault Service audit rows have their own shape: map them onto the common one (never holds secrets).
+  function fromVault(e) {
+    return {
+      ...e, action: `vault.${e.action}`, target_type: 'credential', target_id: e.vault_id, source_ip: e.ip_address,
+      details: { credential: e.credential_title || undefined, reason: e.reason || undefined },
+    };
+  }
   const PAGE_SIZE = 25;
 
   // {field: {from, to}} from any service's entry (gateway: changes; others: details.changes).
@@ -595,7 +608,7 @@ window.myStock.page(function (scope) {
       const pages = await Promise.all(urls.map((u) => api(`${u}?limit=100`).catch(() => ({ items: [] }))));
       entries = pages.flatMap((p, i) => {
         const area = (urls[i].match(/\/api\/v1\/([a-z]+)\//) || [])[1] || '';
-        return p.items.map((e) => Object.assign({}, e, { area }));
+        return p.items.map((e) => Object.assign({}, area === 'vault' ? fromVault(e) : e, { area }));
       }).sort((a, b) => b.created_at.localeCompare(a.created_at));
       for (const e of entries) {
         const d = new Date(e.created_at);
@@ -614,7 +627,14 @@ window.myStock.page(function (scope) {
   }
 
   // ---- Users & roles: split layout (add panel for Tenant Administrators) + list + details dialog ----
-  const ACCESS = { tenant_admin: 'Tenant Administrator', tenant_user: 'Tenant User' };
+  const ACCESS = { tenant_admin: 'Tenant Administrator', contributor: 'Contributor', tenant_user: 'Tenant User' };
+  const ACCESS_TONE = { tenant_admin: 'info', contributor: 'ok', tenant_user: 'muted' };
+  const ACCESS_HELP = {
+    tenant_user: 'Read-only by default; their role can grant more. They never see Vault usernames or passwords.',
+    contributor: 'Adds, edits and deletes data in every module and uses the Vault (Private and Global credentials). '
+      + 'No user, role or tenant settings unless their role allows it.',
+    tenant_admin: 'Everything, including users, roles, sign-in, SMTP, audit logs and every Private credential.',
+  };
   const PROVIDERS = { local: 'Portal password', ad: 'Microsoft AD', ldap: 'LDAP', sso: 'Single sign-on' };
 
   function initUsers() {
@@ -664,7 +684,7 @@ window.myStock.page(function (scope) {
           more.addEventListener('click', () => openUser(u, roleList));
           actions.append(more);
           tr.append(who, el('td', PROVIDERS[u.auth_provider] || u.auth_provider),
-            el('td').appendChild(pill(ACCESS[u.tenant_role], u.tenant_role === 'tenant_admin' ? 'info' : 'muted')).parentNode,
+            el('td').appendChild(pill(ACCESS[u.tenant_role] || u.tenant_role, ACCESS_TONE[u.tenant_role] || 'muted')).parentNode,
             el('td', roleName, { class: `col-opt${u.tenant_role === 'tenant_admin' ? ' muted' : ''}` }),
             el('td').appendChild(pill(u.is_active ? 'Active' : 'Disabled', u.is_active ? 'ok' : 'bad')).parentNode, actions);
           body.append(tr);
@@ -746,7 +766,7 @@ window.myStock.page(function (scope) {
           const promote = f.tenant_role.value === 'tenant_admin';
           const question = promote
             ? `Make ${current.email} a Tenant Administrator? They will manage sign-in, SMTP and all settings.`
-            : `Remove Tenant Administrator access from ${current.email}?`;
+            : `Change ${current.email} to ${ACCESS[f.tenant_role.value]}? They sign in again with the new access.`;
           if (!window.confirm(question)) return;
           body.tenant_role = f.tenant_role.value;
         }
@@ -774,6 +794,8 @@ window.myStock.page(function (scope) {
         form.querySelector('[data-password-help]').hidden = !local;
         form.elements.password.required = local;
         form.querySelector('[data-role-field]').hidden = tenantRole.value === 'tenant_admin';
+        const help = form.querySelector('[data-access-help]');
+        if (help) help.textContent = ACCESS_HELP[tenantRole.value] || '';
       };
       provider.addEventListener('change', syncFields);
       tenantRole.addEventListener('change', syncFields);

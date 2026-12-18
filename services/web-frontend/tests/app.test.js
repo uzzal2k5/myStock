@@ -81,7 +81,8 @@ before(async () => {
           access_token: fakeJwt(perms), refresh_token: 'r'.repeat(40), token_type: 'bearer', expires_in: 900,
           user: { user_id: USER, tenant_id: TENANT, tenant: 'acme-corp', tenant_name: 'Acme Corp', email,
                   role: admin ? 'Tenant Administrator' : 'Tenant User', full_name: admin ? 'Sarah Jenkins' : null,
-                  auth_provider: admin ? 'local' : 'ldap', tenant_role: admin ? 'tenant_admin' : 'tenant_user' },
+                  auth_provider: admin ? 'local' : 'ldap',
+                  tenant_role: admin ? 'tenant_admin' : (email === 'vault@acme.com' ? 'contributor' : 'tenant_user') },
         }));
       }
       res.writeHead(200, { 'content-type': 'application/json', 'set-cookie': 'leak=1' });
@@ -198,6 +199,13 @@ test('Vault Service page shows the add form, update and delete only with permiss
   for (const id of ['vault-create', 'vd-edit-form', 'vd-delete', 'vd-eye', 'vd-copy-pw']) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(html, /data-pw-toggle/);
   assert.match(html, /js\/vault\.js/);
+  // Credential type (Global / Private) and Share with for people who may add credentials
+  assert.match(html, /<select name="credential_type" data-cred-type>\s*<option value="private" selected>Private<\/option>\s*<option value="global">Global<\/option>/);
+  assert.match(html, /data-share-field/);
+  assert.match(html, /data-recipients-api="\/api\/v1\/vault\/share-recipients"/);
+  assert.match(html, /data-type-filter="private"/);
+  assert.doesNotMatch(html, /usernames and passwords stay hidden/);
+  assert.match(html, /<dd data-me="role_label">Contributor<\/dd>/);
 
   const readOnly = new Agent();
   await readOnly.login('correct-horse', 'vault-ro@acme.com');
@@ -205,6 +213,9 @@ test('Vault Service page shows the add form, update and delete only with permiss
   assert.match(ro, /class="split list-only" data-split/);
   for (const id of ['vault-create', 'vd-edit-form', 'vd-delete', 'vd-eye']) assert.doesNotMatch(ro, new RegExp(`id="${id}"`), id);
   assert.match(ro, /No permission to reveal/);
+  // Tenant Users: told why values are hidden, and no share picker endpoint in the page
+  assert.match(ro, /usernames and passwords stay hidden/);
+  assert.match(ro, /data-recipients-api=""/);
 });
 
 test('Procurement page: collapsed add panel for writers, list-only for readers', async () => {
@@ -414,7 +425,7 @@ test('settings pages: sign-in, SMTP, audit each on their own page, admin-only wh
     assert.ok(smtp.includes(shown), shown);
   }
   const audit = await (await admin.req('/settings/audit')).text();
-  assert.ok(audit.includes('id="audit-log" data-endpoints="/api/v1/identity/audit,/api/v1/system/audit,/api/v1/procurement/audit,/api/v1/operations/audit"'));
+  assert.ok(audit.includes('id="audit-log" data-endpoints="/api/v1/identity/audit,/api/v1/system/audit,/api/v1/procurement/audit,/api/v1/operations/audit,/api/v1/vault/audit-logs"'));
   for (const shown of ['id="audit-dialog"', 'data-ad="changes"', 'Source IP', '<option value="operations">Tasks</option>']) {
     assert.ok(audit.includes(shown), shown);
   }
@@ -430,6 +441,8 @@ test('users page lets only Tenant Administrators grant administrator access', as
   const html = await res.text();
   assert.match(html, /data-is-admin="true"/);
   assert.match(html, /<option value="tenant_admin">Tenant Administrator<\/option>/);
+  assert.match(html, /<option value="contributor">Contributor \(data entry\)<\/option>/);
+  assert.match(html, /<option value="contributor">Contributors<\/option>/);
   assert.equal((await admin.req('/modules/users')).headers.get('location'), '/users');
 
   // the settings write proxied for the admin keeps the tenant UUID upstream
@@ -835,4 +848,11 @@ test('PipaOps contact details come from configuration and are linked for calling
   } finally {
     other.close();
   }
+});
+
+test('person pickers use the member directory, so Contributors can assign without user management', async () => {
+  const agent = new Agent();
+  await agent.login('correct-horse', 'tasks@acme.com');
+  const html = await (await agent.req('/modules/tasks')).text();
+  assert.match(html, /data-people-api="\/api\/v1\/identity\/directory"/);
 });

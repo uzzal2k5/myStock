@@ -33,7 +33,7 @@ KNOWN_CATEGORIES = {
     "imap": "Tenant Administrators only. host, port, username, password*, security (ssl|starttls|none), mailbox",
     "auth_ad": "Tenant Administrators only. enabled, server_uri, bind_dn_template or bind_dn + bind_password* + "
                "user_search_base + user_search_filter, username_source, connect_timeout, "
-               "allowed_group_cn, admin_group_cn, group_role_map, group_search_base",
+               "allowed_group_cn, admin_group_cn, contributor_group_cn, group_role_map, group_search_base",
     "auth_ldap": "Tenant Administrators only. Same keys as auth_ad",
     "auth_sso": "Tenant Administrators only. enabled, provider, display_name, authorization_endpoint, "
                 "token_endpoint, userinfo_endpoint, client_id, client_secret*, redirect_uri, scopes",
@@ -181,8 +181,10 @@ _DIRECTORY = {
     "user_search_filter": Field(_search_filter), "username_source": Field(_one_of("local_part", "email")),
     "connect_timeout": Field(_int_range(1, 60)),
     # Group-based authorization: members of allowed_group_cn may sign in, members of admin_group_cn
-    # become Tenant Administrators, group_role_map assigns roles to Tenant Users.
+    # become Tenant Administrators, members of contributor_group_cn become Contributors,
+    # group_role_map assigns roles.
     "allowed_group_cn": Field(_group_cn), "admin_group_cn": Field(_group_cn),
+    "contributor_group_cn": Field(_group_cn),
     "group_role_map": Field(_group_role_map), "group_search_base": Field(_text(512)),
 }
 _SSO_PROVIDER = {
@@ -287,7 +289,7 @@ def missing_for_enable(category: str, values: dict[str, str]) -> list[str]:
     search = {"bind_dn", "bind_password", "user_search_base", "user_search_filter"}
     if "bind_dn_template" not in have and not search <= have:
         missing.append("bind_dn_template or bind_dn + bind_password + user_search_base + user_search_filter")
-    groups = {"allowed_group_cn", "admin_group_cn", "group_role_map"} & have
+    groups = {"allowed_group_cn", "admin_group_cn", "contributor_group_cn", "group_role_map"} & have
     if groups and not search <= have:
         missing.append("a service account (bind_dn, bind_password, user_search_base, user_search_filter) "
                        "to read group membership")

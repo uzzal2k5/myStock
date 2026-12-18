@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field
 
 Provider = Literal["local", "ad", "ldap", "sso"]
-TenantRoleName = Literal["tenant_admin", "tenant_user"]
+TenantRoleName = Literal["tenant_admin", "contributor", "tenant_user"]
 # Human-readable Tenant ID ("acme-corp"); also accepted wherever a tenant UUID used to be required.
 SLUG_PATTERN = r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
 TENANT_REF_PATTERN = r"^[A-Za-z0-9-]{1,63}$|^[0-9a-fA-F-]{36}$"
@@ -217,6 +217,18 @@ class AuditPage(BaseModel):
     page: int
     limit: int
     pages: int
+
+
+class DirectoryEntry(BaseModel):
+    user_id: uuid.UUID
+    email: str
+    full_name: str | None
+    is_active: bool = True
+
+
+class DirectoryPage(BaseModel):
+    """Active colleagues for person pickers (task assignee, credential sharing): no roles or settings."""
+    items: list[DirectoryEntry]
 
 
 class InternalUser(BaseModel):

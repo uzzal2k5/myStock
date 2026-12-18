@@ -111,7 +111,7 @@
           full_name: me.full_name || '—',
           username: me.username,
           email: me.email,
-          role_label: me.tenant_role === 'tenant_admin' ? 'Tenant Administrator' : (me.role || 'Tenant User'),
+          role_label: { tenant_admin: 'Tenant Administrator', contributor: 'Contributor' }[me.tenant_role] || me.role || 'Tenant User',
           auth_label: METHOD[me.auth_provider] || me.auth_provider,
         };
         for (const node of panel.querySelectorAll('[data-me]')) {

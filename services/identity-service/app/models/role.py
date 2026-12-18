@@ -12,15 +12,23 @@ TENANT_USER_ROLE = "Tenant User"
 
 
 class TenantRole(StrEnum):
-    """Who a user is in the tenant. Only Tenant Administrators manage tenant-wide configuration
-    (AD/LDAP/SSO, global SMTP, tenant roles, audit log); Tenant Users get their role's permissions."""
+    """Who a user is in the tenant (see tenant_auth.effective_permissions).
+
+    * Tenant Administrators manage tenant-wide configuration (AD/LDAP/SSO, global SMTP, users,
+      roles, audit log) and hold every permission.
+    * Contributors add, edit and delete data in every module, without tenant administration;
+      their role can add more ("explicitly authorized").
+    * Tenant Users get their role's permissions (read-only by default) and can never reveal,
+      add or change Vault credentials."""
 
     ADMIN = "tenant_admin"
+    CONTRIBUTOR = "contributor"
     USER = "tenant_user"
 
     @property
     def label(self) -> str:
-        return "Tenant Administrator" if self is TenantRole.ADMIN else "Tenant User"
+        return {TenantRole.ADMIN: "Tenant Administrator", TenantRole.CONTRIBUTOR: "Contributor"}.get(
+            self, "Tenant User")
 
 
 @dataclass

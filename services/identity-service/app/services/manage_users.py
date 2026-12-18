@@ -103,7 +103,7 @@ class UserAdministration:
         tenant_role = TenantRole(cmd.tenant_role)
         if not actor.is_tenant_admin:
             raise PermissionDeniedError("Only a Tenant Administrator can add users")
-        if provider is AuthProvider.LOCAL and tenant_role is TenantRole.USER and self.sign_in is not None:
+        if provider is AuthProvider.LOCAL and tenant_role is not TenantRole.ADMIN and self.sign_in is not None:
             active = await self.sign_in.active_method(tenant_id)
             if active in DIRECTORY_NAMES:
                 raise ConflictError(DIRECTORY_ACTIVE.format(name=DIRECTORY_NAMES[active]))
@@ -145,7 +145,7 @@ class UserAdministration:
             if user_id == actor.user_id and cmd.is_active is False:
                 raise BadRequestError("You cannot deactivate your own account")
             loses_admin = user.is_tenant_admin and user.is_active and (
-                cmd.is_active is False or new_tenant_role is TenantRole.USER)
+                cmd.is_active is False or (new_tenant_role is not None and new_tenant_role is not TenantRole.ADMIN))
             if loses_admin and await uow.users.count_active_admins() <= 1:
                 raise BadRequestError(LAST_ADMIN)
             if (loses_admin and user.auth_provider is AuthProvider.LOCAL

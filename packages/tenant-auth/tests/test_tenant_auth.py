@@ -85,3 +85,36 @@ async def test_tenant_slug_header_and_admin_guard():
     assert c.get("/admin", headers=user_h).status_code == 403
     ctx = tokens.decode(admin_h["Authorization"].split()[1])
     assert ctx.is_tenant_admin and ctx.tenant_slug == "acme-corp" and ctx.tenant_role == "tenant_admin"
+
+
+def test_effective_permissions_per_tenant_role():
+    from tenant_auth import AuthContext, contributor_matrix, effective_permissions, flatten, read_only_matrix
+
+    admin = effective_permissions("tenant_admin", [])
+    assert "tenant:admin" in admin and "vault:audit" in admin and "users:write" in admin
+
+    contributor = set(effective_permissions("contributor", []))
+    assert {"vm:write", "hardware:delete", "vault:write", "vault:reveal", "vault:delete", "tasks:write"} <= contributor
+    assert not contributor & {"users:read", "users:write", "roles:write", "settings:write", "vault:audit",
+                              "procurement:approve", "tenant:admin"}
+    assert "tenant" not in contributor_matrix()
+    # A role can explicitly authorise more, but never the reserved tenant:admin.
+    extra = set(effective_permissions("contributor", ["users:read", "tenant:admin"]))
+    assert "users:read" in extra and "tenant:admin" not in extra
+
+    reader = set(effective_permissions("tenant_user", flatten(read_only_matrix())))
+    assert "vault:read" in reader and not {p for p in reader if p.endswith((":write", ":delete"))}
+    # Tenant Users never hold Vault write/reveal, even when a custom role grants them.
+    granted = set(effective_permissions("tenant_user", ["vm:write", "vault:write", "vault:reveal", "vault:read"]))
+    assert granted == {"vm:write", "vault:read"}
+    # Unknown tenant roles get the least privilege.
+    assert set(effective_permissions("superuser", ["vault:reveal"])) == set()
+
+    ctx = AuthContext(user_id=uuid.uuid4(), tenant_id=uuid.uuid4(), role_id=None, role=None, email=None,
+                      tenant_role="contributor")
+    assert ctx.is_contributor and ctx.effective_tenant_role == "contributor"
+    assert AuthContext(user_id=uuid.uuid4(), tenant_id=uuid.uuid4(), role_id=None, role=None, email=None,
+                       tenant_role="contributor", permissions=frozenset({"tenant:admin"})).effective_tenant_role \
+        == "tenant_admin"
+    assert AuthContext(user_id=uuid.uuid4(), tenant_id=uuid.uuid4(), role_id=None, role=None,
+                       email=None).effective_tenant_role == "tenant_user"

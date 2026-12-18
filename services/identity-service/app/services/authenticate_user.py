@@ -72,7 +72,7 @@ async def link_external_user(uow_factory: Callable[[uuid.UUID], IdentityUnitOfWo
             if decision is None:
                 return None
             role_id = decision.role_id
-            if role_id is None and decision.tenant_role is TenantRole.USER:
+            if role_id is None and decision.tenant_role is not TenantRole.ADMIN:
                 fallback = await uow.roles.get_by_name(TENANT_USER_ROLE)
                 role_id = fallback.role_id if fallback else None
             if role_id is not None and await uow.roles.get(role_id) is None:

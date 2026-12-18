@@ -24,6 +24,7 @@ async def make_auth_headers(
     email: str = "tester@example.com",
     tenant_admin: bool = True,
     tenant_slug: str | None = None,
+    tenant_role: str | None = None,
 ) -> dict[str, str]:
     tenant_id = tenant_id or uuid.uuid4()
     user_id = user_id or uuid.uuid4()
@@ -34,6 +35,6 @@ async def make_auth_headers(
     token = tokens.issue_access_token(
         user_id=user_id, tenant_id=tenant_id, role_id=uuid.uuid4(), role="Tester",
         email=email, permissions=perms, perm_v=perm_v, tenant_slug=tenant_slug,
-        tenant_role="tenant_admin" if TENANT_ADMIN_PERMISSION in perms else "tenant_user",
+        tenant_role=tenant_role or ("tenant_admin" if TENANT_ADMIN_PERMISSION in perms else "tenant_user"),
     )
     return {"Authorization": f"Bearer {token}", "X-Tenant-ID": str(tenant_id)}

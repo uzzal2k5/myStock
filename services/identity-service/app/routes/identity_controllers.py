@@ -27,6 +27,8 @@ from app.models.user import User
 from app.services.tenant_domain import TenantDomainAdministration
 from app.models.tenant_domain import challenge_name, challenge_value
 from app.schemas.identity_dtos import (
+    DirectoryEntry,
+    DirectoryPage,
     DomainTenantResponse,
     MyProfileResponse,
     TenantDomainRequest,
@@ -180,7 +182,7 @@ async def sso_callback(provider: str, body: SsoCallbackRequest,
 # ---- users -------------------------------------------------------------------------------------
 async def list_users(q: str | None = Query(None, max_length=100), is_active: bool | None = None,
                      auth_provider: str | None = Query(None, pattern="^(local|ad|ldap|sso)$"),
-                     tenant_role: str | None = Query(None, pattern="^(tenant_admin|tenant_user)$"),
+                     tenant_role: str | None = Query(None, pattern="^(tenant_admin|contributor|tenant_user)$"),
                      page: PageParams = Depends(), ctx: AuthContext = Depends(get_auth_context),
                      uc: UserAdministration = Depends(users_uc)) -> UserPage:
     users, total = await uc.list(ctx.tenant_id, page.offset, page.limit,
@@ -298,6 +300,13 @@ async def list_audit(target_type: str | None = Query(None, pattern="^(user|role|
 
 
 # ---- internal (service-to-service) -------------------------------------------------------------
+async def directory(q: str | None = Query(None, max_length=100), limit: int = Query(200, ge=1, le=500),
+                    ctx: AuthContext = Depends(get_auth_context),
+                    uc: DirectoryLookup = Depends(lookup_uc)) -> DirectoryPage:
+    return DirectoryPage(items=[DirectoryEntry(user_id=u.user_id, email=u.email, full_name=u.full_name)
+                                for u in await uc.active_users(ctx.tenant_id, q, limit)])
+
+
 async def internal_active_tenants(uc: DirectoryLookup = Depends(lookup_uc)) -> list[InternalTenant]:
     return [InternalTenant(tenant_id=t.tenant_id, name=t.name, slug=t.slug)
             for t in await uc.active_tenants()]

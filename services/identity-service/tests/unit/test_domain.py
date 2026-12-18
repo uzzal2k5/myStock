@@ -59,3 +59,20 @@ def test_ldap_dn_escaping_blocks_filter_injection(email):
 def test_upn_template_rejects_unsafe_username():
     assert build_bind_dn("{username}@corp.acme.com", "j.doe@acme.com") == "j.doe@corp.acme.com"
     assert build_bind_dn("{username}@corp.acme.com", "bad*)(x@acme.com") is None
+
+
+def test_contributor_group_makes_contributors():
+    from app.models.role import TenantRole
+    from app.models.sign_in import GroupPolicy, decide_access
+
+    policy = GroupPolicy.from_settings({"allowed_group_cn": "Portal", "admin_group_cn": "Admins",
+                                        "contributor_group_cn": "Editors"})
+    assert policy.group_based and policy.contributor_group == "editors"
+    assert decide_access(policy, frozenset({"admins", "editors"})).tenant_role is TenantRole.ADMIN
+    editor = decide_access(policy, frozenset({"editors"}))
+    assert editor.allowed and editor.tenant_role is TenantRole.CONTRIBUTOR and editor.matched == ("editors",)
+    member = decide_access(policy, frozenset({"portal"}))
+    assert member.tenant_role is TenantRole.USER
+    assert not decide_access(policy, frozenset({"other"})).allowed
+    assert TenantRole.CONTRIBUTOR.label == "Contributor" and TenantRole.USER.label == "Tenant User"
+    assert GroupPolicy.from_settings({"contributor_group_cn": "Editors"}).group_based

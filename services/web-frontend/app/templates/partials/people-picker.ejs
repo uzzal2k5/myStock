@@ -1,0 +1,8 @@
+<%# Searchable multi-person picker (vault.js wires it). Selected people show as removable chips. %>
+<div class="people-picker" data-people-picker id="<%= id %>">
+  <ul class="pp-chips" data-pp-chips aria-label="Selected people"></ul>
+  <input type="search" data-pp-input placeholder="Search people by name or email…" maxlength="100"
+         autocomplete="off" spellcheck="false" aria-label="Search people to share with"
+         role="combobox" aria-expanded="false" aria-controls="<%= id %>-results">
+  <ul class="pp-results" data-pp-results id="<%= id %>-results" role="listbox" hidden></ul>
+</div>
