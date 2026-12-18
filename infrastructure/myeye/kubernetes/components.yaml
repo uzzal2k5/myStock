@@ -1,0 +1,351 @@
+# myEye component registry for Kubernetes (namespace mystock, monitoring in namespace myeye).
+# Actions run through the myeye-service ServiceAccount, limited by its Role to the mystock namespace.
+resource_queries:
+  match_label: pod
+  cpu_cores: 'sum by (pod) (rate(container_cpu_usage_seconds_total{namespace="mystock", container!="", pod=~"{targets}"}[5m]))'
+  memory_bytes: 'sum by (pod) (container_memory_working_set_bytes{namespace="mystock", container!="", pod=~"{targets}"})'
+  network_rx_bytes: 'sum by (pod) (rate(container_network_receive_bytes_total{namespace="mystock", pod=~"{targets}"}[5m]))'
+  network_tx_bytes: 'sum by (pod) (rate(container_network_transmit_bytes_total{namespace="mystock", pod=~"{targets}"}[5m]))'
+  restarts: 'sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace="mystock", pod=~"{targets}"}[1h]))'
+components:
+- name: identity-service
+  display_name: Identity Service
+  kind: api
+  group: Application
+  description: Sign-in, tenants, users, roles, JWT
+  critical: true
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  probe:
+    type: http
+    url: 'http://identity-service.mystock.svc.cluster.local:8001/health/ready'
+    latency_warn_ms: 1000
+  runtime:
+    namespace: mystock
+    deployment: identity-service
+  metrics_target: 'identity-service-[a-z0-9]{8,10}-[a-z0-9]{5}'
+  actions:
+  - restart
+  - redeploy
+  - scale
+  scale:
+    min: 2
+    max: 10
+- name: inventory-service
+  display_name: Inventory Service
+  kind: api
+  group: Application
+  description: VMs, hardware, licenses, domains
+  critical: true
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  probe:
+    type: http
+    url: 'http://inventory-service.mystock.svc.cluster.local:8002/health/ready'
+    latency_warn_ms: 1000
+  runtime:
+    namespace: mystock
+    deployment: inventory-service
+  metrics_target: 'inventory-service-[a-z0-9]{8,10}-[a-z0-9]{5}'
+  actions:
+  - restart
+  - redeploy
+  - scale
+  scale:
+    min: 2
+    max: 10
+- name: vault-service
+  display_name: Vault Service
+  kind: api
+  group: Application
+  description: Credential vault
+  critical: true
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  probe:
+    type: http
+    url: 'http://vault-service.mystock.svc.cluster.local:8003/health/ready'
+    latency_warn_ms: 1000
+  runtime:
+    namespace: mystock
+    deployment: vault-service
+  metrics_target: 'vault-service-[a-z0-9]{8,10}-[a-z0-9]{5}'
+  actions:
+  - restart
+  - redeploy
+  - scale
+  scale:
+    min: 2
+    max: 10
+- name: procurement-service
+  display_name: Procurement Service
+  kind: api
+  group: Application
+  description: PR / PO workflow
+  critical: false
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  - inventory-service
+  probe:
+    type: http
+    url: 'http://procurement-service.mystock.svc.cluster.local:8004/health/ready'
+    latency_warn_ms: 1000
+  runtime:
+    namespace: mystock
+    deployment: procurement-service
+  metrics_target: 'procurement-service-[a-z0-9]{8,10}-[a-z0-9]{5}'
+  actions:
+  - restart
+  - redeploy
+  - scale
+  scale:
+    min: 2
+    max: 10
+- name: operations-service
+  display_name: Operations Service
+  kind: api
+  group: Application
+  description: Dashboard summary, tasks, meetings
+  critical: false
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  probe:
+    type: http
+    url: 'http://operations-service.mystock.svc.cluster.local:8005/health/ready'
+    latency_warn_ms: 1000
+  runtime:
+    namespace: mystock
+    deployment: operations-service
+  metrics_target: 'operations-service-[a-z0-9]{8,10}-[a-z0-9]{5}'
+  actions:
+  - restart
+  - redeploy
+  - scale
+  scale:
+    min: 2
+    max: 10
+- name: communication-service
+  display_name: Communication Service
+  kind: api
+  group: Application
+  description: Mailbox, notifications, expiry alerts
+  critical: false
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  - identity-service
+  probe:
+    type: http
+    url: 'http://communication-service.mystock.svc.cluster.local:8006/health/ready'
+    latency_warn_ms: 1000
+  runtime:
+    namespace: mystock
+    deployment: communication-service
+  metrics_target: 'communication-service-[a-z0-9]{8,10}-[a-z0-9]{5}'
+  actions:
+  - restart
+  - redeploy
+  - scale
+  scale:
+    min: 2
+    max: 10
+- name: system-search-gateway
+  display_name: System & Search Gateway
+  kind: api
+  group: Application
+  description: Tenant settings and global search
+  critical: true
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  - elasticsearch
+  probe:
+    type: http
+    url: 'http://system-search-gateway.mystock.svc.cluster.local:8007/health/ready'
+    latency_warn_ms: 1000
+  runtime:
+    namespace: mystock
+    deployment: system-search-gateway
+  metrics_target: 'system-search-gateway-[a-z0-9]{8,10}-[a-z0-9]{5}'
+  actions:
+  - restart
+  - redeploy
+  - scale
+  scale:
+    min: 2
+    max: 10
+- name: web-frontend
+  display_name: Web Frontend
+  kind: frontend
+  group: Application
+  description: Express + EJS backend-for-frontend (the UI users open)
+  critical: true
+  sla_target: 99.9
+  depends_on:
+  - identity-service
+  probe:
+    type: http
+    url: 'http://web-frontend.mystock.svc.cluster.local:3000/healthz'
+    latency_warn_ms: 1000
+  runtime:
+    namespace: mystock
+    deployment: web-frontend
+  metrics_target: 'web-frontend-[a-z0-9]{8,10}-[a-z0-9]{5}'
+  # One replica while sessions are kept in memory, so scaling is not offered.
+  actions:
+  - restart
+  - redeploy
+- name: communication-worker
+  display_name: Communication Worker
+  kind: worker
+  group: Workers
+  description: Sends task notifications and expiry alerts
+  critical: false
+  sla_target: 99.9
+  depends_on:
+  - postgresql
+  - redis
+  probe:
+    type: none
+  runtime:
+    namespace: mystock
+    deployment: communication-worker
+  metrics_target: 'communication-worker-[a-z0-9]{8,10}-[a-z0-9]{5}'
+  actions:
+  - restart
+  - redeploy
+- name: search-indexer
+  display_name: Search Indexer
+  kind: worker
+  group: Workers
+  description: Indexes events into Elasticsearch
+  critical: false
+  sla_target: 99.9
+  depends_on:
+  - redis
+  - elasticsearch
+  probe:
+    type: none
+  runtime:
+    namespace: mystock
+    deployment: search-indexer
+  metrics_target: 'search-indexer-[a-z0-9]{8,10}-[a-z0-9]{5}'
+  actions:
+  - restart
+  - redeploy
+- name: postgresql
+  display_name: PostgreSQL (Citus)
+  kind: database
+  group: Data stores
+  description: All service databases (database per service)
+  critical: true
+  sla_target: 99.9
+  aliases: [citus]   # app.kubernetes.io/name of the Citus pods (log label)
+  probe:
+    type: postgres
+    dsn: '${MYEYE_PROBE_POSTGRES_DSN}'
+- name: redis
+  display_name: Redis
+  kind: cache
+  group: Data stores
+  description: Permission versions, event bus, counters
+  critical: true
+  sla_target: 99.9
+  probe:
+    type: redis
+    dsn: '${MYEYE_PROBE_REDIS_URL}'
+- name: elasticsearch
+  display_name: Elasticsearch
+  kind: search
+  group: Data stores
+  description: Global search index
+  critical: false
+  sla_target: 99.5
+  probe:
+    type: elasticsearch
+    url: '${MYEYE_PROBE_ELASTICSEARCH_URL}'
+- name: ingress
+  display_name: Ingress
+  kind: infrastructure
+  group: Infrastructure
+  description: Public entry point (ingress controller)
+  critical: true
+  sla_target: 99.9
+  depends_on:
+  - web-frontend
+  probe:
+    type: http
+    url: '${MYEYE_PROBE_PUBLIC_URL}'
+    latency_warn_ms: 1500
+- name: nodes
+  display_name: Kubernetes nodes
+  kind: infrastructure
+  group: Infrastructure
+  description: Every node Ready
+  critical: true
+  sla_target: 99.9
+  probe:
+    type: prometheus
+    query: 'min(kube_node_status_condition{condition="Ready",status="true"})'
+- name: storage
+  display_name: Persistent storage
+  kind: infrastructure
+  group: Infrastructure
+  description: No PVC above 90% full
+  critical: false
+  sla_target: 99.9
+  probe:
+    type: prometheus
+    query: '1 - (max(kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) >= bool 0.9)'
+- name: prometheus
+  display_name: Prometheus
+  kind: monitoring
+  group: Monitoring
+  description: Metrics and alert rules
+  critical: false
+  sla_target: 99.5
+  probe:
+    type: http
+    url: 'http://kube-prometheus-stack-prometheus.myeye.svc.cluster.local:9090/-/ready'
+- name: alertmanager
+  display_name: Alertmanager
+  kind: monitoring
+  group: Monitoring
+  description: Alert routing to myEye
+  critical: false
+  sla_target: 99.5
+  probe:
+    type: http
+    url: 'http://kube-prometheus-stack-alertmanager.myeye.svc.cluster.local:9093/-/ready'
+- name: loki
+  display_name: Loki
+  kind: monitoring
+  group: Monitoring
+  description: Central log store
+  critical: false
+  sla_target: 99.5
+  probe:
+    type: http
+    url: 'http://loki-gateway.myeye.svc.cluster.local:80/'
+- name: grafana
+  display_name: Grafana
+  kind: monitoring
+  group: Monitoring
+  description: Dashboards
+  critical: false
+  sla_target: 99.0
+  probe:
+    type: http
+    url: 'http://kube-prometheus-stack-grafana.myeye.svc.cluster.local:80/api/health'

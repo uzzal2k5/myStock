@@ -1,0 +1,96 @@
+# promtool test rules infrastructure/myeye/prometheus/tests/rules.test.yml
+rule_files:
+  - ../rules/thresholds.rules.yml
+  - ../rules/host.rules.yml
+  - ../rules/kubernetes.rules.yml
+  - ../rules/application.rules.yml
+  - ../rules/redis.rules.yml
+  - ../rules/postgres.rules.yml
+evaluation_interval: 1m
+
+tests:
+  # Defaults apply while myEye is not reporting thresholds; myEye's value wins once it is.
+  - interval: 1m
+    input_series:
+      - series: 'myeye_threshold{key="host_cpu_percent", instance="myeye-a"}'
+        values: '_ _ _ 50x10'
+    promql_expr_test:
+      - expr: myeye:threshold{key="host_cpu_percent"}
+        eval_time: 1m
+        exp_samples: [{labels: 'myeye:threshold{key="host_cpu_percent"}', value: 85}]
+      - expr: myeye:threshold{key="host_cpu_percent"}
+        eval_time: 5m
+        exp_samples: [{labels: 'myeye:threshold{key="host_cpu_percent"}', value: 50}]
+
+  # 95% busy CPU for 15 minutes fires HostHighCpu against the default 85% threshold.
+  - interval: 1m
+    input_series:
+      - series: 'node_cpu_seconds_total{instance="node-1", cpu="0", mode="idle"}'
+        values: '0+3x20'
+    alert_rule_test:
+      - alertname: HostHighCpu
+        eval_time: 16m
+        exp_alerts:
+          - exp_labels: {severity: warning, component: host, instance: node-1}
+            exp_annotations:
+              summary: "High CPU on node-1 (95%)"
+              description: "CPU has been above the host_cpu_percent threshold for 10 minutes."
+
+  # A crash-looping pod is attributed to its Deployment as the component.
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="mystock", pod="identity-service-7d9f8b6c5-x2k9q", container="app", reason="CrashLoopBackOff"}'
+        values: '1x15'
+    alert_rule_test:
+      - alertname: KubePodCrashLooping
+        eval_time: 10m
+        exp_alerts:
+          - exp_labels: {severity: critical, component: identity-service, namespace: mystock,
+                         pod: identity-service-7d9f8b6c5-x2k9q, container: app}
+            exp_annotations:
+              summary: "Pod mystock/identity-service-7d9f8b6c5-x2k9q is crash looping"
+              description: "Container app is in CrashLoopBackOff. Restart or redeploy it from myEye."
+
+  # 10% 5xx on inventory-service fires ApiHighErrorRate (default threshold 5%).
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{service="inventory-service", route="/api/v1/inventory/vms", method="GET", status="200"}'
+        values: '0+54x20'
+      - series: 'http_requests_total{service="inventory-service", route="/api/v1/inventory/vms", method="GET", status="500"}'
+        values: '0+6x20'
+    alert_rule_test:
+      - alertname: ApiHighErrorRate
+        eval_time: 15m
+        exp_alerts:
+          - exp_labels: {severity: critical, component: inventory-service, service: inventory-service}
+            exp_annotations:
+              summary: "inventory-service returns 10.0% server errors"
+              description: "5xx share above the api_error_rate_percent threshold for 5 minutes. Check its logs in myEye."
+
+  # Redis memory against maxmemory, falling back to host memory when maxmemory is 0.
+  - interval: 1m
+    input_series:
+      - series: 'redis_memory_used_bytes{instance="redis:6379"}'
+        values: '95x10'
+      - series: 'redis_memory_max_bytes{instance="redis:6379"}'
+        values: '0x10'
+      - series: 'redis_total_system_memory_bytes{instance="redis:6379"}'
+        values: '100x10'
+    alert_rule_test:
+      - alertname: RedisMemoryHigh
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: {severity: warning, component: redis, instance: "redis:6379"}
+            exp_annotations:
+              summary: "Redis uses 95% of its memory"
+              description: "Keys will be evicted (or writes refused) at the limit."
+
+  # No open transaction: the exporter reports 0, which must not look like a 56-year-old transaction.
+  - interval: 1m
+    input_series:
+      - series: 'pg_long_running_transactions_oldest_timestamp_seconds{instance="pg-exporter"}'
+        values: '0x15'
+    alert_rule_test:
+      - alertname: PostgresLongRunningTransaction
+        eval_time: 10m
+        exp_alerts: []

@@ -1,0 +1,41 @@
+# myEye's runtime permissions: read workloads and pods in the mystock namespace, delete pods (restart
+# failed pods), patch Deployments (rolling restart) and their scale subresource. Nothing else: no
+# secrets, no exec, no other namespaces.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: myeye-service
+  namespace: myeye
+  labels: {app.kubernetes.io/name: myeye-service, app.kubernetes.io/part-of: myeye}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: myeye-operations
+  namespace: mystock
+  labels: {app.kubernetes.io/part-of: myeye}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch, delete]
+  - apiGroups: ["apps"]
+    resources: [deployments, statefulsets]
+    verbs: [get, list, watch, patch]
+  - apiGroups: ["apps"]
+    resources: [deployments/scale, statefulsets/scale]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: myeye-operations
+  namespace: mystock
+  labels: {app.kubernetes.io/part-of: myeye}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: myeye-operations
+subjects:
+  - kind: ServiceAccount
+    name: myeye-service
+    namespace: myeye

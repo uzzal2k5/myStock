@@ -12,6 +12,7 @@ const { MODULES } = require('./models/modules');
 const { icon } = require('./models/icons');
 const { SETTINGS_SECTIONS } = require('./models/settings-sections');
 const { csrfProtection } = require('./core/csrf');
+const { createMetrics } = require('./core/metrics');
 const { makeRequireLogin } = require('./core/session-auth');
 const { createIdentityClient } = require('./services/identity-client');
 const { createAuthRouter } = require('./routes/auth');
@@ -31,8 +32,9 @@ function hashDirectory(dir) {
   return hash.digest('hex').slice(0, 12);
 }
 
-function createApp(config, { sessionStore, identityClient } = {}) {
+function createApp(config, { sessionStore, identityClient, metrics } = {}) {
   const app = express();
+  app.locals.metrics = metrics || createMetrics('web-frontend');
   const identity = identityClient || createIdentityClient(config.services.identity, config.upstreamTimeoutMs);
 
   app.disable('x-powered-by');
@@ -53,6 +55,7 @@ function createApp(config, { sessionStore, identityClient } = {}) {
       },
     },
   }));
+  app.use(app.locals.metrics.middleware);
   app.use((req, res, next) => {
     const incoming = req.get('x-correlation-id');
     req.correlationId = incoming && /^[\w-]{8,64}$/.test(incoming) ? incoming : crypto.randomUUID();

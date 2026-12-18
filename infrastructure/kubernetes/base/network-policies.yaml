@@ -60,3 +60,27 @@ spec:
         - {port: 993}    # IMAPS
         - {port: 389}
         - {port: 636}    # LDAP / LDAPS
+---
+# myEye (namespace myeye): Prometheus scrapes /metrics and myEye health-checks every service.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-myeye-monitoring
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/part-of: mystock}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: myeye}
+      ports:
+        - {port: 8001}
+        - {port: 8002}
+        - {port: 8003}
+        - {port: 8004}
+        - {port: 8005}
+        - {port: 8006}
+        - {port: 8007}
+        - {port: 3000}
+        - {port: 9464}

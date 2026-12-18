@@ -21,6 +21,7 @@ myStock/
 │   ├── operations-service/      8005  dashboard summary, tasks, meetings → tasks
 │   ├── communication-service/   8006  SMTP/IMAP mailbox, task notifications, expiry alerts (+ worker)
 │   ├── system-search-gateway/   8007  per-tenant dynamic settings, global search (+ indexer)
+│   ├── myeye-service/           8008  myEye monitoring console: status, incidents, SLA, alerts, logs, actions
 │   └── web-frontend/            3000  Node.js Express + EJS backend-for-frontend
 ├── packages/                    shared Python libraries used by every service
 │   ├── common-errors/  logger/  telemetry/  event-bus/
@@ -29,10 +30,12 @@ myStock/
 ├── infrastructure/
 │   ├── docker/                  init SQL for per-service databases and roles
 │   ├── kubernetes/              kustomize manifests (migrate initContainers, HPAs, network policies)
+│   ├── myeye/                   monitoring stack: Prometheus rules, Alertmanager, Loki, Alloy, Grafana, k8s
 │   └── terraform/               AWS skeleton (VPC, EKS, RDS, ElastiCache, OpenSearch, KMS)
 ├── scripts/                     compose (Podman/Docker), setup-local, generate-contracts, check-hardcoding
 ├── .github/workflows/           path-filtered CI per service + quality gates
 ├── docker-compose.yml           compose file used by Podman (default) or Docker
+├── docker-compose.myeye.yml     adds the myEye monitoring stack (make myeye-up)
 └── Makefile
 ```
 
@@ -180,6 +183,22 @@ Podman notes:
   `podman healthcheck run mystock_redis_1` once, then `make up` again.
 * `HEALTHCHECK` lines in the Dockerfiles are ignored when Podman builds OCI images
   (a harmless warning); the compose file and Kubernetes probes cover health.
+
+## Monitoring (myEye)
+
+myEye watches every myStock component (services, PostgreSQL/Citus, Redis, Elasticsearch,
+containers or pods, hosts), opens incidents and reports SLA, routes alerts with configurable
+thresholds, searches logs, and lets operators restart or redeploy a failed component with
+RBAC and an audit trail. It is Prometheus, Alertmanager, Loki, Alloy and Grafana plus the
+myEye console (`services/myeye-service`).
+
+```bash
+make myeye-up      # myStock + myEye: console http://localhost:8008, Grafana http://localhost:3001
+make myeye-admin   # prints the console sign-in
+```
+
+Kubernetes manifests, Helm values and how to change rules, thresholds and dashboards:
+[infrastructure/myeye/README.md](infrastructure/myeye/README.md).
 
 ## Development
 

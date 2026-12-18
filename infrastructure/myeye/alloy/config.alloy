@@ -1,0 +1,78 @@
+// Grafana Alloy: ships every container's logs to Loki (Podman / Docker compose stack).
+// Podman exposes a Docker-compatible API on its socket, mounted at /var/run/docker.sock.
+// Labels: service (compose service), container, level (from JSON logs), stream.
+
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "15s"
+}
+
+discovery.relabel "containers" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/?(.*)"
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+  // podman-compose also sets io.podman.compose.service
+  rule {
+    source_labels = ["service", "__meta_docker_container_label_io_podman_compose_service"]
+    separator     = ";"
+    regex         = ";(.+)"
+    target_label  = "service"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_log_stream"]
+    target_label  = "stream"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.mystock.receiver]
+}
+
+loki.process "mystock" {
+  // myStock services log one JSON object per line (platform_logger / web-frontend).
+  stage.json {
+    expressions = {level = "level", msg_service = "service", correlation_id = "correlation_id"}
+  }
+  // Plain-text logs (PostgreSQL, Elasticsearch, Redis): pick up a level word when present.
+  stage.regex {
+    expression = "(?i)\\b(?P<plain_level>debug|info|notice|warn|warning|error|fatal|panic|critical)\\b"
+  }
+  stage.template {
+    source   = "level"
+    template = "{{ if .level }}{{ ToUpper .level }}{{ else if .plain_level }}{{ ToUpper .plain_level }}{{ else }}INFO{{ end }}"
+  }
+  stage.replace {
+    source     = "level"
+    expression = "^(WARN)$"
+    replace    = "WARNING"
+  }
+  stage.labels {
+    values = {level = ""}
+  }
+  // Correlation IDs are high-cardinality: keep them as structured metadata, not labels.
+  stage.structured_metadata {
+    values = {correlation_id = ""}
+  }
+  // Drop scrape / probe noise.
+  stage.drop {
+    expression = ".*GET /(metrics|health/live|health/ready|healthz) .*"
+  }
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

@@ -27,6 +27,8 @@ services:
       OPERATIONS_DB_PASSWORD: ${OPERATIONS_DB_PASSWORD}
       COMMUNICATION_DB_PASSWORD: ${COMMUNICATION_DB_PASSWORD}
       SYSTEM_DB_PASSWORD: ${SYSTEM_DB_PASSWORD}
+      # myEye's read-only monitoring login (init-databases.sql skips it when empty)
+      MYEYE_PG_MONITOR_PASSWORD: ${MYEYE_PG_MONITOR_PASSWORD:-}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infrastructure/docker/init-databases.sql:/docker-entrypoint-initdb.d/10-init-databases.sql:ro,z

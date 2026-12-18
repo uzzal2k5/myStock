@@ -1,0 +1,71 @@
+# PostgreSQL / Citus (postgres_exporter).
+groups:
+  - name: myeye-postgres
+    rules:
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels: {severity: critical, component: postgresql}
+        annotations:
+          summary: "PostgreSQL is down ({{ $labels.instance }})"
+          description: "The exporter cannot connect: every myStock service loses its database."
+      - alert: PostgresExporterDown
+        expr: up{job="postgres"} == 0
+        for: 2m
+        labels: {severity: warning, component: postgresql}
+        annotations:
+          summary: "PostgreSQL metrics are unavailable"
+          description: "postgres-exporter is not answering scrapes."
+      - alert: PostgresTooManyConnections
+        expr: |
+          100 * sum by (instance) (pg_stat_activity_count) / max by (instance) (pg_settings_max_connections)
+            > on() group_left() myeye:threshold{key="pg_connections_percent"}
+        for: 5m
+        labels: {severity: warning, component: postgresql}
+        annotations:
+          summary: "PostgreSQL uses {{ $value | printf \"%.0f\" }}% of max_connections"
+          description: "New connections will be refused at 100%; check pool sizes and idle-in-transaction sessions."
+      - alert: PostgresReplicationLag
+        expr: pg_replication_lag_seconds > on() group_left() myeye:threshold{key="pg_replication_lag_seconds"}
+        for: 5m
+        labels: {severity: warning, component: postgresql}
+        annotations:
+          summary: "Replica {{ $labels.instance }} lags {{ $value | printf \"%.0f\" }}s behind"
+          description: "Reads from this replica are stale; failover would lose recent writes."
+      - alert: PostgresLongRunningTransaction
+        expr: |
+          # The exporter reports 0 when no transaction is open: ignore it.
+          time() - (pg_long_running_transactions_oldest_timestamp_seconds > 0)
+            > on() group_left() myeye:threshold{key="pg_long_query_seconds"}
+        for: 2m
+        labels: {severity: warning, component: postgresql}
+        annotations:
+          summary: "A PostgreSQL transaction has been open for {{ $value | humanizeDuration }}"
+          description: "Long transactions block vacuum and hold locks."
+      - alert: PostgresDeadlocks
+        expr: |
+          sum by (instance, datname) (increase(pg_stat_database_deadlocks{datname!~"template.*|postgres"}[10m]))
+            >= on() group_left() myeye:threshold{key="pg_deadlocks"}
+        labels: {severity: warning, component: postgresql}
+        annotations:
+          summary: "{{ $value | printf \"%.0f\" }} deadlocks in {{ $labels.datname }} in 10 minutes"
+          description: "Concurrent transactions lock rows in different orders."
+      - alert: PostgresLowCacheHitRatio
+        expr: |
+          100 * sum by (instance, datname) (rate(pg_stat_database_blks_hit{datname!~"template.*"}[30m]))
+            / (sum by (instance, datname) (rate(pg_stat_database_blks_hit{datname!~"template.*"}[30m]))
+               + sum by (instance, datname) (rate(pg_stat_database_blks_read{datname!~"template.*"}[30m])) > 0) < 90
+        for: 30m
+        labels: {severity: warning, component: postgresql}
+        annotations:
+          summary: "Cache hit ratio of {{ $labels.datname }} is {{ $value | printf \"%.0f\" }}%"
+          description: "Queries read from disk; consider more shared_buffers or indexes."
+      - alert: PostgresHighRollbackRate
+        expr: |
+          sum by (datname) (rate(pg_stat_database_xact_rollback{datname=~".+_db"}[10m]))
+            / (sum by (datname) (rate(pg_stat_database_xact_commit{datname=~".+_db"}[10m])) > 0.1) > 0.1
+        for: 15m
+        labels: {severity: warning, component: postgresql}
+        annotations:
+          summary: "More than 10% of transactions roll back in {{ $labels.datname }}"
+          description: "Application errors or serialization failures."

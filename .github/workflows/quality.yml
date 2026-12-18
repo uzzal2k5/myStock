@@ -30,7 +30,7 @@ jobs:
         run: |
           make install-packages PYTHON=python
           for s in identity-service inventory-service vault-service procurement-service \
-                   operations-service communication-service system-search-gateway; do
+                   operations-service communication-service system-search-gateway myeye-service; do
             python -m pip install -e "services/$s"
           done
           python -m pip install pyyaml

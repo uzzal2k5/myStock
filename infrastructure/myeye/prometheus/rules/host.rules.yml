@@ -1,0 +1,70 @@
+# Hosts / nodes (node-exporter). Thresholds come from myEye (myeye:threshold{key=...}).
+groups:
+  - name: myeye-host
+    rules:
+      - alert: HostExporterDown
+        expr: up{job="node"} == 0
+        for: 2m
+        labels: {severity: critical, component: host}
+        annotations:
+          summary: "Host metrics unavailable on {{ $labels.instance }}"
+          description: "node-exporter on {{ $labels.instance }} has not been scraped for 2 minutes: the host may be down."
+      - alert: HostHighCpu
+        expr: |
+          100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])))
+            > on() group_left() myeye:threshold{key="host_cpu_percent"}
+        for: 10m
+        labels: {severity: warning, component: host}
+        annotations:
+          summary: "High CPU on {{ $labels.instance }} ({{ $value | printf \"%.0f\" }}%)"
+          description: "CPU has been above the host_cpu_percent threshold for 10 minutes."
+      - alert: HostHighMemory
+        expr: |
+          100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)
+            > on() group_left() myeye:threshold{key="host_memory_percent"}
+        for: 10m
+        labels: {severity: warning, component: host}
+        annotations:
+          summary: "High memory use on {{ $labels.instance }} ({{ $value | printf \"%.0f\" }}%)"
+          description: "Available memory is low; containers may be OOM-killed."
+      - alert: HostOutOfMemoryKills
+        expr: increase(node_vmstat_oom_kill[10m]) > 0
+        labels: {severity: critical, component: host}
+        annotations:
+          summary: "The kernel OOM-killed processes on {{ $labels.instance }}"
+          description: "{{ $value | printf \"%.0f\" }} OOM kills in 10 minutes."
+      - alert: HostDiskFull
+        expr: |
+          100 * (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|nsfs"}
+                   / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|nsfs"})
+            > on() group_left() myeye:threshold{key="host_disk_percent"}
+        for: 5m
+        labels: {severity: warning, component: host}
+        annotations:
+          summary: "Disk {{ $labels.mountpoint }} on {{ $labels.instance }} is {{ $value | printf \"%.0f\" }}% full"
+          description: "Free space before databases, logs or images fail to write."
+      - alert: HostDiskWillFillIn24h
+        expr: |
+          predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|nsfs"}[6h], 24 * 3600) < 0
+            and node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|nsfs"}
+                / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|nsfs"} < 0.4
+        for: 30m
+        labels: {severity: warning, component: host}
+        annotations:
+          summary: "Disk {{ $labels.mountpoint }} on {{ $labels.instance }} will fill within 24 hours"
+          description: "Linear prediction over the last 6 hours."
+      - alert: HostNetworkErrors
+        expr: |
+          rate(node_network_receive_errs_total{device!~"lo|veth.*"}[5m]) + rate(node_network_transmit_errs_total{device!~"lo|veth.*"}[5m]) > 1
+        for: 10m
+        labels: {severity: warning, component: host}
+        annotations:
+          summary: "Network errors on {{ $labels.instance }} {{ $labels.device }}"
+          description: "More than 1 receive/transmit error per second for 10 minutes."
+      - alert: HostClockSkew
+        expr: abs(node_timex_offset_seconds) > 0.5
+        for: 10m
+        labels: {severity: warning, component: host}
+        annotations:
+          summary: "Clock skew on {{ $labels.instance }}"
+          description: "NTP offset above 500 ms: tokens, TLS and log correlation can break."

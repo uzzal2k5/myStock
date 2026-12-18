@@ -1,0 +1,65 @@
+# Redis (redis_exporter).
+groups:
+  - name: myeye-redis
+    rules:
+      - alert: RedisDown
+        expr: redis_up == 0
+        for: 1m
+        labels: {severity: critical, component: redis}
+        annotations:
+          summary: "Redis is down ({{ $labels.instance }})"
+          description: "Sessions revocation checks fail closed: every API request is refused while Redis is down."
+      - alert: RedisMemoryHigh
+        # Share of maxmemory, or of the host's memory when no maxmemory is set.
+        expr: |
+          100 * redis_memory_used_bytes
+            / on (instance) ((redis_memory_max_bytes > 0) or redis_total_system_memory_bytes)
+            > on() group_left() myeye:threshold{key="redis_memory_percent"}
+        for: 5m
+        labels: {severity: warning, component: redis}
+        annotations:
+          summary: "Redis uses {{ $value | printf \"%.0f\" }}% of its memory"
+          description: "Keys will be evicted (or writes refused) at the limit."
+      - alert: RedisLowHitRatio
+        expr: |
+          100 * rate(redis_keyspace_hits_total[10m])
+            / (rate(redis_keyspace_hits_total[10m]) + rate(redis_keyspace_misses_total[10m]))
+            < on() group_left() myeye:threshold{key="redis_hit_ratio_percent"}
+          and on (instance) (rate(redis_keyspace_hits_total[10m]) + rate(redis_keyspace_misses_total[10m])) > 1
+        for: 15m
+        labels: {severity: warning, component: redis}
+        annotations:
+          summary: "Redis cache hit ratio is {{ $value | printf \"%.0f\" }}%"
+          description: "Most lookups miss the cache."
+      - alert: RedisEvictions
+        expr: increase(redis_evicted_keys_total[5m]) > on() group_left() myeye:threshold{key="redis_evictions"}
+        labels: {severity: warning, component: redis}
+        annotations:
+          summary: "Redis evicted {{ $value | printf \"%.0f\" }} keys in 5 minutes"
+          description: "Evicting permission-version keys signs users out (fail closed)."
+      - alert: RedisRejectedConnections
+        expr: increase(redis_rejected_connections_total[5m]) > 0
+        labels: {severity: critical, component: redis}
+        annotations:
+          summary: "Redis refused {{ $value | printf \"%.0f\" }} connections"
+          description: "maxclients reached."
+      - alert: RedisTooManyClients
+        expr: 100 * redis_connected_clients / redis_config_maxclients > 90
+        for: 5m
+        labels: {severity: warning, component: redis}
+        annotations:
+          summary: "Redis has {{ $value | printf \"%.0f\" }}% of maxclients connected"
+          description: "Check for connection leaks."
+      - alert: RedisReplicationBroken
+        expr: redis_master_link_up == 0 or delta(redis_connected_slaves[5m]) < 0
+        for: 2m
+        labels: {severity: critical, component: redis}
+        annotations:
+          summary: "Redis replication is broken on {{ $labels.instance }}"
+          description: "A replica lost its link to the primary."
+      - alert: RedisPersistenceFailing
+        expr: redis_rdb_last_bgsave_status == 0 or redis_aof_last_write_status == 0
+        labels: {severity: warning, component: redis}
+        annotations:
+          summary: "Redis cannot persist to disk"
+          description: "Data since the last good save would be lost on restart."

@@ -1,11 +1,12 @@
 # Developer entry points. SERVICE is a folder under services/, e.g. SERVICE=inventory-service.
 PYTHON ?= python3
 PY_SERVICES := identity-service inventory-service vault-service procurement-service \
-               operations-service communication-service system-search-gateway
+               operations-service communication-service system-search-gateway myeye-service
 PACKAGES := common-errors logger telemetry event-bus tenant-auth tenant-db dynamic-config
 
 .PHONY: help setup up down logs install install-packages test test-all test-packages test-frontend \
-        migrate contracts check-hardcoding local-account
+        migrate contracts check-hardcoding local-account myeye-setup myeye-up myeye-down myeye-logs \
+        myeye-db-role myeye-admin myeye-check myeye-dashboards
 
 help:
 	@echo "make setup                       # .env secrets, build, migrate, start, default local login"
@@ -17,6 +18,9 @@ help:
 	@echo "make migrate SERVICE=<svc>       # apply SQL migrations using the service's DATABASE_URL"
 	@echo "make contracts                   # regenerate contracts/openapi"
 	@echo "make check-hardcoding            # zero-hardcoding scan"
+	@echo "make myeye-up                    # myStock + myEye monitoring (console :8008, Grafana :3001)"
+	@echo "make myeye-admin                 # print the myEye admin sign-in"
+	@echo "make myeye-check                 # validate Prometheus, Alertmanager, Loki, Alloy, dashboards"
 
 setup:
 	./scripts/setup-local.sh
@@ -64,3 +68,38 @@ contracts:
 
 check-hardcoding:
 	$(PYTHON) scripts/check-hardcoding.py
+
+# ---- myEye monitoring stack ----
+MYEYE_COMPOSE := $(COMPOSE) -f docker-compose.yml -f docker-compose.myeye.yml
+# Compose profile = engine: "podman" starts podman-exporter, "docker" starts cAdvisor.
+MYEYE_PROFILE := $(or $(CONTAINER_ENGINE),$(if $(shell command -v podman),podman,docker))
+
+myeye-setup:
+	./scripts/myeye-env.sh
+
+myeye-up: myeye-setup
+	$(MYEYE_COMPOSE) --profile $(MYEYE_PROFILE) up -d --build
+	@$(MAKE) --no-print-directory myeye-admin
+
+myeye-down:
+	$(MYEYE_COMPOSE) --profile $(MYEYE_PROFILE) down
+
+myeye-logs:
+	$(MYEYE_COMPOSE) logs -f --tail=100 myeye-service prometheus alertmanager loki alloy grafana
+
+# Database volumes created before myEye existed: create its read-only monitoring role once.
+myeye-db-role: myeye-setup
+	./scripts/myeye-db-role.sh
+
+myeye-admin:
+	@grep -E '^MYEYE_ADMIN_(USERNAME|PASSWORD)=|^GRAFANA_ADMIN_PASSWORD=' .env
+	@echo "myEye console: http://localhost:8008   Grafana: http://localhost:3001 (user admin)"
+
+myeye-dashboards:
+	$(PYTHON) scripts/myeye-dashboards.py
+	$(PYTHON) scripts/myeye-render-k8s.py
+
+myeye-check:
+	$(PYTHON) scripts/myeye-dashboards.py --check
+	$(PYTHON) scripts/myeye-render-k8s.py --check
+	./scripts/myeye-check.sh

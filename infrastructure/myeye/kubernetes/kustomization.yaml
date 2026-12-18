@@ -1,0 +1,32 @@
+# myEye on Kubernetes. Order of installation (see infrastructure/myeye/README.md):
+#   1. Operators: CloudNativePG, then the Helm charts in helm/ (kube-prometheus-stack, Loki, Alloy)
+#   2. Secrets from secret.example.yaml, created out of band in namespace myeye
+#   3. kubectl apply -k infrastructure/myeye/kubernetes
+# generated/ is rendered by scripts/myeye-render-k8s.py from the same rules, dashboards and
+# registry the Podman stack uses: do not edit it by hand.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - myeye-db.yaml
+  - myeye-service.yaml
+  - exporters.yaml
+  - servicemonitors.yaml
+  - network-policies.yaml
+  - generated/config-maps.yaml
+  - generated/prometheus-rules.yaml
+  - generated/grafana-dashboards.yaml
+# Objects without a namespace go to myeye; the Role and RoleBinding keep namespace mystock.
+transformers:
+  - |-
+    apiVersion: builtin
+    kind: NamespaceTransformer
+    metadata:
+      name: myeye-namespace
+      namespace: myeye
+    unsetOnly: true
+# Point at your registry, as for the myStock services:
+images:
+  - name: myeye-service
+    newTag: latest

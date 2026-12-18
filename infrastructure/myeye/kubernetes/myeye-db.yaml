@@ -1,0 +1,36 @@
+# myEye's own database, highly available with CloudNativePG (operator installed separately:
+# https://cloudnative-pg.io). Three instances, synchronous replica, automatic failover. The operator
+# creates the secret myeye-db-app whose "uri" key can be used as MYEYE_DATABASE_URL.
+# Using a managed PostgreSQL instead? Delete this file from kustomization.yaml.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: myeye-db
+spec:
+  instances: 3
+  minSyncReplicas: 1
+  maxSyncReplicas: 1
+  storage: {size: 20Gi}
+  bootstrap:
+    initdb: {database: myeye, owner: myeye}
+  # Grafana's shared database (two Grafana replicas). The password comes from the basic-auth
+  # Secret myeye-grafana-db-credentials (keys username=grafana, password).
+  managed:
+    roles:
+      - name: grafana
+        ensure: present
+        login: true
+        passwordSecret: {name: myeye-grafana-db-credentials}
+  monitoring:
+    enablePodMonitor: true
+  affinity:
+    topologyKey: kubernetes.io/hostname
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: myeye-db-grafana
+spec:
+  name: grafana
+  owner: grafana
+  cluster: {name: myeye-db}
