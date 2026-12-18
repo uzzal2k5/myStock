@@ -23,7 +23,9 @@
   <link rel="apple-touch-icon" sizes="180x180" href="<%= asset('img/apple-touch-icon.png') %>">
   <link rel="manifest" href="<%= asset('site.webmanifest') %>">
   <link rel="stylesheet" href="<%= asset('css/app.css') %>">
+  <link rel="stylesheet" href="<%= asset('css/datetime-picker.css') %>">
   <script src="<%= asset('js/app.js') %>" defer></script>
+  <script src="<%= asset('js/datetime-picker.js') %>" defer></script>
   <% if (auth) { %><script src="<%= asset('js/chrome.js') %>" defer></script>
   <script src="<%= asset('js/nav.js') %>" defer></script><% } %>
   <% for (const s of pageScripts) { %><script src="<%= s %>" defer data-page-script></script>

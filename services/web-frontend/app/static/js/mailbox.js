@@ -25,7 +25,7 @@ window.myStock.page(function (scope) {
       toastTimer = setTimeout(() => { toastNode.hidden = true; }, 2600);
     };
     const showError = (node, text) => { node.textContent = text || ''; node.hidden = !text; };
-    const when = (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    const when = (iso) => (window.myStockDates ? window.myStockDates.formatIso(iso) : new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }));
     const words = (v) => String(v || '').replace(/_/g, ' ');
 
     async function load() {

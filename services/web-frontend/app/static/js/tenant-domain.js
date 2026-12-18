@@ -17,7 +17,7 @@ window.myStock.page(function (scope) {
     return [d, null];
   }
 
-  const fmt = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+  const fmt = (iso) => (iso ? (window.myStockDates ? window.myStockDates.formatIso(iso) : new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })) : '—');
   const STATUS = { none: ['Not set', 'muted'], pending: ['Pending verification', 'warn'], verified: ['Verified', 'ok'] };
 
   (() => {

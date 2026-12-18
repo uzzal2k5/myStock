@@ -280,8 +280,9 @@ window.myStock.page(function (scope) {
       node.classList.toggle('is-empty', !value);
     }
     for (const btn of view.querySelectorAll('[data-copy-f]')) btn.hidden = !item[btn.dataset.copyF];
-    const created = new Date(item.created_at).toLocaleString();
-    const updated = new Date(item.updated_at).toLocaleString();
+    const stamp = (iso) => (window.myStockDates ? window.myStockDates.formatIso(iso) : new Date(iso).toLocaleString());
+    const created = stamp(item.created_at);
+    const updated = stamp(item.updated_at);
     $('vd-meta').textContent = `Created ${created} · Updated ${updated}`;
   }
 

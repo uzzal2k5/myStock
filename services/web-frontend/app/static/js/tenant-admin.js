@@ -19,6 +19,8 @@ window.myStock.page(function (scope) {
   }
 
   const saved = () => `Saved ${new Date().toLocaleTimeString()}`;
+  // A timestamp in the app's shared date format (static/js/datetime-picker.js).
+  const stamp = (iso) => (window.myStockDates ? window.myStockDates.formatIso(iso) : new Date(iso).toLocaleString());
 
   function setBusy(form, busy) {
     form.setAttribute('aria-busy', String(busy));
@@ -499,6 +501,8 @@ window.myStock.page(function (scope) {
     const body = card.querySelector('tbody');
     const q = card.querySelector('[data-audit-q]');
     const source = card.querySelector('[data-audit-source]');
+    const from = card.querySelector('[data-audit-from]');
+    const to = card.querySelector('[data-audit-to]');
     const count = card.querySelector('[data-audit-count]');
     const pager = card.querySelector('.list-pager');
     const dialog = document.getElementById('audit-dialog');
@@ -519,7 +523,7 @@ window.myStock.page(function (scope) {
 
     function openEntry(e) {
       const when = new Date(e.created_at);
-      dialog.querySelector('#ad-title').textContent = `${ACTIONS[e.action] || e.action} · ${when.toLocaleString()}`;
+      dialog.querySelector('#ad-title').textContent = `${ACTIONS[e.action] || e.action} · ${stamp(e.created_at)}`;
       dl('who', [['User', e.actor_email || 'system'], ['User ID', e.actor_id]]);
       const record = e.category !== undefined
         ? [['Settings category', CATEGORY_NAMES[e.category] || e.category]]
@@ -559,7 +563,11 @@ window.myStock.page(function (scope) {
     function render() {
       const needle = q ? q.value.trim().toLowerCase() : '';
       const area = source ? source.value : '';
-      shown = entries.filter((e) => (!area || e.area === area) && (!needle || e.text.includes(needle)));
+      // From / To are whole local days, inclusive, compared with each entry's local date.
+      const since = from && from.value;
+      const until = to && to.value;
+      shown = entries.filter((e) => (!area || e.area === area) && (!needle || e.text.includes(needle))
+        && (!since || e.day >= since) && (!until || e.day <= until));
       const pages = Math.max(Math.ceil(shown.length / PAGE_SIZE), 1);
       page = Math.min(page, pages);
       body.replaceChildren();
@@ -569,7 +577,7 @@ window.myStock.page(function (scope) {
         more.addEventListener('click', () => openEntry(e));
         const act = el('td', null, { class: 'act' });
         act.append(more);
-        tr.append(el('td', new Date(e.created_at).toLocaleString(), { class: 'nowrap' }), el('td', e.actor_email || 'system'),
+        tr.append(el('td', stamp(e.created_at), { class: 'nowrap' }), el('td', e.actor_email || 'system'),
           el('td', AREAS[e.area] || e.area, { class: 'nowrap muted col-area' }), el('td', ACTIONS[e.action] || e.action),
           el('td', describe(e), { class: 'wrap' }), el('td', e.source_ip || (e.details || {}).ip || '—', { class: 'nowrap muted col-ip' }), act);
         body.append(tr);
@@ -590,12 +598,19 @@ window.myStock.page(function (scope) {
         return p.items.map((e) => Object.assign({}, e, { area }));
       }).sort((a, b) => b.created_at.localeCompare(a.created_at));
       for (const e of entries) {
+        const d = new Date(e.created_at);
+        e.day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         e.text = [e.actor_email, ACTIONS[e.action] || e.action, describe(e), e.source_ip].join(' ').toLowerCase();
       }
       render();
     } catch (err) { error(card, err.message); }
     if (q) q.addEventListener('input', () => { page = 1; render(); });
     if (source) source.addEventListener('change', () => { page = 1; render(); });
+    // The two dates bound each other, so the picker greys out days that would give an empty range.
+    if (from && to) {
+      from.addEventListener('change', () => { to.min = from.value; page = 1; render(); });
+      to.addEventListener('change', () => { from.max = to.value; page = 1; render(); });
+    }
   }
 
   // ---- Users & roles: split layout (add panel for Tenant Administrators) + list + details dialog ----
@@ -683,7 +698,7 @@ window.myStock.page(function (scope) {
       const rows = [['Email', u.email], ['Full name', u.full_name], ['Signs in with', PROVIDERS[u.auth_provider]],
         ['Access', ACCESS[u.tenant_role]], ['Role', u.tenant_role === 'tenant_admin' ? 'All permissions' : roleName],
         ['Status', u.is_active ? 'Active' : 'Disabled (cannot sign in)'],
-        ['Added', new Date(u.created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })]];
+        ['Added', stamp(u.created_at)]];
       for (const [label, value] of rows) {
         dl.append(el('dt', label));
         const dd = el('dd');
