@@ -1,0 +1,70 @@
+# myStock application services: request rate, error rate and latency from each service's /metrics
+# (http_requests_total / http_request_duration_seconds, labelled by service), plus myEye health checks.
+groups:
+  - name: myeye-application-recording
+    interval: 30s
+    rules:
+      - record: service:http_requests:rate5m
+        expr: sum by (service) (rate(http_requests_total{route!~"/health.*|/metrics|/healthz"}[5m]))
+      - record: service:http_errors:rate5m
+        expr: sum by (service) (rate(http_requests_total{status=~"5..", route!~"/health.*|/metrics|/healthz"}[5m]))
+      - record: service:http_error_ratio:percent5m
+        expr: 100 * service:http_errors:rate5m / (service:http_requests:rate5m > 0)
+      - record: service:http_latency:p95_5m
+        expr: histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{route!~"/health.*|/metrics|/healthz"}[5m])))
+      - record: service:http_latency:p99_5m
+        expr: histogram_quantile(0.99, sum by (service, le) (rate(http_request_duration_seconds_bucket{route!~"/health.*|/metrics|/healthz"}[5m])))
+      - record: component:availability:ratio1h
+        expr: avg_over_time(myeye_component_up[1h])
+  - name: myeye-application
+    rules:
+      - alert: ServiceMetricsDown
+        expr: label_replace(up{job="mystock-services"} == 0, "component", "$1", "service", "(.+)")
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.service }} is not answering metrics scrapes"
+          description: "The process is down or hung on {{ $labels.instance }}."
+      - alert: ApiHighErrorRate
+        expr: |
+          label_replace(
+            service:http_error_ratio:percent5m > on() group_left() myeye:threshold{key="api_error_rate_percent"}
+              and service:http_requests:rate5m > 0.05,
+            "component", "$1", "service", "(.+)")
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.service }} returns {{ $value | printf \"%.1f\" }}% server errors"
+          description: "5xx share above the api_error_rate_percent threshold for 5 minutes. Check its logs in myEye."
+      - alert: ApiHighLatency
+        expr: |
+          label_replace(
+            service:http_latency:p95_5m > on() group_left() myeye:threshold{key="api_p95_latency_seconds"}
+              and service:http_requests:rate5m > 0.05,
+            "component", "$1", "service", "(.+)")
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} p95 latency is {{ $value | printf \"%.2f\" }}s"
+          description: "95th percentile response time above api_p95_latency_seconds for 10 minutes."
+      - alert: HealthCheckSlow
+        expr: myeye_probe_latency_seconds > on() group_left() myeye:threshold{key="probe_latency_seconds"}
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Health check of {{ $labels.component }} takes {{ $value | printf \"%.2f\" }}s"
+          description: "Slow dependency or overloaded service."
+      - alert: EndpointProbeFailed
+        # Independent black-box check of user-facing endpoints (blackbox exporter).
+        expr: label_replace(probe_success{job="blackbox-http"} == 0, "component", "$1", "component", "(.+)")
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.instance }} is unreachable from the black-box probe"
+          description: "Users cannot reach this endpoint."
+      - alert: TlsCertificateExpiringSoon
+        expr: (probe_ssl_earliest_cert_expiry - time()) / 86400 < 14
+        labels: {severity: warning, component: ingress}
+        annotations:
+          summary: "TLS certificate for {{ $labels.instance }} expires in {{ $value | printf \"%.0f\" }} days"
+          description: "Renew it before browsers refuse the connection."

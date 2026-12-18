@@ -1,0 +1,60 @@
+# myeye namespace: default deny, then only what the stack needs. Helm-installed components
+# (kube-prometheus-stack, Loki, Alloy) live in this namespace too.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-within-namespace
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{podSelector: {}}]
+  egress:
+    - to: [{podSelector: {}}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-console-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app.kubernetes.io/name, operator: In, values: [myeye-service, grafana]}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: ingress-nginx}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-monitoring
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - ports:   # DNS
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    - to:      # myStock services and their metrics
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: mystock}
+    - ports:   # Kubernetes API, kubelets, node-exporter, data stores, SMTP, HTTPS webhooks, object storage
+        - {port: 443}
+        - {port: 6443}
+        - {port: 10250}
+        - {port: 9100}
+        - {port: 5432}
+        - {port: 6379}
+        - {port: 9200}
+        - {port: 465}
+        - {port: 587}

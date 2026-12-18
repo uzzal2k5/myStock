@@ -1,0 +1,51 @@
+# Meta-monitoring: the monitoring stack watches itself.
+groups:
+  - name: myeye-meta
+    rules:
+      - alert: Watchdog
+        expr: vector(1)
+        labels: {severity: none}
+        annotations:
+          summary: "Always firing: proves the alerting pipeline works"
+          description: "Route to an external dead-man's-switch; Alertmanager drops it otherwise."
+      - alert: MyEyeDown
+        expr: absent(up{job="myeye"} == 1)
+        for: 2m
+        labels: {severity: critical, component: myeye}
+        annotations:
+          summary: "myEye is down"
+          description: "No health checks, incidents or notifications until it is back. Alertmanager also sends this one to the fallback receiver."
+      - alert: MyEyeProbesStopped
+        expr: max(myeye_monitor_leader) == 0
+        for: 3m
+        labels: {severity: critical, component: myeye}
+        annotations:
+          summary: "No myEye replica is running health checks"
+          description: "The probe leader lost its database lock."
+      - alert: MonitoringTargetDown
+        expr: up{job!~"mystock-services|myeye|node|postgres|elasticsearch"} == 0
+        for: 5m
+        labels: {severity: warning, component: monitoring}
+        annotations:
+          summary: "Scrape target {{ $labels.job }} / {{ $labels.instance }} is down"
+          description: "Metrics from this exporter are missing."
+      - alert: PrometheusRuleFailures
+        expr: increase(prometheus_rule_evaluation_failures_total[10m]) > 0
+        labels: {severity: warning, component: monitoring}
+        annotations:
+          summary: "Prometheus rule evaluations are failing"
+          description: "Rule group {{ $labels.rule_group }}."
+      - alert: AlertmanagerNotificationsFailing
+        expr: rate(alertmanager_notifications_failed_total[10m]) > 0
+        for: 10m
+        labels: {severity: warning, component: monitoring}
+        annotations:
+          summary: "Alertmanager cannot deliver to {{ $labels.integration }}"
+          description: "Alerts may not reach myEye or the fallback receiver."
+      - alert: LokiIngestionErrors
+        expr: sum(rate(loki_discarded_samples_total[10m])) > 0
+        for: 15m
+        labels: {severity: warning, component: monitoring}
+        annotations:
+          summary: "Loki is discarding log lines"
+          description: "Reason: rate limits or out-of-order entries."

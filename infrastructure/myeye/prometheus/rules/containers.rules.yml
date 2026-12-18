@@ -1,0 +1,62 @@
+# Podman / Docker containers (prometheus-podman-exporter with --collector.enhance-metrics, or cAdvisor).
+# On Kubernetes see kubernetes.rules.yml instead.
+groups:
+  - name: myeye-containers
+    rules:
+      - alert: ContainerNotRunning
+        # podman_container_state: 2 = running; one-shot jobs (migrate) are excluded.
+        expr: |
+          label_replace(
+            podman_container_state{name=~"mystock.*", name!~".*migrate.*"} != 2,
+            "component", "$1", "name", "mystock[-_](.+)[-_][0-9]+")
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Container {{ $labels.name }} is not running"
+          description: "State {{ $value }} (0 created, 3 stopped, 4 paused, 5 exited) for 2 minutes."
+      - alert: ContainerRestarting
+        expr: |
+          label_replace(
+            changes(podman_container_started_seconds{name=~"mystock.*"}[15m])
+              >= on() group_left() myeye:threshold{key="container_restarts"},
+            "component", "$1", "name", "mystock[-_](.+)[-_][0-9]+")
+        labels: {severity: warning}
+        annotations:
+          summary: "Container {{ $labels.name }} restarted {{ $value }} times in 15 minutes"
+          description: "Crash loop or failing health check; see its logs in myEye."
+      - alert: ContainerHighCpu
+        # Percent of one CPU core (compose stacks normally run without CPU limits).
+        expr: |
+          label_replace(
+            100 * rate(podman_container_cpu_seconds_total{name=~"mystock.*"}[5m])
+              > on() group_left() myeye:threshold{key="container_cpu_percent"},
+            "component", "$1", "name", "mystock[-_](.+)[-_][0-9]+")
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Container {{ $labels.name }} uses {{ $value | printf \"%.0f\" }}% of a CPU core"
+          description: "Sustained for 10 minutes."
+      - alert: ContainerHighMemory
+        expr: |
+          label_replace(
+            100 * podman_container_mem_usage_bytes{name=~"mystock.*"}
+              / (podman_container_mem_limit_bytes{name=~"mystock.*"} > 0)
+              > on() group_left() myeye:threshold{key="container_memory_percent"},
+            "component", "$1", "name", "mystock[-_](.+)[-_][0-9]+")
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Container {{ $labels.name }} uses {{ $value | printf \"%.0f\" }}% of its memory limit"
+          description: "It will be OOM-killed when it reaches the limit."
+      - alert: CadvisorContainerHighMemory
+        expr: |
+          label_replace(
+            100 * container_memory_working_set_bytes{name=~"mystock.*"}
+              / (container_spec_memory_limit_bytes{name=~"mystock.*"} > 0)
+              > on() group_left() myeye:threshold{key="container_memory_percent"},
+            "component", "$1", "name", "mystock[-_](.+)[-_][0-9]+")
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Container {{ $labels.name }} uses {{ $value | printf \"%.0f\" }}% of its memory limit"
+          description: "Docker / cAdvisor variant of ContainerHighMemory."

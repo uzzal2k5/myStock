@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=${PYTHON:-python}
 for svc in identity-service inventory-service vault-service procurement-service operations-service \
-           communication-service system-search-gateway; do
+           communication-service system-search-gateway myeye-service; do
   (cd "services/$svc" && "$PY" - "$svc" <<'PYEOF'
 import sys
 import yaml  # pyyaml

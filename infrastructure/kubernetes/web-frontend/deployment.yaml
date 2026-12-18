@@ -23,6 +23,7 @@ spec:
             - secretRef: {name: web-frontend-secrets}
           ports:
             - {name: http, containerPort: 3000}
+            - {name: metrics, containerPort: 9464}
           readinessProbe:
             httpGet: {path: /healthz, port: http}
           livenessProbe:

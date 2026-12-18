@@ -1,0 +1,64 @@
+# GENERATED from services/myeye-service/app/models/thresholds.py - keep in sync (a unit test checks).
+# myEye exports myeye_threshold{key}; these rules expose myeye:threshold{key} with the built-in default
+# as a fallback, so alerts keep working while myEye is unreachable.
+groups:
+  - name: myeye-thresholds
+    interval: 30s
+    rules:
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="host_cpu_percent"}) or vector(85)
+        labels: {key: host_cpu_percent}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="host_memory_percent"}) or vector(90)
+        labels: {key: host_memory_percent}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="host_disk_percent"}) or vector(85)
+        labels: {key: host_disk_percent}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="container_cpu_percent"}) or vector(90)
+        labels: {key: container_cpu_percent}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="container_memory_percent"}) or vector(90)
+        labels: {key: container_memory_percent}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="container_restarts"}) or vector(3)
+        labels: {key: container_restarts}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="api_error_rate_percent"}) or vector(5)
+        labels: {key: api_error_rate_percent}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="api_p95_latency_seconds"}) or vector(1)
+        labels: {key: api_p95_latency_seconds}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="probe_latency_seconds"}) or vector(2)
+        labels: {key: probe_latency_seconds}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="pg_connections_percent"}) or vector(80)
+        labels: {key: pg_connections_percent}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="pg_replication_lag_seconds"}) or vector(30)
+        labels: {key: pg_replication_lag_seconds}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="pg_long_query_seconds"}) or vector(300)
+        labels: {key: pg_long_query_seconds}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="pg_deadlocks"}) or vector(1)
+        labels: {key: pg_deadlocks}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="redis_memory_percent"}) or vector(85)
+        labels: {key: redis_memory_percent}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="redis_hit_ratio_percent"}) or vector(80)
+        labels: {key: redis_hit_ratio_percent}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="redis_evictions"}) or vector(100)
+        labels: {key: redis_evictions}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="es_disk_percent"}) or vector(85)
+        labels: {key: es_disk_percent}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="es_jvm_heap_percent"}) or vector(85)
+        labels: {key: es_jvm_heap_percent}
+      - record: myeye:threshold
+        expr: max(myeye_threshold{key="es_search_latency_ms"}) or vector(500)
+        labels: {key: es_search_latency_ms}

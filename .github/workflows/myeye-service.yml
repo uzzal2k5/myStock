@@ -1,0 +1,17 @@
+name: myeye-service
+
+on:
+  push:
+    branches: [main]
+    paths: ["services/myeye-service/**", "packages/**", ".github/workflows/_python-service.yml", ".github/workflows/myeye-service.yml"]
+  pull_request:
+    paths: ["services/myeye-service/**", "packages/**", ".github/workflows/_python-service.yml", ".github/workflows/myeye-service.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_python-service.yml
+    with:
+      service: myeye-service
