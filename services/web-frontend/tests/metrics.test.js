@@ -25,7 +25,10 @@ test('records request counts and latency per route template', () => {
   assert.match(text, /route="unmatched",status="404"\} 1/);
   assert.match(text, /http_request_duration_seconds_count\{service="web-frontend",method="GET",route="\/inventory\/:id"\} 2/);
   assert.match(text, /le="\+Inf"\} 2/);
-  assert.doesNotMatch(text, /123|456/);
+  // Raw IDs must never become label values (unbounded cardinality). Check only the label sets:
+  // sample values such as latencies or memory sizes may contain any digits.
+  const labelSets = text.split('\n').map((line) => (line.match(/\{[^}]*\}/) || [''])[0]).join('\n');
+  assert.doesNotMatch(labelSets, /123|456/);
 });
 
 test('serves /metrics on its own port', async () => {

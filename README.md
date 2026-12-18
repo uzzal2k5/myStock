@@ -35,7 +35,7 @@ myStock/
 ├── scripts/                     compose (Podman/Docker), setup-local, generate-contracts, check-hardcoding
 ├── .github/workflows/           path-filtered CI per service + quality gates
 ├── docker-compose.yml           compose file used by Podman (default) or Docker
-├── docker-compose.myeye.yml     adds the myEye monitoring stack (make myeye-up)
+├── docker-compose.myeye.yml     myEye monitoring, a separate compose project (make myeye-up)
 └── Makefile
 ```
 
@@ -192,9 +192,14 @@ thresholds, searches logs, and lets operators restart or redeploy a failed compo
 RBAC and an audit trail. It is Prometheus, Alertmanager, Loki, Alloy and Grafana plus the
 myEye console (`services/myeye-service`).
 
+myEye is a separate system: its own compose project, network, database and resource limits.
+myStock keeps running if myEye is stopped, crashes or misbehaves (`make myeye-isolation-test`
+proves it on a running stack).
+
 ```bash
-make myeye-up      # myStock + myEye: console http://localhost:8008, Grafana http://localhost:3001
+make myeye-up      # start myEye (independent of make up): console http://localhost:8008, Grafana http://localhost:3001
 make myeye-admin   # prints the console sign-in
+make myeye-down    # stop myEye only
 ```
 
 Kubernetes manifests, Helm values and how to change rules, thresholds and dashboards:

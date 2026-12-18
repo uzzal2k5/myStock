@@ -40,6 +40,7 @@ if [ "$engine" = "podman" ]; then
   rootless="$(podman info --format '{{.Host.Security.Rootless}}' 2>/dev/null || echo true)"
   set_if_empty MYEYE_HOST_SOCKET "${socket:-/run/podman/podman.sock}"
   set_if_empty MYEYE_CONTAINER_USER "$([ "$rootless" = "true" ] && echo 0 || echo 10001)"
+  set_if_empty MYEYE_SELF_CONTAINER_PREFIX myeye_
   if [ -n "$socket" ] && [ ! -S "$socket" ]; then
     echo "Podman API socket $socket is not running. Start it with:"
     echo "  systemctl --user enable --now podman.socket   (rootless)  or  sudo systemctl enable --now podman.socket"
@@ -50,6 +51,7 @@ else
   # Docker Compose names containers mystock-<service>-1.
   edit_env MYEYE_CONTAINER_PREFIX mystock- mystock_
   edit_env MYEYE_CONTAINER_SUFFIX -1 _1
+  edit_env MYEYE_SELF_CONTAINER_PREFIX myeye- myeye_
   # cAdvisor reads container metadata from containerd; some Docker installs run their own.
   if [ ! -S /run/containerd/containerd.sock ] && [ -S /var/run/docker/containerd/containerd.sock ]; then
     set_if_empty MYEYE_CONTAINERD_SOCKET /var/run/docker/containerd/containerd.sock

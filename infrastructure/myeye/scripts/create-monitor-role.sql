@@ -4,3 +4,6 @@ SELECT format('CREATE ROLE myeye_monitor LOGIN NOSUPERUSER NOBYPASSRLS CONNECTIO
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'myeye_monitor') \gexec
 SELECT format('ALTER ROLE myeye_monitor PASSWORD %L', :'pw') \gexec
 GRANT pg_monitor TO myeye_monitor;
+ALTER ROLE myeye_monitor CONNECTION LIMIT 5;
+ALTER ROLE myeye_monitor SET statement_timeout = '5s';
+ALTER ROLE myeye_monitor SET idle_in_transaction_session_timeout = '10s';

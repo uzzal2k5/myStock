@@ -3,9 +3,9 @@ name: myeye-config
 on:
   push:
     branches: [main]
-    paths: ["infrastructure/myeye/**", "scripts/myeye-*", "docker-compose.myeye.yml", ".github/workflows/myeye-config.yml"]
+    paths: ["infrastructure/myeye/**", "scripts/myeye-*", "docker-compose.myeye.yml", "docker-compose.yml", "infrastructure/kubernetes/**", ".github/workflows/myeye-config.yml"]
   pull_request:
-    paths: ["infrastructure/myeye/**", "scripts/myeye-*", "docker-compose.myeye.yml", ".github/workflows/myeye-config.yml"]
+    paths: ["infrastructure/myeye/**", "scripts/myeye-*", "docker-compose.myeye.yml", "docker-compose.yml", "infrastructure/kubernetes/**", ".github/workflows/myeye-config.yml"]
 
 permissions:
   contents: read
@@ -31,10 +31,12 @@ jobs:
         run: CONTAINER_ENGINE=docker ./scripts/myeye-check.sh
       - name: Compose file
         run: |
+          # Two independent projects: each file must be valid on its own.
+          docker compose --env-file .env.example -f docker-compose.yml config --quiet
           for profile in docker podman; do
-            docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.myeye.yml \
-              --profile "$profile" config --quiet
+            docker compose --env-file .env.example -f docker-compose.myeye.yml --profile "$profile" config --quiet
           done
+          python scripts/myeye-isolation-check.py
       - name: Kubernetes manifests
         run: |
           curl -sSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" | tar xz

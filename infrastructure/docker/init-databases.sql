@@ -54,3 +54,7 @@ CREATE EXTENSION IF NOT EXISTS citus;
 SELECT format('CREATE ROLE myeye_monitor LOGIN NOSUPERUSER NOBYPASSRLS CONNECTION LIMIT 5 PASSWORD %L', :'myeye_monitor_pw')
 WHERE :'myeye_monitor_pw' <> '' AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'myeye_monitor') \gexec
 SELECT 'GRANT pg_monitor TO myeye_monitor' WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'myeye_monitor') \gexec
+-- Bounded footprint on myStock's database: at most 5 connections (above), no query longer than 5s,
+-- no idle transaction held open.
+SELECT 'ALTER ROLE myeye_monitor SET statement_timeout = ''5s''' WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'myeye_monitor') \gexec
+SELECT 'ALTER ROLE myeye_monitor SET idle_in_transaction_session_timeout = ''10s''' WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'myeye_monitor') \gexec

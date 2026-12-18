@@ -8,6 +8,10 @@ metadata:
   name: myeye-db
 spec:
   instances: 3
+  priorityClassName: myeye-monitoring
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 1Gi}
   minSyncReplicas: 1
   maxSyncReplicas: 1
   storage: {size: 20Gi}

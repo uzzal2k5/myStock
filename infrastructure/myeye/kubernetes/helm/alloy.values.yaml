@@ -4,7 +4,11 @@
 #   helm upgrade --install alloy grafana/alloy -n myeye -f infrastructure/myeye/kubernetes/helm/alloy.values.yaml
 controller:
   type: daemonset
+  priorityClassName: myeye-monitoring
 alloy:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 512Mi}
   mounts:
     varlog: true          # reads /var/log/pods from the node
   securityContext:

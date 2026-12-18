@@ -4,7 +4,7 @@ metadata:
   name: web-frontend-config
 data:
   PORT: "3000"
-  # Prometheus metrics on an internal port the ingress never routes to (myEye scrapes it).
+  # Prometheus metrics on an internal port the ingress never routes to (any scraper may use it).
   METRICS_PORT: "9464"
   NODE_ENV: "production"
   COOKIE_SECURE: "true"
