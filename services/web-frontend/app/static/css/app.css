@@ -386,6 +386,7 @@ button.danger:hover { background: rgba(248, 113, 113, 0.22); box-shadow: 0 0 18p
 .vd-confirm p { margin: 0 0 8px; }
 .vd-confirm button { margin-right: 10px; padding: 6px 12px; }
 .vd-confirm button.link { padding: 0; }
+.vd-confirm.warn { border-color: rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.08); }
 #vault-reason p.small { margin: -6px 0 12px; }
 .toast { position: fixed; right: 24px; bottom: 24px; z-index: 50; padding: 10px 16px; border-radius: 10px; font-size: 13px;
   color: var(--fg); background: var(--tip); border: 1px solid rgba(34, 211, 238, 0.45); box-shadow: var(--shadow); }

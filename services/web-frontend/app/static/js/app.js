@@ -202,8 +202,14 @@
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
     if (typeof v === 'object') return JSON.stringify(v);
     const str = String(v);
-    if (DATE_RE.test(str)) return new Date(`${str}T00:00:00`).toLocaleDateString(undefined, { dateStyle: 'medium' });
-    if (DATETIME_RE.test(str)) return new Date(str).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    // Same format as the date-time picker fields (static/js/datetime-picker.js), so lists, details and forms match.
+    const dates = window.myStockDates;
+    if (DATE_RE.test(str)) return dates ? dates.format('date', str) : new Date(`${str}T00:00:00`).toLocaleDateString(undefined, { dateStyle: 'medium' });
+    if (DATETIME_RE.test(str)) {
+      const d = new Date(str);
+      return dates ? dates.format('datetime', { y: d.getFullYear(), m: d.getMonth(), d: d.getDate(), h: d.getHours(), mi: d.getMinutes() })
+        : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    }
     return str;
   }
 
@@ -472,6 +478,8 @@
       const editForm = document.getElementById('rd-edit-form');
       if (editForm) editForm.hidden = true;
       document.getElementById('rd-confirm').hidden = true;
+      const discard = document.getElementById('rd-discard');
+      if (discard) discard.hidden = true;
       showError('rd-error');
       if (root.dataset.history === 'true') loadHistory(item);
     }
@@ -520,6 +528,46 @@
     if (dialog) {
       const editForm = document.getElementById('rd-edit-form');
       const editBtn = document.getElementById('rd-edit');
+      const discard = document.getElementById('rd-discard');
+
+      // ---- closing: Close buttons, the header X and Escape; unsaved edits ask first ----
+      let snapshot = null; // the edit form's values when it was filled
+      const formState = () => [...editForm.elements]
+        .filter((e) => e.matches('input, select, textarea') && e.type !== 'submit')
+        .map((e) => (e.type === 'checkbox' ? String(e.checked) : e.value)).join('\u0001');
+      const dirty = () => Boolean(editForm && !editForm.hidden && snapshot !== null && formState() !== snapshot);
+      let afterDiscard = null;
+      function leave(then) {
+        if (!dirty()) { then(); return; }
+        afterDiscard = then;
+        discard.hidden = false;
+        document.getElementById('rd-discard-no').focus();
+      }
+      const closeDialog = () => { snapshot = null; dialog.close(); };
+      for (const b of dialog.querySelectorAll('[data-rd-close]')) {
+        b.addEventListener('click', (event) => { event.preventDefault(); leave(closeDialog); });
+      }
+      dialog.addEventListener('cancel', (event) => {
+        if (!dirty()) return;
+        event.preventDefault();
+        leave(closeDialog);
+      });
+      dialog.addEventListener('close', () => { snapshot = null; if (discard) discard.hidden = true; });
+      if (discard) {
+        document.getElementById('rd-discard-yes').addEventListener('click', () => {
+          discard.hidden = true;
+          snapshot = null;
+          const then = afterDiscard;
+          afterDiscard = null;
+          if (then) then();
+        });
+        document.getElementById('rd-discard-no').addEventListener('click', () => {
+          discard.hidden = true;
+          afterDiscard = null;
+          const first = editForm.querySelector('input:not([disabled]):not([hidden]), select:not([disabled]), textarea');
+          if (first) first.focus();
+        });
+      }
       if (editBtn && editForm) {
         editBtn.addEventListener('click', async () => {
           for (const f of fields) {
@@ -533,10 +581,11 @@
           }
           document.getElementById('rd-view').hidden = true;
           editForm.hidden = false;
+          snapshot = formState();
           const first = editForm.querySelector('input:not([disabled]), select:not([disabled]), textarea');
           if (first) first.focus();
         });
-        document.getElementById('rd-edit-cancel').addEventListener('click', () => view(current));
+        document.getElementById('rd-edit-cancel').addEventListener('click', () => leave(() => { snapshot = null; view(current); }));
         editForm.addEventListener('submit', async (event) => {
           event.preventDefault();
           showError('rd-error');
@@ -551,8 +600,9 @@
               if (value === formValue(f, current[f.name])) continue;
               payload[f.name] = typeof value === 'boolean' ? value : (value === '' ? null : typed(f.type, value));
             }
-            if (!Object.keys(payload).length) { view(current); return; }
+            if (!Object.keys(payload).length) { snapshot = null; view(current); return; }
             const saved = await api(`${api0}/${encodeURIComponent(current[idField])}`, { method: 'PATCH', json: payload });
+            snapshot = null;
             view(saved);
             toast('Changes saved');
             load();

@@ -596,6 +596,28 @@ test('task details keep a status history and take a comment on update', async ()
   assert.match(meetings, /data-history="false"/);
 });
 
+test('task details have a Close button beside Update and ask before dropping unsaved edits', async () => {
+  const agent = new Agent();
+  await agent.login('correct-horse', 'tasks@acme.com');
+  const html = await (await agent.req('/modules/tasks')).text();
+  assert.match(html, /id="rd-edit">Update<\/button>\s*<button type="button" id="rd-close" data-rd-close>Close<\/button>/);
+  assert.match(html, /<button type="submit" class="primary">Save changes<\/button>\s*<button type="button" id="rd-edit-close" data-rd-close>Close<\/button>/);
+  assert.match(html, /id="rd-discard"[^>]*hidden/);
+  assert.match(html, /aria-label="Close" title="Close" data-rd-close/);
+  // date fields keep their native type and name in the markup; the shared picker enhances them in the browser
+  assert.match(html, /name="due_date" type="datetime-local" data-type="datetime-local"/);
+  assert.match(html, /js\/datetime-picker\.js/);
+  assert.match(html, /css\/datetime-picker\.css/);
+});
+
+test('the audit log can be filtered by a date range', async () => {
+  const agent = new Agent();
+  await agent.login('correct-horse', 'admin@acme.com');
+  const html = await (await agent.req('/settings/audit')).text();
+  assert.match(html, /<input type="date" id="audit-from" data-audit-from/);
+  assert.match(html, /<input type="date" id="audit-to" data-audit-to/);
+});
+
 test('the proxy sends one client IP (from the trusted hop), never the browser-supplied chain', async () => {
   const agent = new Agent();
   await agent.login();
