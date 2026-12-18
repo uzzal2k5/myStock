@@ -10,6 +10,7 @@ fullnameOverride: monitoring
 prometheus:
   prometheusSpec:
     replicas: 2                     # two identical scrapers; Alertmanager deduplicates their alerts
+    priorityClassName: myeye-monitoring   # isolation.yaml: below myStock, never preempts
     replicaExternalLabelName: prometheus_replica
     externalLabels: {cluster: mystock}
     scrapeInterval: 15s
@@ -39,6 +40,7 @@ prometheus:
 alertmanager:
   alertmanagerSpec:
     replicas: 3                     # gossip cluster: notifications survive a node loss
+    priorityClassName: myeye-monitoring
     podAntiAffinity: hard
     secrets: [myeye-alertmanager-webhook]   # mounted at /etc/alertmanager/secrets/<name>/
     storage:
@@ -85,6 +87,7 @@ alertmanager:
 
 grafana:
   replicas: 2
+  priorityClassName: myeye-monitoring
   admin:
     existingSecret: myeye-grafana-admin
     userKey: admin-user
@@ -127,7 +130,15 @@ grafana:
 
 kube-state-metrics:
   replicas: 2
+  priorityClassName: myeye-monitoring
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}
 prometheus-node-exporter:
+  priorityClassName: myeye-monitoring
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {cpu: 250m, memory: 128Mi}
   hostRootFsMount: {enabled: true, mountPropagation: HostToContainer}
 
 # myEye's own rules cover these; keep the chart's defaults for Kubernetes internals.
@@ -135,3 +146,9 @@ defaultRules:
   create: true
   rules:
     node: false                     # replaced by myeye-host (with configurable thresholds)
+
+prometheusOperator:
+  priorityClassName: myeye-monitoring
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}

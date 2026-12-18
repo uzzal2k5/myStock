@@ -204,20 +204,20 @@ def containers() -> Board:
               ["containers", "kubernetes"],
               [var_query("namespace", "Namespace", 'label_values(kube_pod_info, namespace)')])
     b.row("Podman / Docker containers")
-    b.add(ts("CPU (cores)", 'sum by (name) (rate(podman_container_cpu_seconds_total{name=~"mystock.*"}[5m])) '
-                            'or sum by (name) (rate(container_cpu_usage_seconds_total{name=~"mystock.*"}[5m]))',
+    b.add(ts("CPU (cores)", 'sum by (name) (rate(podman_container_cpu_seconds_total{name=~"(mystock|myeye).*"}[5m])) '
+                            'or sum by (name) (rate(container_cpu_usage_seconds_total{name=~"(mystock|myeye).*"}[5m]))',
              legend="{{name}}"), 12, 9)
-    b.add(ts("Memory", 'sum by (name) (podman_container_mem_usage_bytes{name=~"mystock.*"}) '
-                       'or sum by (name) (container_memory_working_set_bytes{name=~"mystock.*"})',
+    b.add(ts("Memory", 'sum by (name) (podman_container_mem_usage_bytes{name=~"(mystock|myeye).*"}) '
+                       'or sum by (name) (container_memory_working_set_bytes{name=~"(mystock|myeye).*"})',
              "bytes", legend="{{name}}"), 12, 9)
-    b.add(ts("Network in", 'sum by (name) (rate(podman_container_net_input_total{name=~"mystock.*"}[5m])) '
-                           'or sum by (name) (rate(container_network_receive_bytes_total{name=~"mystock.*"}[5m]))',
+    b.add(ts("Network in", 'sum by (name) (rate(podman_container_net_input_total{name=~"(mystock|myeye).*"}[5m])) '
+                           'or sum by (name) (rate(container_network_receive_bytes_total{name=~"(mystock|myeye).*"}[5m]))',
              "Bps", legend="{{name}}"), 12, 8)
-    b.add(ts("Network out", 'sum by (name) (rate(podman_container_net_output_total{name=~"mystock.*"}[5m])) '
-                            'or sum by (name) (rate(container_network_transmit_bytes_total{name=~"mystock.*"}[5m]))',
+    b.add(ts("Network out", 'sum by (name) (rate(podman_container_net_output_total{name=~"(mystock|myeye).*"}[5m])) '
+                            'or sum by (name) (rate(container_network_transmit_bytes_total{name=~"(mystock|myeye).*"}[5m]))',
              "Bps", legend="{{name}}"), 12, 8)
-    b.add(table("Container state", [('podman_container_state{name=~"mystock.*"}', "state"),
-                                     ('changes(podman_container_started_seconds{name=~"mystock.*"}[24h])',
+    b.add(table("Container state", [('podman_container_state{name=~"(mystock|myeye).*"}', "state"),
+                                     ('changes(podman_container_started_seconds{name=~"(mystock|myeye).*"}[24h])',
                                       "starts 24h")]), 24, 8)
     b.row("Kubernetes")
     ns = 'namespace=~"$namespace"'

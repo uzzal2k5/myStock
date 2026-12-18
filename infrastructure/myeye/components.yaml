@@ -2,6 +2,7 @@
 # Every component is health-checked every MYEYE_PROBE_INTERVAL_SECONDS; ${VARS} come from the environment
 # (credentials never live in this file). Container names: podman-compose uses mystock_<service>_1,
 # Docker Compose mystock-<service>-1 (set MYEYE_CONTAINER_PREFIX / MYEYE_CONTAINER_SUFFIX accordingly).
+# myEye runs as its own compose project "myeye": its containers use MYEYE_SELF_CONTAINER_PREFIX.
 # Only "restart" is possible on a compose stack; redeploy / scale need Kubernetes.
 resource_queries:
   match_label: name
@@ -266,7 +267,8 @@ components:
     type: http
     url: 'http://prometheus:9090/-/ready'
   runtime:
-    container: '${MYEYE_CONTAINER_PREFIX}prometheus${MYEYE_CONTAINER_SUFFIX}'
+    container: '${MYEYE_SELF_CONTAINER_PREFIX}prometheus${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: myeye[-_]prometheus[-_][0-9]+
   actions:
   - restart
 - name: alertmanager
@@ -280,7 +282,8 @@ components:
     type: http
     url: 'http://alertmanager:9093/-/ready'
   runtime:
-    container: '${MYEYE_CONTAINER_PREFIX}alertmanager${MYEYE_CONTAINER_SUFFIX}'
+    container: '${MYEYE_SELF_CONTAINER_PREFIX}alertmanager${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: myeye[-_]alertmanager[-_][0-9]+
   actions:
   - restart
 - name: loki
@@ -294,7 +297,8 @@ components:
     type: http
     url: 'http://loki:3100/ready'
   runtime:
-    container: '${MYEYE_CONTAINER_PREFIX}loki${MYEYE_CONTAINER_SUFFIX}'
+    container: '${MYEYE_SELF_CONTAINER_PREFIX}loki${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: myeye[-_]loki[-_][0-9]+
   actions:
   - restart
 - name: grafana
@@ -308,6 +312,7 @@ components:
     type: http
     url: 'http://grafana:3000/api/health'
   runtime:
-    container: '${MYEYE_CONTAINER_PREFIX}grafana${MYEYE_CONTAINER_SUFFIX}'
+    container: '${MYEYE_SELF_CONTAINER_PREFIX}grafana${MYEYE_CONTAINER_SUFFIX}'
+  metrics_target: myeye[-_]grafana[-_][0-9]+
   actions:
   - restart

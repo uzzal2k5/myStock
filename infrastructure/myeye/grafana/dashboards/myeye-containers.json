@@ -78,7 +78,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (name) (rate(podman_container_cpu_seconds_total{name=~\"mystock.*\"}[5m])) or sum by (name) (rate(container_cpu_usage_seconds_total{name=~\"mystock.*\"}[5m]))",
+          "expr": "sum by (name) (rate(podman_container_cpu_seconds_total{name=~\"(mystock|myeye).*\"}[5m])) or sum by (name) (rate(container_cpu_usage_seconds_total{name=~\"(mystock|myeye).*\"}[5m]))",
           "legendFormat": "{{name}}",
           "refId": "A"
         }
@@ -140,7 +140,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (name) (podman_container_mem_usage_bytes{name=~\"mystock.*\"}) or sum by (name) (container_memory_working_set_bytes{name=~\"mystock.*\"})",
+          "expr": "sum by (name) (podman_container_mem_usage_bytes{name=~\"(mystock|myeye).*\"}) or sum by (name) (container_memory_working_set_bytes{name=~\"(mystock|myeye).*\"})",
           "legendFormat": "{{name}}",
           "refId": "A"
         }
@@ -202,7 +202,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (name) (rate(podman_container_net_input_total{name=~\"mystock.*\"}[5m])) or sum by (name) (rate(container_network_receive_bytes_total{name=~\"mystock.*\"}[5m]))",
+          "expr": "sum by (name) (rate(podman_container_net_input_total{name=~\"(mystock|myeye).*\"}[5m])) or sum by (name) (rate(container_network_receive_bytes_total{name=~\"(mystock|myeye).*\"}[5m]))",
           "legendFormat": "{{name}}",
           "refId": "A"
         }
@@ -264,7 +264,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (name) (rate(podman_container_net_output_total{name=~\"mystock.*\"}[5m])) or sum by (name) (rate(container_network_transmit_bytes_total{name=~\"mystock.*\"}[5m]))",
+          "expr": "sum by (name) (rate(podman_container_net_output_total{name=~\"(mystock|myeye).*\"}[5m])) or sum by (name) (rate(container_network_transmit_bytes_total{name=~\"(mystock|myeye).*\"}[5m]))",
           "legendFormat": "{{name}}",
           "refId": "A"
         }
@@ -326,7 +326,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "podman_container_state{name=~\"mystock.*\"}",
+          "expr": "podman_container_state{name=~\"(mystock|myeye).*\"}",
           "legendFormat": "state",
           "refId": "A",
           "instant": true,
@@ -338,7 +338,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "changes(podman_container_started_seconds{name=~\"mystock.*\"}[24h])",
+          "expr": "changes(podman_container_started_seconds{name=~\"(mystock|myeye).*\"}[24h])",
           "legendFormat": "starts 24h",
           "refId": "B",
           "instant": true,

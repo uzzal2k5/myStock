@@ -47,11 +47,33 @@ an httpOnly SameSite=Strict cookie and are revoked immediately on password chang
 or deactivation. Every write is recorded in an append-only audit log (database triggers reject
 UPDATE and DELETE).
 
+## Independence from myStock
+
+myStock must keep working when myEye is down, crashing, restarting or misbehaving, so the two are
+separate systems that only meet at read-only observation points:
+
+| Level | How it is isolated |
+| --- | --- |
+| Application | myEye has its own database, its own operator accounts and its own SMTP setting. myStock has no code path to myEye: it only exposes `/metrics` and health endpoints, which work whether anyone scrapes them or not. |
+| Deployment | Compose: two projects (`mystock` in `docker-compose.yml`, `myeye` in `docker-compose.myeye.yml`); `make up/down` and `make myeye-up/down/restart` never touch the other. Kubernetes: separate namespace and kustomization (`infrastructure/myeye/kubernetes`), installed and upgraded on their own. |
+| Network | myEye has its own network `myeye`. Only probes, scrapers and exporters also join myStock's network `mystock`, which myEye uses as external and never recreates or removes. On Kubernetes myStock only allows ingress from namespace `myeye`; myStock has no egress to it. |
+| Data stores | No shared database or volume. On myStock's PostgreSQL myEye has one read-only login (`pg_monitor`) capped at 5 connections, 5 s per statement and 10 s idle-in-transaction. Redis and Elasticsearch are only read (PING/INFO, cluster health). |
+| Resources | Every myEye container has CPU, memory and PID limits, a quarter of myStock's CPU weight and a positive OOM score (killed first under memory pressure), and rotated logs. On Kubernetes every myEye pod has limits, the `myeye-monitoring` PriorityClass (below myStock, never preempts) and the namespace has a ResourceQuota and LimitRange (`kubernetes/isolation.yaml`). |
+| Failure handling | Probes and exporters have short timeouts; myEye's readiness only checks its own database, so it stays up and reports myStock as down. myEye is watched separately: Prometheus scrapes it, `MyEyeDown` fires, and the optional fallback webhook pages even when myEye is gone. |
+
+`scripts/myeye-isolation-check.py` (CI and `make myeye-check`) fails the build if a change couples
+them, for example a myStock `depends_on` on a myEye service, a myEye service without limits, or a
+myEye workload without the low priority. `make myeye-isolation-test` proves it on a running stack:
+it stops myEye, kills it, makes it burn all CPU and more memory than its limit, and restarts
+myStock, checking each time that myStock keeps answering quickly and that the other side is untouched.
+
 ## Podman / Docker compose
 
 ```bash
-make myeye-up     # myStock + myEye; fills the MYEYE_* secrets in .env on first run
+make up           # myStock (unchanged)
+make myeye-up     # myEye, its own project; fills the MYEYE_* secrets in .env on first run
 make myeye-admin  # prints the console sign-in
+make myeye-down   # stops myEye only; myStock keeps running
 ```
 
 | URL | What |
@@ -66,13 +88,19 @@ and falls back to Docker's. Container metrics come from podman-exporter (profile
 cAdvisor (profile `docker`), chosen from `CONTAINER_ENGINE`. The PostgreSQL monitoring role is
 created by `init-databases.sql` on a new volume; on an existing one run `make myeye-db-role`.
 
+Upgrading from the first version (where myEye shared myStock's compose project): run
+`make down` once before `make up` (myStock's network is now named `mystock`), then remove the old
+myEye containers with `docker compose -p mystock down --remove-orphans` or the Podman equivalent.
+myEye's volumes now belong to the `myeye` project, so it starts with fresh history.
+
 Set `MYEYE_FALLBACK_WEBHOOK_URL` to a webhook outside the stack (for example a phone-paging
 service) so that `MyEyeDown` and the always-firing `Watchdog` still reach someone when myEye
 itself is down.
 
 ## Kubernetes
 
-1. Install the operators and charts into namespace `myeye`:
+1. Install the operators and charts into namespace `myeye` (the PriorityClass and quota in
+   `isolation.yaml` come with step 3; apply it first if the charts are installed before):
    * [CloudNativePG](https://cloudnative-pg.io) (myEye's own HA PostgreSQL, `myeye-db.yaml`)
    * `kube-prometheus-stack` with `helm/kube-prometheus-stack.values.yaml` (2 Prometheus, 3 Alertmanager, 2 Grafana)
    * `grafana/loki` with `helm/loki.values.yaml` (simple scalable, S3) and `grafana/alloy` with `helm/alloy.values.yaml`

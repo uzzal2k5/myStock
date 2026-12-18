@@ -1,6 +1,9 @@
 # Local orchestration: all services, isolated databases on one Citus coordinator, Redis,
 # Elasticsearch, Mailpit (dev SMTP sink) and the Node.js BFF.
 #   ./scripts/setup-local.sh && make up     (Podman by default, Docker with CONTAINER_ENGINE=docker)
+# myEye (monitoring) is a separate compose project, docker-compose.myeye.yml: nothing here depends
+# on it, and starting, stopping or crashing it never affects these services.
+name: mystock
 
 x-python-service: &python-service
   restart: unless-stopped
@@ -195,8 +198,15 @@ services:
       PIPAOPS_ADDRESS: ${PIPAOPS_ADDRESS:-}
       PIPAOPS_MAP_URL: ${PIPAOPS_MAP_URL:-}
       NOTIFICATION_POLL_SECONDS: ${NOTIFICATION_POLL_SECONDS:-60}
+      # Request metrics on a separate internal port (not published): scraped by myEye when it runs.
+      METRICS_PORT: "9464"
     ports: ["3000:3000"]
     depends_on: [identity-service]
+
+networks:
+  # Fixed name so myEye (a separate project) can attach to it for probes and scraping.
+  default:
+    name: mystock
 
 volumes:
   pgdata:
