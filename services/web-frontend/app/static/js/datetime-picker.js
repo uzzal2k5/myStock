@@ -13,7 +13,7 @@
 // Times are local wall-clock time; the footer names the time zone they are in.
 // Opt out with data-dtp="native". Read-only API: window.myStock.dates (format, parse).
 (function () {
-  const SVG = 'http://www.w3.org/2000/svg';
+  const SVG = 'http://www.w3.org/2000/svg'; // hardcoding: allow (SVG XML namespace name, not an endpoint)
   const TYPE_MODE = { date: 'date', 'datetime-local': 'datetime', time: 'time' };
   const SELECTOR = 'input[type="date"], input[type="datetime-local"], input[type="time"], input[data-dtp]:not([data-dtp-ready])';
   const DEFAULT_TIME = { h: 9, mi: 0 };
