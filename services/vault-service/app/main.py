@@ -18,6 +18,7 @@ from app.core.dependencies import Container
 from app.routes.vault_routes import router
 from app.services.envelope_encryption import AwsKmsKeyProvider, EnvelopeCipher, LocalMasterKeyProvider
 from app.core.settings import Settings, get_settings
+from app.services.clients.identity_client import HttpPeopleDirectory
 from app.services.clients.redis_clients import RedisCredentialCounter, RedisRateLimiter
 from app.services.messaging.vault_event_publisher import RedisVaultEventPublisher
 
@@ -30,7 +31,7 @@ def build_key_provider(settings: Settings):
     return LocalMasterKeyProvider(settings.vault_master_keys or "")
 
 
-def create_app(settings: Settings | None = None, *, redis: Redis | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, redis: Redis | None = None, people=None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.service_name, settings.log_level)
     cipher = EnvelopeCipher(build_key_provider(settings))  # fail fast on bad key config
@@ -45,7 +46,8 @@ def create_app(settings: Settings | None = None, *, redis: Redis | None = None) 
             db=db, cipher=cipher, counters=RedisCredentialCounter(r),
             publisher=RedisVaultEventPublisher(EventPublisher(r, settings.service_name)),
             limiter=RedisRateLimiter(r), reveal_limit=settings.reveal_rate_limit_per_minute,
-            clipboard_ttl=settings.clipboard_ttl_seconds)
+            clipboard_ttl=settings.clipboard_ttl_seconds,
+            people=people or HttpPeopleDirectory(settings.identity_service_url, settings.internal_service_token))
         app.state.db, app.state.redis = db, r
         yield
         await db.dispose()

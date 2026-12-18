@@ -126,6 +126,7 @@ services:
       <<: *common-env
       DATABASE_URL: postgresql+asyncpg://vault_svc:${VAULT_DB_PASSWORD}@citus:5432/vault_db
       VAULT_MASTER_KEYS: ${VAULT_MASTER_KEYS}
+      IDENTITY_SERVICE_URL: http://identity-service:8001
     ports: ["8003:8003"]
 
   procurement-service:

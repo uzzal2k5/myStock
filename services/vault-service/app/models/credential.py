@@ -26,6 +26,7 @@ class Credential:
     linked_asset_type: str | None = None
     linked_asset_id: uuid.UUID | None = None
     notes: str | None = None
+    credential_type: str = "global"
     vault_id: uuid.UUID = field(default_factory=uuid.uuid4)
     created_at: datetime = field(default_factory=_now)
     updated_at: datetime = field(default_factory=_now)
@@ -42,13 +43,28 @@ class Credential:
 
 
 @dataclass
-class AuditEvent:
+class CredentialShare:
+    """A credential shared with one person of the same tenant."""
+
     tenant_id: uuid.UUID
     vault_id: uuid.UUID
+    user_id: uuid.UUID
+    shared_by: uuid.UUID
+    user_label: str | None = None  # name or email at the time of sharing, for display only
+    created_at: datetime = field(default_factory=_now)
+
+
+@dataclass
+class AuditEvent:
+    """Never holds a password, username or any other secret value."""
+
+    tenant_id: uuid.UUID
+    vault_id: uuid.UUID | None
     action: str
     actor_user_id: uuid.UUID
     ip_address: str | None = None
     user_agent: str | None = None
     reason: str | None = None
+    subject_user_id: uuid.UUID | None = None  # the person a share/unshare was about
     audit_event_id: uuid.UUID = field(default_factory=uuid.uuid4)
     created_at: datetime = field(default_factory=_now)

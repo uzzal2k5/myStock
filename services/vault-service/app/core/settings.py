@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(..., min_length=32)
     jwt_algorithm: str = "HS256"
     internal_service_token: str = Field(..., min_length=16)
+    identity_service_url: str = Field(..., description="Base URL of the Identity Service (people to share with)")
     # Envelope encryption: "local" uses VAULT_MASTER_KEYS ("kid:fernet_key,..." first = active);
     # "aws-kms" wraps data keys with VAULT_KMS_KEY_ID.
     vault_key_provider: str = "local"

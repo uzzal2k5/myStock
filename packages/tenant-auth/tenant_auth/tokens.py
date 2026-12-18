@@ -21,11 +21,22 @@ class AuthContext:
     permissions: frozenset[str] = field(default_factory=frozenset)
     perm_v: int = 0
     tenant_slug: str | None = None  # human-readable Tenant ID, e.g. "acme-corp"
-    tenant_role: str | None = None  # "tenant_admin" | "tenant_user"
+    tenant_role: str | None = None  # "tenant_admin" | "contributor" | "tenant_user"
 
     @property
     def is_tenant_admin(self) -> bool:
         return "tenant:admin" in self.permissions
+
+    @property
+    def is_contributor(self) -> bool:
+        return not self.is_tenant_admin and self.tenant_role == "contributor"
+
+    @property
+    def effective_tenant_role(self) -> str:
+        """tenant_admin, contributor or tenant_user; anything unknown is treated as tenant_user."""
+        if self.is_tenant_admin:
+            return "tenant_admin"
+        return "contributor" if self.is_contributor else "tenant_user"
 
     @property
     def actor(self) -> str:

@@ -19,6 +19,14 @@ paths:
             maxLength: 100
           - type: 'null'
           title: Q
+      - name: credential_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/CredentialType'
+          - type: 'null'
+          title: Credential Type
       - name: linked_asset_type
         in: query
         required: false
@@ -208,6 +216,105 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/vault/credentials/{vault_id}/shares:
+    post:
+      tags:
+      - vault
+      summary: Share Credential
+      operationId: share_credential_api_v1_vault_credentials__vault_id__shares_post
+      parameters:
+      - name: vault_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Vault Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/vault/credentials/{vault_id}/shares/{user_id}:
+    delete:
+      tags:
+      - vault
+      summary: Unshare Credential
+      operationId: unshare_credential_api_v1_vault_credentials__vault_id__shares__user_id__delete
+      parameters:
+      - name: vault_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Vault Id
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/vault/share-recipients:
+    get:
+      tags:
+      - vault
+      summary: Share Recipients
+      operationId: share_recipients_api_v1_vault_share_recipients_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Q
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Recipient'
+                title: Response Share Recipients Api V1 Vault Share Recipients Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/vault/audit-logs:
     get:
       tags:
@@ -300,9 +407,13 @@ components:
       enum:
       - create
       - reveal
+      - copy
       - rotate
       - update
       - delete
+      - share
+      - unshare
+      - denied
       title: AuditAction
     AuditEventResponse:
       properties:
@@ -311,8 +422,10 @@ components:
           format: uuid
           title: Audit Event Id
         vault_id:
-          type: string
-          format: uuid
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
           title: Vault Id
         action:
           $ref: '#/components/schemas/AuditAction'
@@ -320,6 +433,12 @@ components:
           type: string
           format: uuid
           title: Actor User Id
+        subject_user_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Subject User Id
         ip_address:
           anyOf:
           - type: string
@@ -345,6 +464,7 @@ components:
       - vault_id
       - action
       - actor_user_id
+      - subject_user_id
       - ip_address
       - user_agent
       - reason
@@ -377,6 +497,33 @@ components:
       - limit
       - pages
       title: AuditPage
+    CredentialAccess:
+      properties:
+        can_reveal:
+          type: boolean
+          title: Can Reveal
+        can_copy:
+          type: boolean
+          title: Can Copy
+        can_edit:
+          type: boolean
+          title: Can Edit
+        can_delete:
+          type: boolean
+          title: Can Delete
+        can_share:
+          type: boolean
+          title: Can Share
+      type: object
+      required:
+      - can_reveal
+      - can_copy
+      - can_edit
+      - can_delete
+      - can_share
+      title: CredentialAccess
+      description: What the caller may do with this credential (the API enforces the
+        same rules).
     CredentialCreate:
       properties:
         title:
@@ -417,6 +564,16 @@ components:
             maxLength: 4000
           - type: 'null'
           title: Notes
+        credential_type:
+          $ref: '#/components/schemas/CredentialType'
+          default: private
+        share_with:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 50
+          title: Share With
       additionalProperties: false
       type: object
       required:
@@ -473,9 +630,14 @@ components:
           - type: string
           - type: 'null'
           title: Username
+        username_masked:
+          type: boolean
+          title: Username Masked
         password_masked:
           type: string
           title: Password Masked
+        credential_type:
+          $ref: '#/components/schemas/CredentialType'
         linked_asset_type:
           anyOf:
           - type: string
@@ -499,6 +661,19 @@ components:
           type: string
           format: uuid
           title: Created By
+        is_owner:
+          type: boolean
+          title: Is Owner
+        shared_with_me:
+          type: boolean
+          title: Shared With Me
+        shared_with:
+          items:
+            $ref: '#/components/schemas/ShareEntry'
+          type: array
+          title: Shared With
+        access:
+          $ref: '#/components/schemas/CredentialAccess'
         created_at:
           type: string
           format: date-time
@@ -514,15 +689,27 @@ components:
       - title
       - target_url
       - username
+      - username_masked
       - password_masked
+      - credential_type
       - linked_asset_type
       - linked_asset_id
       - notes
       - encryption_key_id
       - created_by
+      - is_owner
+      - shared_with_me
+      - shared_with
+      - access
       - created_at
       - updated_at
       title: CredentialResponse
+    CredentialType:
+      type: string
+      enum:
+      - global
+      - private
+      title: CredentialType
     CredentialUpdate:
       properties:
         title:
@@ -567,6 +754,10 @@ components:
             maxLength: 4000
           - type: 'null'
           title: Notes
+        credential_type:
+          anyOf:
+          - $ref: '#/components/schemas/CredentialType'
+          - type: 'null'
       additionalProperties: false
       type: object
       title: CredentialUpdate
@@ -589,6 +780,24 @@ components:
       - service
       - other
       title: LinkedAssetType
+    Recipient:
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        name:
+          type: string
+          title: Name
+        email:
+          type: string
+          title: Email
+      type: object
+      required:
+      - user_id
+      - name
+      - email
+      title: Recipient
     RevealRequest:
       properties:
         reason:
@@ -596,6 +805,13 @@ components:
           maxLength: 1000
           minLength: 5
           title: Reason
+        purpose:
+          type: string
+          enum:
+          - reveal
+          - copy
+          title: Purpose
+          default: reveal
       additionalProperties: false
       type: object
       required:
@@ -630,6 +846,47 @@ components:
       - audit_event_id
       - clipboard_ttl_seconds
       title: RevealResponse
+    ShareEntry:
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        shared_by:
+          type: string
+          format: uuid
+          title: Shared By
+        shared_at:
+          type: string
+          format: date-time
+          title: Shared At
+      type: object
+      required:
+      - user_id
+      - name
+      - shared_by
+      - shared_at
+      title: ShareEntry
+    ShareRequest:
+      properties:
+        user_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 50
+          minItems: 1
+          title: User Ids
+      additionalProperties: false
+      type: object
+      required:
+      - user_ids
+      title: ShareRequest
     ValidationError:
       properties:
         loc:

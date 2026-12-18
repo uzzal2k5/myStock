@@ -27,12 +27,19 @@ from fastapi import Depends, Request
 from redis.asyncio import Redis
 
 from .permissions import (
+    CONTRIBUTOR,
     PERMISSION_CATALOG,
     RESERVED_MODULES,
+    TENANT_ADMIN,
     TENANT_ADMIN_PERMISSION,
+    TENANT_ROLES,
+    TENANT_USER,
+    contributor_matrix,
+    effective_permissions,
     flatten,
     full_access_matrix,
     has_permission,
+    normalise_tenant_role,
     read_only_matrix,
     validate_matrix,
 )
@@ -145,6 +152,13 @@ def internal_tenant_id(request: Request) -> uuid.UUID:
 
 __all__ = [
     "AuthContext",
+    "CONTRIBUTOR",
+    "TENANT_ADMIN",
+    "TENANT_ROLES",
+    "TENANT_USER",
+    "contributor_matrix",
+    "effective_permissions",
+    "normalise_tenant_role",
     "PERMISSION_CATALOG",
     "RESERVED_MODULES",
     "TENANT_ADMIN_PERMISSION",

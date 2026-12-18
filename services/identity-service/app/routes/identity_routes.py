@@ -11,6 +11,7 @@ from tenant_auth import (
 
 from app.routes import identity_controllers as c
 from app.schemas.identity_dtos import (
+    DirectoryPage,
     DomainTenantResponse,
     MyProfileResponse,
     TenantDomainResponse,
@@ -80,6 +81,10 @@ router.add_api_route("/tenant/domain/verify", c.verify_tenant_domain, methods=["
                      response_model=TenantDomainVerifyResponse, dependencies=[Depends(require_tenant_admin())])
 router.add_api_route("/tenant/domain", c.remove_tenant_domain, methods=["DELETE"], response_model=TenantDomainResponse,
                      dependencies=[Depends(require_tenant_admin())])
+
+# Active colleagues for person pickers (any signed-in member; no roles, settings or audit data)
+router.add_api_route("/directory", c.directory, methods=["GET"], response_model=DirectoryPage,
+                     dependencies=[Depends(require_authenticated)])
 
 # The signed-in user's own profile (top-right profile panel)
 router.add_api_route("/me", c.my_profile, methods=["GET"], response_model=MyProfileResponse,

@@ -208,3 +208,57 @@ async def test_migration_backfills_existing_tenants(tmp_path):
             await conn.close()
     finally:
         await drop_test_database(db)
+
+
+async def test_contributor_role_data_entry_without_administration(client, env):
+    tenant = await onboard(client)
+    admin = await admin_headers(client, tenant)
+    # Only Tenant Administrators assign the Contributor tenant role.
+    carl = await _make_user(client, admin, "carl@acme.com", tenant_role="contributor")
+    assert carl["tenant_role"] == "contributor"
+    assert (await client.get(f"{API}/users?tenant_role=contributor", headers=admin)).json()["total"] == 1
+    tok = (await login(client, tenant["tenant_id"], "carl@acme.com", "UserPassword#2026")).json()
+    assert tok["user"]["tenant_role"] == "contributor"
+    ctx = env.app.state.tenant_auth.tokens.decode(tok["access_token"])
+    assert ctx.is_contributor and not ctx.is_tenant_admin
+    assert {"vm:write", "hardware:delete", "vault:write", "vault:reveal", "tasks:write"} <= ctx.permissions
+    assert not ctx.permissions & {"users:read", "users:write", "roles:write", "settings:write", "vault:audit",
+                                  "tenant:admin"}
+    carl_h = _bearer(tok, tenant["tenant_id"])
+    assert (await client.get(f"{API}/users", headers=carl_h)).status_code == 403
+    assert (await client.get(f"{API}/audit", headers=carl_h)).status_code == 403
+    assert (await client.patch(f"{API}/users/{carl['user_id']}", headers=carl_h,
+                               json={"tenant_role": "tenant_admin"})).status_code == 403
+    assert (await client.get(f"{API}/me", headers=carl_h)).json()["tenant_role"] == "contributor"
+
+    # A Tenant User never holds Vault write/reveal, even if their role grants it.
+    power = (await client.post(f"{API}/roles", headers=admin, json={
+        "name": "Vault editors", "permissions": {"vault": ["read", "write", "reveal"], "vm": ["read", "write"]}})).json()
+    await _make_user(client, admin, "uma@acme.com", role_id=power["role_id"])
+    uma = (await login(client, tenant["tenant_id"], "uma@acme.com", "UserPassword#2026")).json()
+    perms = env.app.state.tenant_auth.tokens.decode(uma["access_token"]).permissions
+    assert "vm:write" in perms and "vault:read" in perms and not perms & {"vault:write", "vault:reveal"}
+
+    # Demoting the last Tenant Administrator to Contributor is refused like any other demotion.
+    last = await client.patch(f"{API}/users/{tenant['admin_user_id']}", headers=admin,
+                              json={"tenant_role": "contributor"})
+    assert last.status_code == 400
+    # Promoting the Contributor revokes their session and logs the change.
+    resp = await client.patch(f"{API}/users/{carl['user_id']}", headers=admin, json={"tenant_role": "tenant_admin"})
+    assert resp.status_code == 200 and (await client.get(f"{API}/me", headers=carl_h)).status_code == 401
+    log = (await client.get(f"{API}/audit?action=user.tenant_role_changed", headers=admin)).json()["items"]
+    assert log[0]["details"]["changes"]["tenant_role"] == {"from": "contributor", "to": "tenant_admin"}
+
+
+async def test_directory_lists_active_colleagues_for_any_member(client):
+    tenant = await onboard(client)
+    admin = await admin_headers(client, tenant)
+    await _make_user(client, admin, "dina@acme.com", tenant_role="contributor")
+    gone = await _make_user(client, admin, "gone@acme.com")
+    await client.patch(f"{API}/users/{gone['user_id']}", headers=admin, json={"is_active": False})
+    tok = (await login(client, tenant["tenant_id"], "dina@acme.com", "UserPassword#2026")).json()
+    listing = await client.get(f"{API}/directory?q=acme", headers=_bearer(tok, tenant["tenant_id"]))
+    assert listing.status_code == 200
+    emails = {u["email"] for u in listing.json()["items"]}
+    assert "dina@acme.com" in emails and "gone@acme.com" not in emails
+    assert set(listing.json()["items"][0]) == {"user_id", "email", "full_name", "is_active"}

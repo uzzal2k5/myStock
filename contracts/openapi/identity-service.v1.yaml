@@ -260,7 +260,7 @@ paths:
         schema:
           anyOf:
           - type: string
-            pattern: ^(tenant_admin|tenant_user)$
+            pattern: ^(tenant_admin|contributor|tenant_user)$
           - type: 'null'
           title: Tenant Role
       - name: page
@@ -592,6 +592,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TenantDomainVerifyResponse'
+  /api/v1/identity/directory:
+    get:
+      tags:
+      - identity
+      summary: Directory
+      operationId: directory_api_v1_identity_directory_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Q
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 200
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectoryPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/identity/me:
     get:
       tags:
@@ -835,6 +873,43 @@ components:
       - limit
       - pages
       title: AuditPage
+    DirectoryEntry:
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        email:
+          type: string
+          title: Email
+        full_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Full Name
+        is_active:
+          type: boolean
+          title: Is Active
+          default: true
+      type: object
+      required:
+      - user_id
+      - email
+      - full_name
+      title: DirectoryEntry
+    DirectoryPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/DirectoryEntry'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: DirectoryPage
+      description: 'Active colleagues for person pickers (task assignee, credential
+        sharing): no roles or settings.'
     DomainTenantResponse:
       properties:
         tenant:
@@ -913,6 +988,7 @@ components:
           type: string
           enum:
           - tenant_admin
+          - contributor
           - tenant_user
           title: Tenant Role
         auth_provider:
@@ -963,6 +1039,7 @@ components:
           type: string
           enum:
           - tenant_admin
+          - contributor
           - tenant_user
           title: Tenant Role
         role:
@@ -1553,6 +1630,7 @@ components:
           type: string
           enum:
           - tenant_admin
+          - contributor
           - tenant_user
           title: Tenant Role
           default: tenant_user
@@ -1619,6 +1697,7 @@ components:
           type: string
           enum:
           - tenant_admin
+          - contributor
           - tenant_user
           title: Tenant Role
         is_active:
@@ -1670,6 +1749,7 @@ components:
           - type: string
             enum:
             - tenant_admin
+            - contributor
             - tenant_user
           - type: 'null'
           title: Tenant Role
