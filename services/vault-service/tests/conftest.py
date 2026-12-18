@@ -81,5 +81,5 @@ async def headers_for(env, tenant_id, tenant_role, name, user_id=None):
     env.people.add(tenant_id, user_id, name)
     perms = effective_permissions(tenant_role, flatten(read_only_matrix()))
     headers = await make_auth_headers(env.tokens, env.redis, tenant_id=tenant_id, user_id=user_id,
-                                      permissions=perms, tenant_role=tenant_role)
+                                      permissions=perms, tenant_role=tenant_role, email=f"{name.lower()}@example.com")
     return headers, user_id

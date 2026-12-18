@@ -28,6 +28,8 @@ const GROUP_FIELDS = [
     help: 'Only members of this group can sign in to myStock.' },
   { key: 'admin_group_cn', label: 'Administrator group (CN)', placeholder: 'IT-Portal-Admins',
     help: 'Members become Tenant Administrators. Leave empty to manage administrators in myStock.' },
+  { key: 'contributor_group_cn', label: 'Contributor group (CN)', placeholder: 'IT-Portal-Contributors',
+    help: 'Members become Contributors (add and edit data, use the Vault). Leave empty to manage Contributors in myStock.' },
   { key: 'group_search_base', label: 'Group search base', placeholder: 'OU=Groups,DC=corp,DC=example,DC=com',
     help: 'Optional. Also finds nested groups (Active Directory) and groups that list members instead of memberOf.' },
 ];

@@ -433,6 +433,16 @@ components:
           type: string
           format: uuid
           title: Actor User Id
+        actor_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor Email
+        credential_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Credential Title
         subject_user_id:
           anyOf:
           - type: string
@@ -464,6 +474,8 @@ components:
       - vault_id
       - action
       - actor_user_id
+      - actor_email
+      - credential_title
       - subject_user_id
       - ip_address
       - user_agent

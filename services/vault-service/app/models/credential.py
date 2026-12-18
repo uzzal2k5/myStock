@@ -66,5 +66,7 @@ class AuditEvent:
     user_agent: str | None = None
     reason: str | None = None
     subject_user_id: uuid.UUID | None = None  # the person a share/unshare was about
+    actor_email: str | None = None
+    credential_title: str | None = None  # kept so the log still reads well after a delete
     audit_event_id: uuid.UUID = field(default_factory=uuid.uuid4)
     created_at: datetime = field(default_factory=_now)

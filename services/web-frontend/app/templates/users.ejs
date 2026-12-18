@@ -2,9 +2,10 @@
 <% for (const name of ['close', 'user']) { %><template id="icon-<%= name %>"><%- icon(name) %></template><% } %>
 <div class="page-head">
   <h1>Users &amp; roles</h1>
-  <p class="muted small">Every user is either a <strong>Tenant Administrator</strong>, who manages the organisation's sign-in, SMTP,
-    meeting clients and other tenant-wide settings and can do everything else, or a <strong>Tenant User</strong>, who gets the
-    permissions of the role assigned to them. Only Tenant Administrators add users<% if (!isTenantAdmin) { %> or change who is an administrator<% } %>.</p>
+  <p class="muted small">Every user has one of three access levels. A <strong>Tenant Administrator</strong> manages the organisation's
+    sign-in, SMTP, users, roles and other tenant-wide settings and can do everything else. A <strong>Contributor</strong> adds, edits and
+    deletes data in every module and uses the Vault, without tenant administration. A <strong>Tenant User</strong> is read-only and never
+    sees Vault usernames or passwords. A role can grant Contributors and Tenant Users more. Only Tenant Administrators add users<% if (!isTenantAdmin) { %> or change anyone's access level<% } %>.</p>
 </div>
 
 <%# Standard split layout: collapsible "Add new user" (Tenant Administrators only) left, registered users right. %>
@@ -32,9 +33,11 @@
         <input name="password" type="password" autocomplete="new-password" maxlength="256"></label>
       <label><span class="lbl">Access</span>
         <select name="tenant_role" data-tenant-role>
-          <option value="tenant_user">Tenant User</option>
+          <option value="tenant_user">Tenant User (read-only)</option>
+          <option value="contributor">Contributor (data entry)</option>
           <option value="tenant_admin">Tenant Administrator</option>
         </select></label>
+      <p class="muted small wide" data-access-help></p>
       <label data-role-field><span class="lbl">Role</span><select name="role_id" data-role-select><option value="">—</option></select></label>
       <p class="muted small wide" data-password-help>At least 12 characters with upper and lower case letters, a digit and a symbol.</p>
       <div class="vault-actions wide">
@@ -58,6 +61,7 @@
         <select id="users-role" class="mini" data-filter="tenant_role">
           <option value="">All access levels</option>
           <option value="tenant_admin">Tenant Administrators</option>
+          <option value="contributor">Contributors</option>
           <option value="tenant_user">Tenant Users</option>
         </select>
         <label class="sr-only" for="users-provider">Sign-in</label>
@@ -102,9 +106,10 @@
     <label class="wide"><span class="lbl">Full name</span><input name="full_name" maxlength="255"></label>
     <label><span class="lbl">Access</span>
       <select name="tenant_role" <%= isTenantAdmin ? '' : 'disabled' %>>
-        <option value="tenant_user">Tenant User</option><option value="tenant_admin">Tenant Administrator</option>
+        <option value="tenant_user">Tenant User (read-only)</option><option value="contributor">Contributor (data entry)</option>
+        <option value="tenant_admin">Tenant Administrator</option>
       </select></label>
-    <label><span class="lbl">Role (Tenant Users)</span><select name="role_id" data-role-select><option value="">—</option></select></label>
+    <label><span class="lbl">Role (extra permissions)</span><select name="role_id" data-role-select><option value="">—</option></select></label>
     <label class="check wide"><input type="checkbox" name="is_active"> Active (can sign in)</label>
     <label class="wide" data-reset-password><span class="lbl">New password</span>
       <input name="password" type="password" autocomplete="new-password" maxlength="256" placeholder="Leave blank to keep the current password"></label>

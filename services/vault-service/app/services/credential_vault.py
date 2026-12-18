@@ -36,6 +36,7 @@ class RequestMeta:
     actor_user_id: uuid.UUID
     ip_address: str | None
     user_agent: str | None
+    actor_email: str | None = None
 
 
 @dataclass(frozen=True)
@@ -99,20 +100,22 @@ class CredentialVault:
     # ---- audit helpers ------------------------------------------------------------------------
     @staticmethod
     def _audit(tenant_id: uuid.UUID, vault_id: uuid.UUID | None, action: AuditAction, meta: RequestMeta,
-               reason: str | None = None, subject: uuid.UUID | None = None) -> AuditEvent:
+               reason: str | None = None, subject: uuid.UUID | None = None, title: str | None = None) -> AuditEvent:
         return AuditEvent(tenant_id=tenant_id, vault_id=vault_id, action=action.value,
-                          actor_user_id=meta.actor_user_id, ip_address=meta.ip_address,
-                          user_agent=(meta.user_agent or "")[:512] or None, reason=reason, subject_user_id=subject)
+                          actor_user_id=meta.actor_user_id, actor_email=meta.actor_email, ip_address=meta.ip_address,
+                          user_agent=(meta.user_agent or "")[:512] or None, reason=reason, subject_user_id=subject,
+                          credential_title=title[:255] if title else None)
 
     async def record_denied(self, tenant_id: uuid.UUID, vault_id: uuid.UUID | None, meta: RequestMeta,
-                            what: str) -> None:
+                            what: str, title: str | None = None) -> None:
         """Log an unauthorized attempt in its own transaction, so it survives the refused request."""
         async with self.uow_factory(tenant_id) as uow:
-            await uow.audit.append(self._audit(tenant_id, vault_id, AuditAction.DENIED, meta, what[:1000]))
+            await uow.audit.append(self._audit(tenant_id, vault_id, AuditAction.DENIED, meta, what[:1000],
+                                               title=title))
 
     async def _deny(self, tenant_id: uuid.UUID, vault_id: uuid.UUID | None, meta: RequestMeta, what: str,
-                    *, hide: bool) -> None:
-        await self.record_denied(tenant_id, vault_id, meta, what)
+                    *, hide: bool, title: str | None = None) -> None:
+        await self.record_denied(tenant_id, vault_id, meta, what, title)
         if hide:
             raise NotFoundError(NOT_FOUND)
         raise PermissionDeniedError(f"Access denied: {what}")
@@ -159,7 +162,8 @@ class CredentialVault:
         if view is None:
             raise NotFoundError(NOT_FOUND)
         if not self._visible(view):
-            await self._deny(tenant_id, vault_id, meta, "view: private credential of another user", hide=True)
+            await self._deny(tenant_id, vault_id, meta, "view: private credential of another user", hide=True,
+                             title=view.credential.title)
         return view
 
     # ---- people -------------------------------------------------------------------------------
@@ -207,13 +211,13 @@ class CredentialVault:
         async with self.uow_factory(tenant_id) as uow:
             await uow.credentials.add(cred)
             await uow.audit.append(self._audit(tenant_id, cred.vault_id, AuditAction.CREATE, meta,
-                                               f"type: {kind}"))
+                                               f"type: {kind}", title=cred.title))
             for person in recipients:
                 share = CredentialShare(tenant_id, cred.vault_id, person.user_id, viewer.user_id, person.name[:255])
                 await uow.shares.add(share)
                 shares.append(share)
                 await uow.audit.append(self._audit(tenant_id, cred.vault_id, AuditAction.SHARE, meta,
-                                                   subject=person.user_id))
+                                                   f"shared with {person.name}", person.user_id, cred.title))
         await self.counters.adjust(tenant_id, +1)
         return CredentialView(cred, viewer, False, shares)
 
@@ -226,38 +230,39 @@ class CredentialVault:
                                          self.reveal_limit, 60)
         if not allowed:
             raise TooManyRevealsError("Reveal rate limit exceeded; try again in a minute")
-        refusal: tuple[str, bool] | None = None
+        refusal: tuple[str, bool, str] | None = None
         async with self.uow_factory(tenant_id) as uow:
             view = await self._load(uow, viewer, vault_id)
             if view is None:
                 raise NotFoundError(NOT_FOUND)
             if not self._visible(view):
-                refusal = (f"{action.value}: private credential of another user", True)
+                refusal = (f"{action.value}: private credential of another user", True, view.credential.title)
             elif not view.can_reveal:
-                refusal = (f"{action.value}: your role cannot reveal or copy credentials", False)
+                refusal = (f"{action.value}: your role cannot reveal or copy credentials", False, view.credential.title)
             else:
-                event = self._audit(tenant_id, vault_id, action, meta, reason.strip())
+                event = self._audit(tenant_id, vault_id, action, meta, reason.strip(), title=view.credential.title)
                 # The audit row is written in the same transaction as the read: no audit, no secret.
                 await uow.audit.append(event)
                 cred = view.credential
                 plaintext = await self.cipher.open(cred.encrypted_password, cred.encrypted_data_key,
                                                    cred.encryption_key_id)
         if refusal is not None:
-            await self._deny(tenant_id, vault_id, meta, refusal[0], hide=refusal[1])
+            await self._deny(tenant_id, vault_id, meta, refusal[0], hide=refusal[1], title=refusal[2])
         await self.publisher.credential_revealed(tenant_id, vault_id, meta.actor_user_id, event.audit_event_id)
         return RevealResult(vault_id, cred.username, plaintext, event.audit_event_id, self.clipboard_ttl)
 
     async def _managed(self, uow: VaultUnitOfWork, viewer: Viewer, vault_id: uuid.UUID,
                        check: Callable[[CredentialView], bool],
-                       what: str) -> tuple[CredentialView | None, tuple[str, bool] | None]:
+                       what: str) -> tuple[CredentialView | None, tuple[str, bool, str] | None]:
         """Load a credential for a change; returns (view, refusal) without raising inside the transaction."""
         view = await self._load(uow, viewer, vault_id, for_update=True)
         if view is None:
             raise NotFoundError(NOT_FOUND)
+        title = view.credential.title
         if not self._visible(view):
-            return None, (f"{what}: private credential of another user", True)
+            return None, (f"{what}: private credential of another user", True, title)
         if not check(view):
-            return None, (f"{what}: only the owner or a Tenant Administrator can do this", False)
+            return None, (f"{what}: only the owner or a Tenant Administrator can do this", False, title)
         return view, None
 
     async def update(self, tenant_id: uuid.UUID, viewer: Viewer, vault_id: uuid.UUID, changes: dict[str, Any],
@@ -282,15 +287,15 @@ class CredentialVault:
                         continue
                     setattr(cred, key, value)
                 await uow.credentials.update(cred)
-                await uow.audit.append(self._audit(tenant_id, vault_id, action, meta, note))
+                await uow.audit.append(self._audit(tenant_id, vault_id, action, meta, note, title=cred.title))
                 if cred.credential_type == CredentialType.GLOBAL.value and view.shares:
                     # Global credentials are visible to everyone: per-person shares no longer apply.
                     for uid in await uow.shares.remove_all(vault_id):
                         await uow.audit.append(self._audit(tenant_id, vault_id, AuditAction.UNSHARE, meta,
-                                                           "credential made global", uid))
+                                                           "credential made global", uid, cred.title))
                     view.shares = []
         if refusal is not None:
-            await self._deny(tenant_id, vault_id, meta, refusal[0], hide=refusal[1])
+            await self._deny(tenant_id, vault_id, meta, refusal[0], hide=refusal[1], title=refusal[2])
         return view
 
     async def delete(self, tenant_id: uuid.UUID, viewer: Viewer, vault_id: uuid.UUID, meta: RequestMeta) -> None:
@@ -298,9 +303,10 @@ class CredentialVault:
             view, refusal = await self._managed(uow, viewer, vault_id, lambda v: v.can_delete, "delete credential")
             if view is not None:
                 await uow.credentials.delete(vault_id)
-                await uow.audit.append(self._audit(tenant_id, vault_id, AuditAction.DELETE, meta))
+                await uow.audit.append(self._audit(tenant_id, vault_id, AuditAction.DELETE, meta,
+                                                   title=view.credential.title))
         if refusal is not None:
-            await self._deny(tenant_id, vault_id, meta, refusal[0], hide=refusal[1])
+            await self._deny(tenant_id, vault_id, meta, refusal[0], hide=refusal[1], title=refusal[2])
         await self.counters.adjust(tenant_id, -1)
 
     async def share(self, tenant_id: uuid.UUID, viewer: Viewer, vault_id: uuid.UUID, user_ids: list[uuid.UUID],
@@ -310,7 +316,7 @@ class CredentialVault:
         async with self.uow_factory(tenant_id) as uow:
             view, refusal = await self._managed(uow, viewer, vault_id, lambda v: v.can_edit, "share credential")
         if refusal is not None:
-            await self._deny(tenant_id, vault_id, meta, refusal[0], hide=refusal[1])
+            await self._deny(tenant_id, vault_id, meta, refusal[0], hide=refusal[1], title=refusal[2])
         if view.credential.credential_type != CredentialType.PRIVATE.value:
             raise BadRequestError("Global credentials are visible to the whole tenant; share Private credentials only")
         recipients = await self._resolve(tenant_id, viewer, user_ids)
@@ -319,7 +325,8 @@ class CredentialVault:
                 share = CredentialShare(tenant_id, vault_id, person.user_id, viewer.user_id, person.name[:255])
                 if await uow.shares.add(share):
                     await uow.audit.append(self._audit(tenant_id, vault_id, AuditAction.SHARE, meta,
-                                                       subject=person.user_id))
+                                                       f"shared with {person.name}", person.user_id,
+                                                       view.credential.title))
             view = await self._load(uow, viewer, vault_id)
         return view
 
@@ -328,12 +335,15 @@ class CredentialVault:
         async with self.uow_factory(tenant_id) as uow:
             view, refusal = await self._managed(uow, viewer, vault_id, lambda v: v.can_edit, "revoke sharing")
             if view is not None:
+                label = next((s.user_label for s in view.shares if s.user_id == user_id), None)
                 if not await uow.shares.remove(vault_id, user_id):
                     raise NotFoundError("This credential is not shared with that user")
-                await uow.audit.append(self._audit(tenant_id, vault_id, AuditAction.UNSHARE, meta, subject=user_id))
+                await uow.audit.append(self._audit(tenant_id, vault_id, AuditAction.UNSHARE, meta,
+                                                   f"stopped sharing with {label or user_id}", user_id,
+                                                   view.credential.title))
                 view = await self._load(uow, viewer, vault_id)
         if refusal is not None:
-            await self._deny(tenant_id, vault_id, meta, refusal[0], hide=refusal[1])
+            await self._deny(tenant_id, vault_id, meta, refusal[0], hide=refusal[1], title=refusal[2])
         return view
 
     async def audit_logs(self, tenant_id: uuid.UUID, offset: int, limit: int,

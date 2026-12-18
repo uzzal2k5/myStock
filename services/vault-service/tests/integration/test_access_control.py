@@ -164,3 +164,18 @@ async def test_owner_deletes_and_filters(client, env):
     assert [i["title"] for i in privates["items"]] == ["A"]
     assert (await client.delete(f"{API}/credentials/{a['vault_id']}", headers=t.alice)).status_code == 204
     assert (await client.get(f"{API}/credentials/{a['vault_id']}", headers=t.alice)).status_code == 404
+
+
+async def test_audit_rows_name_actor_and_title_but_no_secrets(client, env):
+    t = await make_tenant(env)
+    c = (await client.post(f"{API}/credentials", headers=t.alice,
+                           json=cred("Edge router", "private", share_with=[str(t.bob_id)]))).json()
+    await reveal(client, t.bob, c["vault_id"], "copy")
+    await client.delete(f"{API}/credentials/{c['vault_id']}/shares/{t.bob_id}", headers=t.alice)
+    await client.delete(f"{API}/credentials/{c['vault_id']}", headers=t.alice)
+    log = await audit(client, t, vault_id=c["vault_id"])
+    assert [e["action"] for e in log] == ["delete", "unshare", "copy", "share", "create"]
+    assert all(e["credential_title"] == "Edge router" for e in log)
+    assert log[2]["actor_email"] == "bob@example.com" and log[3]["reason"] == "shared with Bob"
+    assert log[1]["reason"] == "stopped sharing with Bob"
+    assert all(SECRET not in str(e) and "svc-admin" not in str(e) for e in log)

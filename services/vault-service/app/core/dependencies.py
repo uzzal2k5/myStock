@@ -45,7 +45,7 @@ def client_ip(request: Request) -> str | None:
 
 def request_meta(request: Request, ctx: AuthContext = Depends(get_auth_context)) -> RequestMeta:
     return RequestMeta(actor_user_id=ctx.user_id, ip_address=client_ip(request),
-                       user_agent=request.headers.get("user-agent"))
+                       user_agent=request.headers.get("user-agent"), actor_email=ctx.email)
 
 
 def viewer(ctx: AuthContext = Depends(get_auth_context)) -> Viewer:

@@ -4,8 +4,9 @@
 --   password masked) or 'private' (owner, people it is shared with, Tenant Administrators).
 --   Existing credentials were visible to everyone with vault:read, so they become 'global'.
 -- * credential_shares: who a Private credential is shared with.
--- * vault_audit_logs: copy/share/unshare/denied actions, the person a share was about, and denied
---   attempts that name no credential (e.g. a Tenant User trying to add one).
+-- * vault_audit_logs: copy/share/unshare/denied actions, the person a share was about, who acted
+--   (email) and the credential's title (never its username or password), and denied attempts that
+--   name no credential (e.g. a Tenant User trying to add one).
 
 ALTER TABLE credential_vault ADD COLUMN IF NOT EXISTS credential_type VARCHAR(10) NOT NULL DEFAULT 'global';
 ALTER TABLE credential_vault ADD CONSTRAINT credential_vault_type_check CHECK (credential_type IN ('global', 'private'));
@@ -27,6 +28,8 @@ ALTER TABLE vault_audit_logs ADD CONSTRAINT vault_audit_logs_action_check CHECK 
     action IN ('create', 'reveal', 'copy', 'rotate', 'update', 'delete', 'share', 'unshare', 'denied'));
 ALTER TABLE vault_audit_logs ALTER COLUMN vault_id DROP NOT NULL;
 ALTER TABLE vault_audit_logs ADD COLUMN IF NOT EXISTS subject_user_id UUID;
+ALTER TABLE vault_audit_logs ADD COLUMN IF NOT EXISTS actor_email VARCHAR(255);
+ALTER TABLE vault_audit_logs ADD COLUMN IF NOT EXISTS credential_title VARCHAR(255);
 CREATE INDEX IF NOT EXISTS ix_vault_audit_action ON vault_audit_logs (tenant_id, action, created_at DESC);
 
 DO $$

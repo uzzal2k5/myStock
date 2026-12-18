@@ -118,6 +118,8 @@ class AuditEventResponse(BaseModel):
     vault_id: uuid.UUID | None
     action: AuditAction
     actor_user_id: uuid.UUID
+    actor_email: str | None
+    credential_title: str | None
     subject_user_id: uuid.UUID | None
     ip_address: str | None
     user_agent: str | None
