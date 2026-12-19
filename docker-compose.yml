@@ -87,13 +87,15 @@ services:
       citus: { condition: service_healthy }
     environment:
       PGWEB_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@citus:5432/${PGWEB_DEFAULT_DB:-inventory_db}?sslmode=disable
+      PGWEB_AUTH_USER: ${PGWEB_USER:-admin}
+      PGWEB_AUTH_PASS: ${PGWEB_PASSWORD:-}
+    # Refuses to start without a password (no open superuser UI); the password stays out of the
+    # compose file so `compose config` works with an unfilled .env.
+    entrypoint: ["/bin/sh", "-c"]
     command:
-      - --bind=0.0.0.0
-      - --listen=8081
-      - --skip-open
-      - --open-retry=20
-      - --auth-user=${PGWEB_USER:-admin}
-      - --auth-pass=${PGWEB_PASSWORD:?PGWEB_PASSWORD is empty, run make pgweb-setup}
+      - '[ -n "$$PGWEB_AUTH_PASS" ] || { echo "PGWEB_PASSWORD is empty, run make pgweb-setup" >&2; exit 1; };
+        exec /usr/bin/pgweb --bind=0.0.0.0 --listen=8081 --skip-open --open-retry=20
+        --auth-user="$$PGWEB_AUTH_USER" --auth-pass="$$PGWEB_AUTH_PASS"'
     ports: ["127.0.0.1:8081:8081"]
     healthcheck:
       test: ["CMD", "nc", "-z", "127.0.0.1", "8081"]

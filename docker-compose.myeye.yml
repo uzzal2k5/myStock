@@ -61,13 +61,15 @@ services:
       myeye-db: {condition: service_healthy}
     environment:
       PGWEB_DATABASE_URL: postgres://myeye:${MYEYE_DB_PASSWORD}@myeye-db:5432/myeye?sslmode=disable
+      PGWEB_AUTH_USER: ${MYEYE_PGWEB_USER:-admin}
+      PGWEB_AUTH_PASS: ${MYEYE_PGWEB_PASSWORD:-}
+    # Refuses to start without a password (no open superuser UI); the password stays out of the
+    # compose file so `compose config` works with an unfilled .env.
+    entrypoint: ["/bin/sh", "-c"]
     command:
-      - --bind=0.0.0.0
-      - --listen=8081
-      - --skip-open
-      - --open-retry=20
-      - --auth-user=${MYEYE_PGWEB_USER:-admin}
-      - --auth-pass=${MYEYE_PGWEB_PASSWORD:?MYEYE_PGWEB_PASSWORD is empty, run make myeye-setup}
+      - '[ -n "$$PGWEB_AUTH_PASS" ] || { echo "MYEYE_PGWEB_PASSWORD is empty, run make myeye-setup" >&2; exit 1; };
+        exec /usr/bin/pgweb --bind=0.0.0.0 --listen=8081 --skip-open --open-retry=20
+        --auth-user="$$PGWEB_AUTH_USER" --auth-pass="$$PGWEB_AUTH_PASS"'
     ports: ["127.0.0.1:8082:8081"]
     healthcheck:
       test: ["CMD", "nc", "-z", "127.0.0.1", "8081"]
