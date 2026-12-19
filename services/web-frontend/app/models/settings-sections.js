@@ -17,7 +17,7 @@ const SETTINGS_SECTIONS = [
   { key: 'configuration-data', path: '/settings/configuration-data', title: 'Configuration data', icon: 'database', permission: 'vm:read',
     summary: 'Lists offered in forms, such as VM operating systems.' },
   { key: 'audit', path: '/settings/audit', title: 'Audit log', icon: 'history', permission: 'tenant:admin',
-    summary: 'Every change to users, roles, sign-in, settings and procurement.' },
+    summary: 'Every change to users, roles, sign-in, settings, procurement, tasks and the Vault.' },
   { key: 'advanced', path: '/settings/advanced', title: 'Advanced settings', icon: 'code', permission: 'settings:read',
     summary: 'Other tenant settings, stored as category / key / value.' },
 ];

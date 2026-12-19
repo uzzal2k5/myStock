@@ -5,6 +5,15 @@ JWTs carry the flattened form ``["vm:read", "vm:write"]``. ``"*"`` grants every 
 
 ``tenant:admin`` is reserved: no role matrix can grant it. The Identity Service adds it to the
 token only for users whose tenant role is Tenant Administrator (see ``TENANT_ADMIN_PERMISSION``).
+
+Every user also has a *tenant role* that bounds what their permission role can give them
+(see ``effective_permissions``):
+
+* ``tenant_admin``: every permission plus ``tenant:admin``.
+* ``contributor``: the Contributor baseline (all data entry, no user/role/tenant administration)
+  plus whatever their assigned role adds ("explicitly authorized").
+* ``tenant_user``: only what their assigned role grants (read-only by default), and never any
+  Vault action other than ``vault:read``: Tenant Users can't add, change or reveal credentials.
 """
 
 from __future__ import annotations
@@ -36,6 +45,24 @@ TENANT_ADMIN_PERMISSION = "tenant:admin"
 
 WILDCARD = "*"
 
+TENANT_ADMIN = "tenant_admin"
+CONTRIBUTOR = "contributor"
+TENANT_USER = "tenant_user"
+TENANT_ROLES = (TENANT_ADMIN, CONTRIBUTOR, TENANT_USER)
+
+# What the Contributor baseline leaves out: user and role management, tenant configuration,
+# the Vault audit trail and procurement approval. A role can still add these explicitly.
+_CONTRIBUTOR_EXCLUDED: dict[str, frozenset[str]] = {
+    "users": frozenset({"read", "write"}),
+    "roles": frozenset({"read", "write"}),
+    "settings": frozenset({"write"}),
+    "vault": frozenset({"audit"}),
+    "procurement": frozenset({"approve"}),
+}
+
+# Vault actions a Tenant User never holds, whatever their role grants.
+TENANT_USER_DENIED = frozenset({"vault:write", "vault:delete", "vault:reveal", "vault:audit"})
+
 
 def full_access_matrix() -> dict[str, list[str]]:
     return {module: list(actions) for module, actions in PERMISSION_CATALOG.items()
@@ -45,6 +72,34 @@ def full_access_matrix() -> dict[str, list[str]]:
 def read_only_matrix() -> dict[str, list[str]]:
     return {module: ["read"] for module, actions in PERMISSION_CATALOG.items()
             if "read" in actions and module not in RESERVED_MODULES}
+
+
+def contributor_matrix() -> dict[str, list[str]]:
+    """Create, edit and delete data in every module, without tenant administration."""
+    out: dict[str, list[str]] = {}
+    for module, actions in PERMISSION_CATALOG.items():
+        if module in RESERVED_MODULES:
+            continue
+        kept = [a for a in actions if a not in _CONTRIBUTOR_EXCLUDED.get(module, frozenset())]
+        if kept:
+            out[module] = kept
+    return out
+
+
+def normalise_tenant_role(value: str | None) -> str:
+    """Unknown or missing tenant roles get the least privilege."""
+    return value if value in TENANT_ROLES else TENANT_USER
+
+
+def effective_permissions(tenant_role: str | None, role_permissions: Iterable[str]) -> list[str]:
+    """Permissions a user's token carries, given their tenant role and their role's permissions."""
+    tenant_role = normalise_tenant_role(tenant_role)
+    if tenant_role == TENANT_ADMIN:
+        return sorted({*flatten(full_access_matrix()), TENANT_ADMIN_PERMISSION})
+    granted = {p for p in role_permissions if p.split(":", 1)[0] not in RESERVED_MODULES}
+    if tenant_role == CONTRIBUTOR:
+        return sorted(granted | set(flatten(contributor_matrix())))
+    return sorted(granted - TENANT_USER_DENIED)
 
 
 def validate_matrix(matrix: Mapping[str, Iterable[str]]) -> dict[str, list[str]]:

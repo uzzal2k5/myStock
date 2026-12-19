@@ -9,7 +9,7 @@ import uuid
 from dataclasses import dataclass
 
 from redis.asyncio import Redis
-from tenant_auth import TENANT_ADMIN_PERMISSION, TokenService, flatten, full_access_matrix, perm_version_key
+from tenant_auth import TokenService, effective_permissions, perm_version_key
 
 from app.models.role import Role
 from app.models.user import User
@@ -44,11 +44,10 @@ class SessionService:
 
     @staticmethod
     def effective_permissions(user: User, role: Role | None) -> list[str]:
-        """Tenant Administrators hold every permission plus ``tenant:admin``; Tenant Users hold
-        exactly what their assigned role grants (a role can never grant ``tenant:admin``)."""
-        if user.is_tenant_admin:
-            return sorted({*flatten(full_access_matrix()), TENANT_ADMIN_PERMISSION})
-        return role.permissions.flatten() if role else []
+        """Tenant Administrators hold every permission plus ``tenant:admin``; Contributors hold the
+        Contributor baseline plus their role; Tenant Users hold what their role grants, minus Vault
+        write/reveal (a role can never grant ``tenant:admin``)."""
+        return effective_permissions(user.tenant_role.value, role.permissions.flatten() if role else [])
 
     async def issue(self, user: User, role: Role | None, tenant_slug: str | None = None) -> TokenPair:
         perm_v = await self.current_perm_version(user.tenant_id, user.user_id)

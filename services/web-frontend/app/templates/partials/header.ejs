@@ -36,7 +36,8 @@
 <% if (auth) { %>
 <%
   const isActive = (key) => typeof active !== 'undefined' && active === key;
-  const roleLabel = auth.tenantRole === 'tenant_admin' ? 'Tenant Administrator' : (auth.role || 'Tenant User');
+  const roleLabel = auth.tenantRole === 'tenant_admin' ? 'Tenant Administrator'
+    : (auth.tenantRole === 'contributor' ? 'Contributor' : (auth.role || 'Tenant User'));
   const displayName = auth.fullName || auth.email || 'Signed in';
   const initials = (displayName.match(/[A-Za-z0-9]/g) ? displayName.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0)).join('') : '?').toUpperCase();
   const METHOD = { local: 'Local (portal password)', ad: 'Microsoft Active Directory', ldap: 'LDAP', sso: 'Single sign-on' };

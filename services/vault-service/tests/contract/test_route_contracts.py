@@ -9,6 +9,9 @@ EXPECTED = {
     ("POST", "/api/v1/vault/credentials/{vault_id}/reveal"),
     ("PATCH", "/api/v1/vault/credentials/{vault_id}"), ("DELETE", "/api/v1/vault/credentials/{vault_id}"),
     ("GET", "/api/v1/vault/audit-logs"),
+    ("POST", "/api/v1/vault/credentials/{vault_id}/shares"),
+    ("DELETE", "/api/v1/vault/credentials/{vault_id}/shares/{user_id}"),
+    ("GET", "/api/v1/vault/share-recipients"),
 }
 
 

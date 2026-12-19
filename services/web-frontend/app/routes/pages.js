@@ -63,6 +63,9 @@ function createPagesRouter(config) {
       canWrite: hasPermission(req.session, 'vault:write'),
       canReveal: hasPermission(req.session, 'vault:reveal'),
       canDelete: hasPermission(req.session, 'vault:delete'),
+      // Display only: the Vault Service masks usernames and refuses reveals for Tenant Users itself.
+      seesSecrets: ['tenant_admin', 'contributor'].includes(req.session.auth.tenantRole),
+      recipientsApi: `/api/v1/${mod.service}/share-recipients`,
     });
   });
 
@@ -101,8 +104,9 @@ function createPagesRouter(config) {
       canWrite: hasPermission(req.session, writePermission),
       canDelete: Boolean(mod.deletable) && hasPermission(req.session, deletePermission),
       canReveal: Boolean(mod.reveal) && hasPermission(req.session, 'vault:reveal'),
-      // Person pickers (task assignee) list the tenant's users when the user may read them.
-      peopleApi: hasPermission(req.session, 'users:read') ? '/api/v1/identity/users' : '',
+      // Person pickers (task assignee) list the tenant's active members; any member may read this
+      // directory (names and emails only), so Contributors can assign without user management.
+      peopleApi: '/api/v1/identity/directory',
       osApi: OS_OPTIONS_API,
     });
   });
@@ -162,7 +166,8 @@ function createPagesRouter(config) {
   settingsPage('configuration-data', 'settings-config-data', () => ({ osApi: OS_OPTIONS_API }));
   // Audit log: Tenant Administrators only (the audit APIs enforce tenant:admin as well).
   settingsPage('audit', 'settings-audit', () => ({
-    auditEndpoints: '/api/v1/identity/audit,/api/v1/system/audit,/api/v1/procurement/audit,/api/v1/operations/audit',
+    auditEndpoints: '/api/v1/identity/audit,/api/v1/system/audit,/api/v1/procurement/audit,/api/v1/operations/audit,'
+      + '/api/v1/vault/audit-logs',
   }));
   settingsPage('advanced', 'settings-advanced', () => ({}));
 

@@ -7,7 +7,7 @@
   <dl class="facts">
     <dt>Tenant ID</dt><dd><code id="tenant-slug"><%= auth.tenant %></code>
       <span class="muted small">people type this when they sign in; it never changes</span></dd>
-    <dt>Your access</dt><dd><%= isTenantAdmin ? 'Tenant Administrator' : 'Tenant User' %><%= auth.role && !isTenantAdmin && auth.role !== 'Tenant User' ? ` · role: ${auth.role}` : '' %></dd>
+    <dt>Your access</dt><dd><%= isTenantAdmin ? 'Tenant Administrator' : (auth.tenantRole === 'contributor' ? 'Contributor' : 'Tenant User') %><%= auth.role && !isTenantAdmin && auth.role !== 'Tenant User' ? ` · role: ${auth.role}` : '' %></dd>
   </dl>
   <form id="tenant-form">
     <label>Organisation name <input name="name" required minlength="2" maxlength="255" value="<%= auth.tenantName %>" <%= isTenantAdmin ? '' : 'readonly' %>></label>

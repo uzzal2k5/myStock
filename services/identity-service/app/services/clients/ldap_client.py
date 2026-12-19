@@ -204,7 +204,8 @@ class LdapDirectoryAuthenticator:
                 svc.search(values["user_search_base"], "(objectClass=*)", search_scope=BASE, attributes=[])
                 report.add(bool(svc.entries), "User search base found" if svc.entries
                            else f"User search base {values['user_search_base']} was not found")
-                for key, label in (("allowed_group_cn", "Allowed group"), ("admin_group_cn", "Administrator group")):
+                for key, label in (("allowed_group_cn", "Allowed group"), ("admin_group_cn", "Administrator group"),
+                                   ("contributor_group_cn", "Contributor group")):
                     if values.get(key):
                         base = values.get("group_search_base") or domain_root(values["user_search_base"])
                         svc.search(base, f"(cn={escape_filter_chars(values[key])})", attributes=[], size_limit=1)

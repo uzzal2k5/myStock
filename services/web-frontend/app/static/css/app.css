@@ -954,3 +954,45 @@ a.button.primary:hover { box-shadow: 0 0 22px var(--glow-cyan); }
   .service-grid, .saas-benefits, .inquiry-form .form-grid { grid-template-columns: 1fr; }
   .pipa-ctas a.button { flex: 1 1 auto; justify-content: center; }
 }
+
+/* ---- Vault Service: Global / Private credentials, masking for Tenant Users, sharing ---- */
+.t-global { --type: var(--cyan); }
+.t-private { --type: var(--amber); }
+.type-mark { display: inline-flex; align-items: center; gap: 2px; flex: none; color: var(--type); }
+.type-mark .ico { width: 13px; height: 13px; }
+.vi-title .type-mark { margin-left: 2px; }
+.vault-item.t-private .vi-badge { border-color: color-mix(in srgb, var(--amber) 55%, transparent); color: var(--amber); }
+.vault-type-chips { margin: 0; }
+.vault-type-chips .chip { cursor: pointer; }
+.vault-type-chips .chip .ico { width: 12px; height: 12px; }
+.vault-type-chips .chip.t-private { --c: var(--amber); }
+.vi-cell.is-masked { color: var(--muted); cursor: not-allowed; }
+.vi-cell.is-masked .ico { opacity: .7; }
+.vault-form .type-hint { display: block; margin-top: 4px; line-height: 1.35; }
+.share-field { margin-bottom: 9px; font-size: 12px; }
+.share-field .lbl, .vd-sharing h3 { display: block; margin-bottom: 3px; }
+.people-picker { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--faint); }
+.people-picker:focus-within { border-color: var(--cyan); }
+.people-picker input { flex: 1 1 140px; min-width: 120px; margin: 0; padding: 4px 6px; border: 0; background: none; box-shadow: none; font-size: 13px; }
+.pp-chips { display: contents; list-style: none; margin: 0; padding: 0; }
+.pp-chip { display: inline-flex; align-items: center; gap: 2px; padding: 1px 2px 1px 9px; border-radius: 999px; font-size: 12.5px;
+  background: color-mix(in srgb, var(--cyan) 14%, transparent); border: 1px solid color-mix(in srgb, var(--cyan) 40%, transparent); }
+.pp-chip .icon-btn { width: 22px; height: 22px; }
+.pp-chip .icon-btn .ico { width: 11px; height: 11px; }
+.pp-results { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; max-height: 220px; overflow: auto; list-style: none; margin: 0; padding: 4px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35); }
+.pp-option { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
+.pp-option:hover, .pp-option.on { background: var(--hover); }
+.pp-option strong { font-weight: 600; font-size: 13px; }
+.pp-none { padding: 6px 8px; }
+.vd-fields dd .vd-value.t-global, .vd-fields dd .vd-value.t-private { display: inline-flex; align-items: center; gap: 6px; }
+.vd-sharing { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--faint); }
+.vd-sharing h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 13px; }
+.share-list { list-style: none; margin: 0 0 6px; padding: 0; }
+.share-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+.share-row .ico { color: var(--muted); }
+.share-row .share-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.share-add { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; }
+.share-add .people-picker { flex: 1; }
+.share-add button { padding: 7px 14px; }

@@ -11,6 +11,9 @@
     key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M17 6l3 3M15 8l2 2"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
   };
   const svg = (name) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icons[name]}</svg>`;
 %>
@@ -18,11 +21,13 @@
 
 <div class="page-head">
   <h1>Vault Service</h1>
-  <p class="muted small">Encrypted credentials for your organisation. Click any value to copy it. Passwords stay masked, and every reveal or copy of a password is recorded in the audit log.</p>
+  <p class="muted small">Encrypted credentials for your organisation. Click any value to copy it. Passwords stay masked, and every reveal or copy of a password is recorded in the audit log.
+    <% if (!seesSecrets) { %><strong>Your role can see credential records, but usernames and passwords stay hidden.</strong><% } %></p>
 </div>
 
 <div id="vault" class="split<%= canWrite ? ' collapsed' : ' list-only' %>" data-split data-api="<%= api %>"
-     data-can-write="<%= canWrite %>" data-can-reveal="<%= canReveal %>" data-can-delete="<%= canDelete %>">
+     data-can-write="<%= canWrite %>" data-can-reveal="<%= canReveal %>" data-can-delete="<%= canDelete %>"
+     data-recipients-api="<%= canWrite ? recipientsApi : '' %>" data-me-id="<%= auth.userId %>">
   <% if (canWrite) { %>
   <%- include('partials/split-add-start', { id: 'vault-add', title: 'Add new credential' }) %>
     <form id="vault-create" class="vault-form" autocomplete="off" novalidate>
@@ -41,6 +46,17 @@
           <button type="button" class="icon-btn" data-pw-toggle aria-label="Show password" title="Show password"><%- svg('eye') %></button>
         </span>
       </label>
+      <label>Credential type <span class="req">*</span>
+        <select name="credential_type" data-cred-type>
+          <option value="private" selected>Private</option>
+          <option value="global">Global</option>
+        </select>
+        <span class="muted small type-hint" data-type-hint></span>
+      </label>
+      <div class="share-field" data-share-field>
+        <span class="lbl">Share with</span>
+        <%- include('partials/people-picker', { id: 'create-share' }) %>
+      </div>
       <label>Notes
         <textarea name="notes" rows="2" maxlength="4000" placeholder="Optional"></textarea>
       </label>
@@ -57,6 +73,11 @@
   <section class="card split-list vault-list" aria-labelledby="vault-list-title">
     <div class="list-head">
       <h2 id="vault-list-title">Saved credentials <span class="count" id="vault-count"></span></h2>
+      <div class="chips vault-type-chips" role="group" aria-label="Credential type">
+        <button type="button" class="chip on" data-type-filter="">All</button>
+        <button type="button" class="chip" data-type-filter="global"><%- svg('globe') %> Global</button>
+        <button type="button" class="chip t-private" data-type-filter="private"><%- svg('lock') %> Private</button>
+      </div>
       <label class="vault-search"><span class="sr-only">Search credentials</span><%- svg('search') %>
         <input type="search" id="vault-q" placeholder="Search title, URL, username…" maxlength="100">
       </label>
@@ -94,7 +115,18 @@
         <% } else { %><span class="muted small">No permission to reveal</span><% } %>
       </dd>
       <dt>Notes</dt><dd><span class="vd-value notes" data-f="notes"></span></dd>
+      <dt>Type</dt><dd><span class="vd-value" id="vd-type"></span></dd>
+      <dt>Access</dt><dd><span class="vd-value small" id="vd-access"></span></dd>
     </dl>
+    <section class="vd-sharing" id="vd-sharing" hidden aria-labelledby="vd-sharing-title">
+      <h3 id="vd-sharing-title"><%- svg('share') %> Shared with</h3>
+      <ul class="share-list" id="vd-share-list"></ul>
+      <p class="muted small" id="vd-share-empty">Not shared with anyone yet.</p>
+      <div class="share-add" id="vd-share-add" hidden>
+        <%- include('partials/people-picker', { id: 'detail-share' }) %>
+        <button type="button" class="primary" id="vd-share-btn">Share</button>
+      </div>
+    </section>
     <p class="muted small vd-meta" id="vd-meta"></p>
     <div class="vault-actions">
       <% if (canWrite) { %><button type="button" class="primary" id="vd-edit">Update</button><% } %>
@@ -117,6 +149,13 @@
         <input name="password" type="password" maxlength="8192" autocomplete="new-password" spellcheck="false" placeholder="Leave blank to keep the current password">
         <button type="button" class="icon-btn" data-pw-toggle aria-label="Show password" title="Show password"><%- svg('eye') %></button>
       </span>
+    </label>
+    <label>Credential type
+      <select name="credential_type" data-cred-type>
+        <option value="private">Private</option>
+        <option value="global">Global</option>
+      </select>
+      <span class="muted small type-hint" data-type-hint></span>
     </label>
     <label>Notes<textarea name="notes" rows="3" maxlength="4000"></textarea></label>
     <div class="vault-actions">
