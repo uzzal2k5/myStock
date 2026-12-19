@@ -23,11 +23,12 @@ PY
 }
 set_if_empty() { edit_env "$1" "$2"; }
 
-for k in MYEYE_DB_PASSWORD MYEYE_SECRET_KEY MYEYE_WEBHOOK_TOKEN MYEYE_PG_MONITOR_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+for k in MYEYE_DB_PASSWORD MYEYE_SECRET_KEY MYEYE_WEBHOOK_TOKEN MYEYE_PG_MONITOR_PASSWORD GRAFANA_ADMIN_PASSWORD MYEYE_PGWEB_PASSWORD; do
   set_if_empty "$k" "$(rand)"
 done
 set_if_empty MYEYE_ENCRYPTION_KEY "$(fernet)"
 set_if_empty MYEYE_ADMIN_USERNAME admin
+set_if_empty MYEYE_PGWEB_USER admin
 set_if_empty MYEYE_ADMIN_PASSWORD "$(python3 -c "import secrets; print('Ey-' + secrets.token_urlsafe(18) + '9!')")"
 
 engine="${CONTAINER_ENGINE:-}"

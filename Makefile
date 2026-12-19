@@ -5,13 +5,14 @@ PY_SERVICES := identity-service inventory-service vault-service procurement-serv
 PACKAGES := common-errors logger telemetry event-bus tenant-auth tenant-db dynamic-config
 
 .PHONY: help setup up down logs install install-packages test test-all test-packages test-frontend \
-        migrate contracts check-hardcoding check-memory local-account myeye-setup myeye-up myeye-down myeye-logs \
+        migrate contracts check-hardcoding check-memory local-account pgweb pgweb-setup myeye-pgweb myeye-setup myeye-up myeye-down myeye-logs \
         myeye-db-role myeye-admin myeye-check myeye-dashboards myeye-restart myeye-status myeye-isolation-test
 
 help:
 	@echo "make setup                       # .env secrets, build, migrate, start, default local login"
 	@echo "make local-account               # create/print the default local tenant admin sign-in"
 	@echo "make up | down | logs            # compose stack (Podman or Docker; CONTAINER_ENGINE=podman|docker)"
+	@echo "make pgweb                       # print the pgweb database UI sign-in (http://localhost:8081)"
 	@echo "make check-memory                # warn if Podman/Docker has too little memory (exit 137)"
 	@echo "make install SERVICE=<svc>       # editable install of shared packages + service (test extras)"
 	@echo "make test SERVICE=<svc>          # pytest with coverage gate for one service"
@@ -21,6 +22,7 @@ help:
 	@echo "make check-hardcoding            # zero-hardcoding scan"
 	@echo "make myeye-up                    # myEye monitoring, independent of myStock (console :8008, Grafana :3001)"
 	@echo "make myeye-admin                 # print the myEye admin sign-in"
+	@echo "make myeye-pgweb                 # print the pgweb sign-in for myEye's database (http://localhost:8082)"
 	@echo "make myeye-down / myeye-restart  # stop / restart myEye only (myStock keeps running)"
 	@echo "make myeye-check                 # validate Prometheus, Alertmanager, Loki, Alloy, dashboards"
 
@@ -35,12 +37,20 @@ check-memory:
 local-account:
 	./scripts/create-local-account.sh
 
-up:
+up: pgweb-setup
 	@./scripts/check-memory.sh
 	$(COMPOSE) up -d --build
 
 down:
 	$(COMPOSE) down
+
+# pgweb: web UI for every myStock database (Citus), 127.0.0.1 only, behind a password.
+pgweb-setup:
+	@./scripts/pgweb-env.sh
+
+pgweb: pgweb-setup
+	@grep -E '^PGWEB_(USER|PASSWORD)=' .env
+	@echo "pgweb: http://localhost:8081 (pick another database in its database menu)"
 
 logs:
 	$(COMPOSE) logs -f --tail=100
@@ -113,6 +123,10 @@ myeye-db-role: myeye-setup
 myeye-admin:
 	@grep -E '^MYEYE_ADMIN_(USERNAME|PASSWORD)=|^GRAFANA_ADMIN_PASSWORD=' .env
 	@echo "myEye console: http://localhost:8008   Grafana: http://localhost:3001 (user admin)"
+
+myeye-pgweb: myeye-setup
+	@grep -E '^MYEYE_PGWEB_(USER|PASSWORD)=' .env
+	@echo "pgweb for the myEye database: http://localhost:8082"
 
 myeye-dashboards:
 	$(PYTHON) scripts/myeye-dashboards.py

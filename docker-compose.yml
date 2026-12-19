@@ -77,6 +77,30 @@ services:
     ports: ["8025:8025", "1025:1025"]
 
   # One-shot migrations (runs as each service's own non-superuser role).
+  # Web UI for the databases (http://localhost:8081, sign-in from `make pgweb`). Signs in to Citus as the
+  # postgres superuser, so every database is reachable from its database switcher; that also bypasses
+  # tenant row-level security, so it listens on 127.0.0.1 only and asks for a password.
+  pgweb:
+    image: docker.io/sosedoff/pgweb:0.17.0
+    restart: unless-stopped
+    depends_on:
+      citus: { condition: service_healthy }
+    environment:
+      PGWEB_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@citus:5432/${PGWEB_DEFAULT_DB:-inventory_db}?sslmode=disable
+    command:
+      - --bind=0.0.0.0
+      - --listen=8081
+      - --skip-open
+      - --open-retry=20
+      - --auth-user=${PGWEB_USER:-admin}
+      - --auth-pass=${PGWEB_PASSWORD:?PGWEB_PASSWORD is empty, run make pgweb-setup}
+    ports: ["127.0.0.1:8081:8081"]
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8081"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   migrate:
     image: localhost/identity-service
     profiles: ["migrate"]

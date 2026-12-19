@@ -172,6 +172,11 @@ curl -X POST localhost:8001/api/v1/identity/tenants \
 `./scripts/compose.sh logs -f inventory-service`. Mailpit (dev SMTP sink) runs at
 http://localhost:8025.
 
+Database UI: [pgweb](https://github.com/sosedoff/pgweb) runs at http://localhost:8081 and opens
+`inventory_db` (`PGWEB_DEFAULT_DB`); every other database (identity_db, vault_db, ...) is in its
+database menu. `make pgweb` prints the sign-in. It connects as the PostgreSQL superuser, which
+bypasses tenant row-level security, so it listens on 127.0.0.1 only and is password protected.
+
 Podman notes:
 
 * Images are fully qualified (`docker.io/...`) and locally built images are tagged
@@ -206,6 +211,7 @@ proves it on a running stack).
 ```bash
 make myeye-up      # start myEye (independent of make up): console http://localhost:8008, Grafana http://localhost:3001
 make myeye-admin   # prints the console sign-in
+make myeye-pgweb   # prints the sign-in of pgweb for myEye's own database, http://localhost:8082
 make myeye-down    # stop myEye only
 ```
 
