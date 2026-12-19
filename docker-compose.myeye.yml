@@ -12,6 +12,7 @@
 #     itself fails.
 #   make myeye-up        console http://localhost:8008   Grafana http://localhost:3001
 #                        Prometheus http://localhost:9090  Alertmanager http://localhost:9093
+#                        pgweb (myEye database) http://localhost:8082
 # Monitoring UIs bind to 127.0.0.1 only. Secrets come from .env (scripts/myeye-env.sh fills them).
 name: myeye
 
@@ -48,6 +49,33 @@ services:
       test: ["CMD-SHELL", "pg_isready -U myeye -d myeye"]
       interval: 5s
       retries: 20
+
+  # Web UI for myEye's own database (http://localhost:8082, sign-in from `make myeye-pgweb`).
+  # myEye network only: it never reaches myStock's databases.
+  myeye-pgweb:
+    <<: *myeye
+    cpus: 0.25
+    mem_limit: 128m
+    image: docker.io/sosedoff/pgweb:0.17.0
+    depends_on:
+      myeye-db: {condition: service_healthy}
+    environment:
+      PGWEB_DATABASE_URL: postgres://myeye:${MYEYE_DB_PASSWORD}@myeye-db:5432/myeye?sslmode=disable
+      PGWEB_AUTH_USER: ${MYEYE_PGWEB_USER:-admin}
+      PGWEB_AUTH_PASS: ${MYEYE_PGWEB_PASSWORD:-}
+    # Refuses to start without a password (no open superuser UI); the password stays out of the
+    # compose file so `compose config` works with an unfilled .env.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - '[ -n "$$PGWEB_AUTH_PASS" ] || { echo "MYEYE_PGWEB_PASSWORD is empty, run make myeye-setup" >&2; exit 1; };
+        exec /usr/bin/pgweb --bind=0.0.0.0 --listen=8081 --skip-open --open-retry=20
+        --auth-user="$$PGWEB_AUTH_USER" --auth-pass="$$PGWEB_AUTH_PASS"'
+    ports: ["127.0.0.1:8082:8081"]
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8081"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
   myeye-service:
     <<: *observer
